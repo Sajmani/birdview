@@ -956,7 +956,7 @@ Subject: `presentation.next`
 Goals: [goals.sizeIntuition](../../../goals/goals.md#sizeintuition), [goals.flexibleComparison](../../../goals/goals.md#flexiblecomparison), [goals.localRelevance](../../../goals/goals.md#localrelevance), [goals.openToEveryone](../../../goals/goals.md#opentoeveryone)
 
 **The home page, `/`, draws one set of birds, at one scale, in tiers**
-(Sameer, 2026-10-26; [scalableInterface](../../../../todo.md#scalableinterface)). It was built as a
+(Sameer, 2026-10-26; [scalableInterface](../../../../todo-closed.md#scalableinterface)). It was built as a
 prototype at `/next` and replaced the index as the home page the same day; the index, kept for a
 day as the classic view at `/classic`, was removed on 2026-10-27
 ([decisions.classicViewRemoved](../../decisions/decisions.md#classicviewremoved)). A species page's **Pin** pins
@@ -1088,4 +1088,4 @@ home page in those. Its footer carries the full credits, which every other page 
 
 Rationale: the first readers and the simulated ones found the index dense and its toggles
 backward, wanted search first, and could not read the comparison on a phone. See the proposal
-recorded with [scalableInterface](../../../../todo.md#scalableinterface).
+recorded with [scalableInterface](../../../../todo-closed.md#scalableinterface).

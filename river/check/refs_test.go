@@ -56,7 +56,7 @@ func TestReferencesResolve(t *testing.T) {
 		"product":   glob("requirements/local/product/*.md"),
 		"tech":      glob("requirements/local/tech/*.md"),
 		"decisions": glob("requirements/decisions/*.md"),
-		"todo":      {filepath.Join(repo, "todo.md"), filepath.Join(repo, "todo-closed.md")},
+		"todo":      {filepath.Join(repo, "todo-closed.md")},
 		"app":       glob("requirements/composed/internal/app/*.md"),
 		"dataset":   glob("requirements/composed/internal/dataset/*.md"),
 		"repo":      glob("requirements/composed/internal/repo/*.md"),

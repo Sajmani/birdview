@@ -291,7 +291,7 @@ Covers: [product.neckModelPerFamily](../../../local/product/diagram.md#neckmodel
 head a larger one; Western Grebe's neck is a larger share than Horned Grebe's; Canada Goose's neck
 is a larger share than the scaup's; the scaup's neck model names its genus ratio and the grebe's
 head model its family factor. Not checked by the test: that the values match photographs, which
-they were set by judgment to approach ([todo.photoProportions](../../../../../todo.md#photoproportions)).
+they were set by judgment to approach ([todo.photoProportions](../../../../../todo-closed.md#photoproportions)).
 
 ## proportionsReviewTable
 

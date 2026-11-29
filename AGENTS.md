@@ -13,7 +13,7 @@ Names like `product.scaleToggle` are citations, linked to their definitions; fol
 | The method and the change loop | [.agents/skills/river/SKILL.md](.agents/skills/river/SKILL.md) and [river/README.md](river/README.md) |
 | Composed requirements (`app`, `dataset`, `repo`) | [app.md](river/requirements/composed/internal/app/app.md), [dataset.md](river/requirements/composed/internal/dataset/dataset.md), [repo.md](river/requirements/composed/internal/repo/repo.md) |
 | Guardrails and verification observations | [river/conformance/](river/conformance/conformance.md) |
-| Open work | [todo.md](todo.md) (`grep -n -A1 '^## '`) |
+| Open work | [GitHub Issues](https://github.com/Sajmani/birdview/issues) (`gh issue list --state open`); historical archive in [todo-closed.md](todo-closed.md) |
 | Code shape, gotchas, local server | [river/arch.md](river/arch.md) |
 | Settled conflicts | [river/requirements/decisions/](river/requirements/decisions/decisions.md) |
 
@@ -48,9 +48,9 @@ it running as a foreground or tracked background task; that holds the turn open.
   the failure message.
 - A data-pipeline change updates [docs/pipeline.md](docs/pipeline.md) and re-renders it
   (product.pipelineDiagram).
-- Found or left work goes in `todo.md` at the repository root as an item, never as a `TODO` in
-  code. Work in progress is `Status: active` with an `Issue:` link to a GitHub issue that links back
-  (tech.activeWorkHasIssue); `grep -n -B2 '^Status: active' todo.md` lists it.
+- Found or left work is filed as a GitHub issue (`tech.activeWorkHasIssue`), never as `todo.md` or
+  a `TODO` in code; label open issues appropriately (`ux`, `data`, `spec`, `worldwide`, `parked`,
+  `cleanup`, plus standard GitHub labels). `todo-closed.md` is a frozen historical archive.
 - **Never resolve a conflict in code**; take it to `river/requirements/decisions/`.
 - A test names the criteria it checks, as `// Verifies: app.foo, app.bar.` (River 3.1 refuses a
   requirement there). Production code may cite the requirements it implements the same way.

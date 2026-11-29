@@ -164,7 +164,7 @@ this code's job.
 
 ## Known rough edges
 
-Listed in [todo.md](../todo.md) with the rest of the open work, since 2026-10-13.
+Tracked in [GitHub Issues](https://github.com/Sajmani/birdview/issues) (pre-2026-11-28 items archived in [todo-closed.md](../todo-closed.md)).
 
 ## Gotchas
 

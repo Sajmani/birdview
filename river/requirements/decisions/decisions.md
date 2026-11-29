@@ -3666,7 +3666,7 @@ last becomes Vega and American Herring Gull.
 - European Herring Gull is read from `AVONET2_eBird`'s *Larus argentatus*, the 2022 concept that
   contains every herring gull, and is also labeled `measured`. BirdLife's European-only row exists.
 
-Both are recorded in [todo.md](../../../todo.md).
+Both are recorded in [todo-closed.md](../../../todo-closed.md).
 
 ### Status of requirements touched
 
@@ -3868,7 +3868,7 @@ site, *diagram* now means only the pipeline diagram.
 
 ## Work arising
 
-Moved to [todo.md](../../../todo.md) on 2026-10-13, with the design notes that supported it, so that
+Moved to [todo-closed.md](../../../todo-closed.md) on 2026-10-13, with the design notes that supported it, so that
 everything outstanding is in one file. Decisions stay here; open work does not.
 
 ---
@@ -3918,7 +3918,7 @@ repository files the server does not serve: source files, data tables, vendored 
 provenance records under `river/sources/`. They are listed by name in the test rather than
 excused, so a new broken link still fails and a fixed one must leave the list. What they should
 become — links to the published repository, or plain code spans — is undecided and logged in
-[todo.md](../../../todo.md).
+[todo-closed.md](../../../todo-closed.md).
 
 ---
 
@@ -3988,7 +3988,7 @@ was watched failing on an address planted in `river/goals.md`.
 ### Known limitation
 
 GitHub builds a heading's anchor from its full text, so a link to `decisions.md#seasharediffers` opens
-the file at the top rather than at the entry. Logged in [todo.md](../../../todo.md).
+the file at the top rather than at the entry. Logged in [todo-closed.md](../../../todo-closed.md).
 
 ---
 
@@ -4388,7 +4388,7 @@ to reproduce" it, and [inatterms](../imported/inaturalist.org/inatterms/inatterm
 BirdView naming iNaturalist in words, so the link is the word. The pin leaves the drawing's lower
 right corner, where it stood level with the mass cube; the cube is unchanged. The reader's other
 suggestions (a month hint, a type face for small text, pinned birds first, the cube's meaning) are
-open as [todo.homePageReaderFeedback](../../../todo.md#homepagereaderfeedback).
+open as [todo.homePageReaderFeedback](../../../todo-closed.md#homepagereaderfeedback).
 
 ---
 
@@ -4453,7 +4453,7 @@ The owner asked for it; no further reason was given. It needs no mapping: the iN
 rested on a committed table of taxon IDs resolved against iNaturalist's API under a two-name
 confidence rule, while every species shows its eBird code beside its name already. eBird's terms
 are not vendored; a link copies nothing, and checking them is open as
-[todo.ebirdTermsUnread](../../../todo.md#ebirdtermsunread).
+[todo.ebirdTermsUnread](../../../todo-closed.md#ebirdtermsunread).
 
 ---
 
@@ -4665,7 +4665,7 @@ tiers'.
 ### Why
 
 A reader asked on 2026-10-30 that pinned birds stay at the top for reference
-([todo.homePageReaderFeedback](../../../todo.md#homepagereaderfeedback)); the home page had kept each pinned bird only where the order put it.
+([todo.homePageReaderFeedback](../../../todo-closed.md#homepagereaderfeedback)); the home page had kept each pinned bird only where the order put it.
 The owner, reconsidering, chose a group over moving the birds, so the tiers still show where each
 pinned bird falls. The 2026-11-01 reader run found pinned birds under Pinned only stacked one per tier
 in a single column, which readers called scrolling rather than comparing
@@ -4849,7 +4849,7 @@ message.
   are larger or smaller than the box.
 - [tech.regionBoundaries](../local/tech/delivery.md#regionboundaries) draws Here's boundaries from Natural Earth, whose borders are not
   GADM's; at county scale Here needs boundaries keyed to GADM codes, and sea boundaries keyed to
-  Marine Regions ids, which is open ([todo.countyRegions](../../../todo.md#countyregions)).
+  Marine Regions ids, which was opened under [todo.countyRegions](../../../todo-closed.md#countyregions) and continues under [todo.worldwideExpansion](../../../todo-closed.md#worldwideexpansion) ([#27](https://github.com/Sajmani/birdview/issues/27)).
 
 ---
 
@@ -4917,7 +4917,7 @@ The state's list, at about 62 records for New York, screens those out; the floor
 regular in the state but recorded in a county once or twice. All years, because 94% of New York's
 eBird records are from 2010 or later, so the window is in practice eBird's own era, and because the
 state rule counts the same way. The owner considered and set aside a recent window and a count of
-distinct years, both needing the year in the download ([todo.countyFloorRevisit](../../../todo.md#countyfloorrevisit)). In dense counties
+distinct years, both needing the year in the download ([todo.countyFloorRevisit](../../../todo-closed.md#countyfloorrevisit)). In dense counties
 the set barely narrows (New York City's five list 428 of the state's 450), so the county's share
 ordering is where the choice shows.
 
@@ -5020,7 +5020,7 @@ respect; Rock is both a mountaintop and a jetty, so Purple Sandpiper's rocks are
 removes those boundaries from the filter, makes each species' review a question of five rather
 than eleven, and invents no category, each group being a union of AVONET's own terms. The owner
 chose this over letting the place stand in for habitat, which remains an idea for later
-([todo.placeAsHabitat](../../../todo.md#placeashabitat)).
+([todo.placeAsHabitat](../../../todo-closed.md#placeashabitat)).
 
 ---
 
@@ -5116,7 +5116,7 @@ and the larger head beside a grebe, the opposite of photographs of both in fligh
 neck a quarter of its length, because the family's ratio fits geese and swans; grebes, heavy for
 their length, drew heads of 0.18 of it from the mass model. The owner chose the cheap fix, values set
 by hand for the two families the issue names, over measuring every species from photographs, which
-remains [todo.photoProportions](../../../todo.md#photoproportions) with its cost estimate on the issue.
+remains [todo.photoProportions](../../../todo-closed.md#photoproportions) with its cost estimate on the issue.
 
 ---
 
@@ -5207,7 +5207,7 @@ photographs, and the local review tool that made such comparisons is removed. Th
 its rows proposed: it still carries the hand-set values of
 [duckAndGrebeProportions](#duckandgrebeproportions) and says on each bird's page that they are
 unreviewed. A row may still become reviewed by the owner's judgment from another source, with the
-source as its reason. The per-species photo pipeline of [todo.photoProportions](../../../todo.md#photoproportions) is withdrawn for
+source as its reason. The per-species photo pipeline of [todo.photoProportions](../../../todo-closed.md#photoproportions) is withdrawn for
 the same reason.
 
 ### Why
@@ -5875,5 +5875,36 @@ Kind: Direct — a later decision reverses an earlier rule
 ### Why
 
 Alphabetical order caused the `PINNED` strip above the find box to disagree with Overlay mode's stable `1`–`8` pin order (for example, listing four shorebirds alphabetically instead of in their `1, 2, 3, 4` pin and color sequence). Following URL `pin` order keeps the `PINNED` strip aligned with Overlay's pin numbers and in the exact order the reader pinned the birds.
+
+---
+
+## issuesReplaceTodo
+
+**GitHub Issues at `Sajmani/birdview` replace `todo.md` for all open, parked, and active work**
+
+Date: 2026-11-28
+
+Decided by: Sameer
+
+Status: accepted
+
+Amends: [tech.activeWorkHasIssue](../local/tech/process.md#activeworkhasissue)
+
+Affects: [tech.activeWorkHasIssue](../local/tech/process.md#activeworkhasissue), [repo.activeTodoHasIssue](../composed/internal/repo/acceptance.md#activetodohasissue)
+
+Subject: `process.active_work`
+
+Kind: Direct — supersedes tracking open work in `todo.md` once the issue tracker holds every item
+
+### Decided
+
+1. **GitHub Issues only.** All open work, reader-reported bugs, feature proposals, parked investigations, and cleanup tasks are tracked as issues in <https://github.com/Sajmani/birdview/issues>, organized with labels (`ux`, `data`, `spec`, `worldwide`, `parked`, `cleanup`, plus standard GitHub labels). Neither `todo.md` nor code `TODO` comments may be added to the repository.
+2. **`todo.md` retired; `todo-closed.md` frozen.** Every item from `todo.md` is migrated to GitHub Issues (with withdrawn/obsolete entries closed) and archived with `Status: migrated`, an `Issue:` link (`#N`), and `Migrated: 2026-11-28` in [todo-closed.md](../../../todo-closed.md). `todo-closed.md` remains frozen at the repository root as the historical archive of pre-2026-11-28 `todo.*` identifiers so all historical citations across `river/` continue to resolve offline.
+3. **Offline guardrail.** `TestActiveTodoHasIssue` (`river/check/birdview_test.go`) enforces that `todo.md` does not exist (`os.ErrNotExist`) instead of parsing `todo.md`.
+
+### Why
+
+Keeping parallel open-work trackers in `todo.md` and GitHub Issues caused drift (`#22` had no `todo.md` entry, `#10` stayed marked active after closing, `#11` stayed active after `-counties` shipped, and 45+ open items in a 1,300-line markdown file lacked issue visibility, triage labels, and mobile notifications). Once `Sajmani/birdview` became the canonical repository (`personalRepoIsSourceOfTruth`), GitHub Issues became the single live tracker while `todo-closed.md` preserves historical links offline.
+
 
 

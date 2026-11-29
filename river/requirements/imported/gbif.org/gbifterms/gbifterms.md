@@ -4,7 +4,7 @@ package gbifterms
 
 Tier: **mandatory**. Scope: BirdView's use of data obtained through GBIF: today, eBird and
 iNaturalist occurrence counts read from GBIF's occurrence search API, and GADM and taxon lookups;
-proposed, SQL occurrence downloads ([todo.countyRegions](../../../../../todo.md#countyregions)).
+proposed, SQL occurrence downloads ([todo.countyRegions](../../../../../todo-closed.md#countyregions)).
 
 GBIF's terms govern access and attribution; **the licenses of the datasets prevail over them**
 ([PublisherLicencesPrevail](#publisherlicencesprevail)), so the two datasets' own licenses are

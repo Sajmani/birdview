@@ -42,7 +42,7 @@ Precedence is the ranking in [precedence.md](../../../precedence/precedence.md).
 - [tech.localNowPublicLater](../../../local/tech/posture.md#localnowpubliclater) — Public as a personal site; never commercial
 - [tech.bundleIsNormative](../../../local/tech/process.md#bundleisnormative) — The spec bundle is normative
 - [tech.recordBeforeConsuming](../../../local/tech/process.md#recordbeforeconsuming) — No source is consumed before it is recorded
-- [tech.activeWorkHasIssue](../../../local/tech/process.md#activeworkhasissue) — Work in progress is marked active in the todo list and tracked by a GitHub issue
+- [tech.activeWorkHasIssue](../../../local/tech/process.md#activeworkhasissue) — Open work is tracked in GitHub issues, never in todo.md or TODO comments
 
 ### Continuous integration and release gates
 

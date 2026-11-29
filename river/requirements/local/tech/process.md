@@ -67,23 +67,23 @@ be checked against the query and the file it came from.
 
 ## activeWorkHasIssue
 
-**Work in progress is marked active in the todo list and tracked by a GitHub issue**
+**Open work is tracked in GitHub issues, never in todo.md or TODO comments**
 
 Subject: `process.active_work`
 
 Goals: [goals.rapidIteration](../../../goals/goals.md#rapiditeration), [goals.giveBack](../../../goals/goals.md#giveback)
 
-`todo.md`, at the repository root, stays the record of every piece of open work, cited by identifier and checked with
-the rest of the bundle. An item being worked on now has `Status: active` and an `Issue:` field
-linking the GitHub issue that tracks it, and that issue links back to the item. Discussion, progress
-notes, and decisions waiting on the owner go on the issue; the design record stays on the item. When
-the work stops or finishes, the item's status changes and the issue closes or says why it waits.
-Reader reports and questions arrive as issues; one that becomes work gets a todo item linking it.
+Every piece of open, parked, or active work lives in GitHub Issues at
+<https://github.com/Sajmani/birdview/issues> ([decisions.issuesReplaceTodo](../../decisions/decisions.md#issuesreplacetodo)), never in
+`todo.md` (which was retired and removed on 2026-11-28) and never in code `TODO` comments.
+Discussion, progress notes, and decisions waiting on the owner happen on the issue. Historical
+pre-2026-11-28 `todo.*` identifiers remain archived in read-only [todo-closed.md](../../../../todo-closed.md) with
+their migrated `Issue:` links so offline River citations continue to resolve.
 
-Rationale: the project is worked on between other demands, so what is in flight must be answerable
-at a glance and from a phone; sixty open items in one file are neither. The issue gives that, with
-notifications and room for others to see and comment; the item keeps the citations, the offline
-copy agents read, and the record that changes in the same commit as the work (Sameer, 2026-11-09).
+Rationale: maintaining both `todo.md` and GitHub Issues allowed status drift and hid dozens of
+open items inside a long Markdown file; using GitHub Issues directly gives notifications, triage
+labels, and a single source of truth accessible from anywhere while keeping `todo-closed.md`
+frozen for historical provenance (Sameer, 2026-11-28).
 
 ## proportionsReviewTool
 
