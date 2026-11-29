@@ -185,7 +185,7 @@ Bulweria bulwerii	Bulwer's Petrel	Marine	pending
 Buteo albonotatus	Zone-tailed Hawk	Forest	proposed			Grassland: hunts over open grasslands | Desert: forages in desert scrub and arid mountains | Riverine: nests along wooded river corridors | Rock: nests on cliffs and canyon ledges
 Buteo brachyurus	Short-tailed Hawk	Forest	proposed			Wetland: uses mangrove and cypress swamps | Grassland: hunts over pastures, prairies, and open savannas
 Buteo jamaicensis	Red-tailed Hawk	Woodland	reviewed	Sameer	2026-11-28	Grassland: hunts in open fields | Human Modified: perches on roadside poles and hunts around farmland, highways, and parks
-Buteo lagopus	Rough-legged Hawk	Grassland	proposed			Wetland: winters over marshes and bogs | Shrubland: winters in shrubsteppe | Rock: nests on cliffs and rocky outcrops
+Buteo lagopus	Rough-legged Hawk	Grassland	proposed			Wetland: winters over marshes and bogs | Shrubland: winters in shrubsteppe | Desert: winters over semidesert country | Rock: nests on cliffs and rocky outcrops
 Buteo lineatus	Red-shouldered Hawk	Woodland	proposed			Wetland: nests and hunts in flooded swamps and wetland forests | Riverine: uses wooded streamsides and riparian corridors
 Buteo plagiatus	Gray Hawk	Forest	proposed			Riverine: nests in tall trees along permanent streams | Woodland: uses brushy and semi-open woodlands in tropical parts of its range
 Buteo platypterus	Broad-winged Hawk	Forest	proposed			Shrubland: uses arid tropical scrub during migration
@@ -475,7 +475,7 @@ Haematopus palliatus	American Oystercatcher	Coastal	pending
 Haemorhous cassinii	Cassin's Finch	Forest	pending			
 Haemorhous mexicanus	House Finch	Shrubland	pending			
 Haemorhous purpureus	Purple Finch	Forest	pending			
-Haliaeetus albicilla	White-tailed Eagle	Rock	proposed			Coastal: forages along coasts and marine intertidal areas | Wetland: hunts over lakes and large freshwater wetlands
+Haliaeetus albicilla	White-tailed Eagle	Rock	proposed			Coastal: forages along coasts and marine intertidal areas | Wetland: hunts over lakes and large freshwater wetlands | Riverine: hunts along rivers and river valleys
 Haliaeetus leucocephalus	Bald Eagle	Wetland	reviewed	Sameer	2026-11-28	Coastal: hunts and scavenges along coastlines | Riverine: hunts and winters along large rivers
 Haliaeetus pelagicus	Steller's Sea-Eagle	Wetland	proposed			Coastal: breeds and winters along sea coasts and estuaries | Riverine: winters along large rivers
 Heliomaster constantii	Plain-capped Starthroat	Woodland	pending			
@@ -866,8 +866,8 @@ Ridgwayia pinicola	Aztec Thrush	Forest	pending
 Riparia riparia	Bank Swallow	Riverine	pending			
 Rissa brevirostris	Red-legged Kittiwake	Marine	pending			
 Rissa tridactyla	Black-legged Kittiwake	Marine	pending			
-Rostrhamus sociabilis	Snail Kite	Wetland	pending			
-Rupornis magnirostris	Roadside Hawk	Forest	pending			
+Rostrhamus sociabilis	Snail Kite	Wetland	proposed			Human Modified: forages in rice fields and flooded sugarcane fields in parts of its range
+Rupornis magnirostris	Roadside Hawk	Forest	proposed			Woodland: uses open woodlands and forest edges | Human Modified: perches along roadsides and occurs in agricultural areas and cities
 Rynchops niger	Black Skimmer	Riverine	reviewed	Sameer	2026-11-07	Coastal: North American skimmers are coastal
 Salpinctes obsoletus	Rock Wren	Rock	pending			
 Saucerottia beryllina	Berylline Hummingbird	Forest	pending			
