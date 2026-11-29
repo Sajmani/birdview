@@ -12,8 +12,8 @@ lives at [`../.agents/skills/river/`](../.agents/skills/river/SKILL.md) (pinned 
 - [`notes.md`](notes.md)
 - [`requirements/`](requirements/)
 
-Open work is outside the module, in [`../todo.md`](../todo.md) (closed items in
-[`../todo-closed.md`](../todo-closed.md)).
+Open work is tracked in [GitHub Issues](https://github.com/Sajmani/birdview/issues); historical
+retired/migrated items remain archived in [`../todo-closed.md`](../todo-closed.md).
 
 ## Module
 

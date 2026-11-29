@@ -149,16 +149,15 @@ machine; tests that need Chrome skip in the image and gate in CI instead.
 
 ## activeTodoHasIssue
 
-**Every active todo item links its GitHub issue**
+**No todo.md file exists in the repository; open work lives in GitHub issues**
 
 Covers: [tech.activeWorkHasIssue](../../../local/tech/process.md#activeworkhasissue)
 
-**Method:** `todo.md` read, offline
+**Method:** check repository root offline (`TestActiveTodoHasIssue`)
 
-**Assertions:** every item whose status is `active` has an `Issue:` line linking one issue of
-`Sajmani/birdview`, as `[#N](https://github.com/Sajmani/birdview/issues/N)`. Not checked by the test,
-which does not reach GitHub: that the issue exists and links back, checked when an item is marked
-active.
+**Assertions:** `os.Stat` on `todo.md` at the repository root fails with `os.ErrNotExist`
+([decisions.issuesReplaceTodo](../../../decisions/decisions.md#issuesreplacetodo)), preventing reintroduction of `todo.md` after all items were migrated to
+GitHub Issues and archived in `todo-closed.md`.
 
 ## imageRecordsRevision
 

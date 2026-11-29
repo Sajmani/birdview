@@ -243,7 +243,7 @@ below.
 | [`requirements/decisions/`](../river/requirements/decisions/decisions.md) | how each conflict or scope was resolved: `decisions.*` |
 | [`requirements/sums.md`](../river/requirements/sums.md) | content sums of every input to composition (`river sum -w`); each composed package's `composed.sum` records what it was composed from (`river compose`) |
 | [`conformance/`](../river/conformance/conformance.md) | which guardrails check each criterion, and `Watched failing:` observations |
-| [`todo.md`](../todo.md) (repository root) | everything still open: work, questions, unverified criteria, stale text |
+| | [`todo-closed.md`](../todo-closed.md) (repository root) | frozen historical archive of closed and migrated pre-2026-11-28 items |
 | [`arch.md`](../river/arch.md) | how the code is organized |
 | [`check/`](../river/check) | BirdView's repository-specific spec checks |
 
@@ -269,8 +269,8 @@ needs all three:
 | Adopting a new source | An entry in `river/requirements/imports/`, then a pass to compose its requirements and resolve conflicts with the existing ones. Expect conflicts |
 | Docs only | No spec change, unless writing the doc shows the spec is wrong |
 
-Open work is tracked in [`todo.md`](../todo.md), not in `TODO` comments. Read it before
-starting something new, and add an item for anything you find or leave unfinished.
+Open work is tracked in [GitHub Issues](https://github.com/Sajmani/birdview/issues), not in `todo.md` or `TODO` comments ([decisions.issuesReplaceTodo](../river/requirements/decisions/decisions.md#issuesreplacetodo)). Read open issues before
+starting something new, and file an issue for anything you find or leave unfinished.
 
 ### Three rules
 

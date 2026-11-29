@@ -133,7 +133,7 @@ once BirdView is public, people bookmark and send them; a link that breaks is a 
 Naming exactly what is promised is what leaves the rest free to change
 ([goals.freedomToChange](../../../goals/goals.md#freedomtochange)). `species.json` is a serving
 artifact; a dataset others may build on is a separate, documented publication
-([publishDataset](../../../../todo.md#publishdataset)).
+([publishDataset](../../../../todo-closed.md#publishdataset)).
 
 ## oneCanonicalHost
 

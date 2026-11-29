@@ -1,6 +1,7 @@
 # Background notes
 
-Design notes that items in [todo.md](../todo.md) and [todo-closed.md](../todo-closed.md) refer to, moved
+Design notes that historical items in [todo-closed.md](../todo-closed.md) (and migrated
+[GitHub Issues](https://github.com/Sajmani/birdview/issues)) refer to, moved
 from decisions.md on 2026-10-13. Search `## <heading>`; `grep -n '^## ' river/notes.md` lists them.
 
 Design notes the rows above refer to, moved here from decisions.md with the list on 2026-10-13.
@@ -260,7 +261,7 @@ fixed and the mix of kinds as the thing that moves.
 
 ## The New York county spike
 
-*Run 2026-11-03 for [todo.countyRegions](../todo.md#countyregions), step 3. Not a decision.* GBIF download
+*Run 2026-11-03 for [todo.countyRegions](../todo-closed.md#countyregions), step 3. Not a decision.* GBIF download
 `0025636-261023074918325` (DOI 10.15468/dl.ttkwue), bird records in New York by dataset, GADM
 county, month, and verbatim name, from `data/gbif-queries/ny-counties.sql`. Method: eBird only,
 today's rule (listed at one record per million of the area's eBird bird records, the
@@ -304,7 +305,7 @@ about 40 MB, against today's 1.5 MB table, which the server embeds.
 
 ## The habitat audit, pass 1
 
-*Run 2026-11-07 for [todo.traitAudit](../todo.md#traitaudit). Not a decision.* Over the 1,041 birds on the index in
+*Run 2026-11-07 for [todo.traitAudit](../todo-closed.md#traitaudit). Not a decision.* Over the 1,041 birds on the index in
 `web/data/species.json`.
 
 **The data.** Every bird has exactly one AVONET habitat; BirdView adds others for nine. AVONET's
@@ -344,7 +345,7 @@ winters on mudflats and salt marsh").
 
 ## Distance from shore, as evidence for the open-sea question
 
-The cheap version of [todo.habitatDataset](../todo.md#habitatdataset) (issue #10), run 2026-11-08 as
+The cheap version of [todo.habitatDataset](../todo-closed.md#habitatdataset) (issue #10), run 2026-11-08 as
 research, not built into the dataset. **Method:** the offshore-cells download
 (`0025653-261023074918325`, records with no GADM code, in 0.1° cells by species and month), eBird
 records only, inside BirdView's five sea boxes; each cell's center tested against Natural Earth's

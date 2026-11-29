@@ -1164,6 +1164,8 @@ Gates: yes, in `go test ./...` (CI and image build)
 
 Watched failing: 2026-11-09, with countyRegions marked active before its issue existed (the test reported countyRegions as active with no Issue: line linking its GitHub issue).
 
+Watched failing: 2026-11-28, while `todo.md` still existed in the working tree (`TestActiveTodoHasIssue`: "todo.md exists; open work must be tracked in GitHub issues at https://github.com/Sajmani/birdview/issues, never in todo.md (decisions.issuesReplaceTodo)"), under [decisions.issuesReplaceTodo](../requirements/decisions/decisions.md#issuesreplacetodo).
+
 ## dataset.seaDistanceTable
 
 Criterion: [dataset.seaDistanceTable](../requirements/composed/internal/dataset/acceptance.md#seadistancetable)

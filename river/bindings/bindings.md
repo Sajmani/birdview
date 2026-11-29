@@ -19,7 +19,7 @@ repository root, and goals became dormant documentation.
 | Area | State in BirdView |
 | --- | --- |
 | **Skill and module** | Skill installed at [../.agents/skills/river/](../../.agents/skills/river/SKILL.md), pinned in [../.agents/skills/PROVENANCE.md](../../.agents/skills/PROVENANCE.md); module declared in [README.md](../README.md) (`module birdview`, `river 3.0`). |
-| **Layout** | `goals/`, `requirements/`, one package per source under `requirements/local/{product,tech}` or `requirements/imported/<origin>/<name>` ([decisions.nestedLayout](../requirements/decisions/decisions.md#nestedlayout)), the built-in packages as directories (`requirements/{decisions,precedence,imports}/`, `conformance/`, `bindings/`), input sums in `requirements/sums.md`, a `composed.sum` stamp in each composed package, and open work in the repository root's [todo.md](../../todo.md). |
+| **Layout** | `goals/`, `requirements/`, one package per source under `requirements/local/{product,tech}` or `requirements/imported/<origin>/<name>` ([decisions.nestedLayout](../requirements/decisions/decisions.md#nestedlayout)), the built-in packages as directories (`requirements/{decisions,precedence,imports}/`, `conformance/`, `bindings/`), input sums in `requirements/sums.md`, a `composed.sum` stamp in each composed package, open work in [GitHub Issues](https://github.com/Sajmani/birdview/issues), and the frozen historical archive in [`todo-closed.md`](../../todo-closed.md). |
 | **Identifiers** | Descriptive camelCase, qualified by package outside their own file: `goals.*`, `product.*`, `tech.*`, `decisions.*`, `app.*`, `dataset.*`, `repo.*`; a transcribed source is its own package with exported names, [`inatapi.RequestRate`](../requirements/imported/inaturalist.org/inatapi/inatapi.md#requestrate) ([decisions.descriptiveIdentifiers](../requirements/decisions/decisions.md#descriptiveidentifiers)). |
 | **Composition** | [app](../requirements/composed/internal/app/app.md), [dataset](../requirements/composed/internal/dataset/dataset.md), and [repo](../requirements/composed/internal/repo/repo.md) under `requirements/composed/internal/`, with criteria in each package's `acceptance.md` and guardrails in [conformance.md](../conformance/conformance.md). |
 | **Checks** | `river check` plus BirdView's Go checks in `river/check/` (`go test ./river/check/`); see below. |
@@ -27,7 +27,7 @@ repository root, and goals became dormant documentation.
 
 **Checks.** `river check` enforces River 3.0's structural, accounting, sums, composition-stamp,
 host/dependency discovery, and reachability rules. `river/check/` adds BirdView's stricter goal rule
-(`TestEveryLocalRequirementCitesAGoal`), active-issue rule (`TestActiveTodoHasIssue`), vendored
+(`TestEveryLocalRequirementCitesAGoal`), no-`todo.md` guard (`TestActiveTodoHasIssue`), vendored
 hashes (`TestVendoredHashesMatch`), verbatim quotations (`TestQuotationsAreVerbatim`),
 link/reference resolution (`TestReferencesResolve`, `TestRelativeLinksResolve`), composition
 cross-checks (`TestCompositionResolves`), and Go function reachability (`TestNoUnreachableCode`,
@@ -49,7 +49,7 @@ What this project declares, as the River skill asks of every adopter.
 | **ID citation syntax** | Go line comments preserving literal tokens: `// Verifies: product.scaleToggle. Criterion: app.foo.` |
 | **Artifact locations** | `river/`, with one exception below. Not served; the guides link to it in the published repository ([decisions.requirementsNotServed](../requirements/decisions/decisions.md#requirementsnotserved)). |
 | **Subject vocabulary** | Dotted paths, lowercase, e.g. `diagram.scale.mode`, `badge.contrast.ratio`, `dataset.join.key`. New subjects are added by the project owner. |
-| **Hard safety constraints** | Never commit anything under `fetched/`. Never commit the built dataset. Never access or process Wiley Online Library material, by any means including an AI agent ([decisions.ricklefsProhibited](../requirements/decisions/decisions.md#ricklefsprohibited)). Never fetch or process anything from BirdLife's DataZone by any automated means (see `requirements/imports/` and `todo.md`). |
+| **Hard safety constraints** | Never commit anything under `fetched/`. Never commit the built dataset. Never access or process Wiley Online Library material, by any means including an AI agent ([decisions.ricklefsProhibited](../requirements/decisions/decisions.md#ricklefsprohibited)). Never fetch or process anything from BirdLife's DataZone by any automated means (see `requirements/imports/` and `#12`). |
 | **External systems** | Tests make no network requests. Any source fetch is exercised against a local fixture or an `httptest` server, never against the live publisher. |
 | **Approval authority** | Sameer — gates, waivers, amendments, source deviations, and risk acceptances. Changes to `river/` are approved by review under the rule in [Review](#review), with each pull request's "Requirements impact" section. |
 | **Supported runtime** | Whatever the dependencies require ([tech.goVersionFollowsDeps](../requirements/local/tech/delivery.md#goversionfollowsdeps)). No minimum Go version is maintained. |
