@@ -774,7 +774,11 @@ type options struct {
 	HasNiches   bool
 	// Common keeps only birds at least 1 in Common of the observations in the regions and months in
 	// view; zero keeps every bird (product.reportingFrequencyFilter).
-	Common  int
+	Common int
+	// Query narrows the main list to birds whose search text matches it
+	// (product.nextView, decisions.textFilterFromFindBox). Empty when unset
+	// or containing no searchable characters.
+	Query   string
 	Metric3 bool // imperial when false
 
 	// Locale selects which English name is served (product.englishNameChoice). North American is
@@ -864,6 +868,9 @@ func parseOptions(r *http.Request) options {
 		if i, ok := month.Index(m); ok {
 			o.Months[i] = true
 		}
+	}
+	if raw := strings.TrimSpace(q.Get("q")); normalizeSearch(raw) != "" {
+		o.Query = raw
 	}
 	return o
 }
@@ -1194,12 +1201,18 @@ func (s *server) filterSpecies(opt options) ([]*dataset.Species, map[string]bool
 		}
 		return false
 	}
+	matchesQuery := func(sp *dataset.Species) bool {
+		if opt.Query == "" {
+			return true
+		}
+		return searchMatches(s.search[sp.ID], opt.Query)
+	}
 	var filtered []*dataset.Species
 	for i := range s.ds.Species {
 		sp := &s.ds.Species[i]
 		if selected[sp.Family] && inRegion(sp) && inMonth(sp) &&
 			inHabitat(sp) &&
-			anyAssigned(sp.Niches, opt.Niches, opt.HasNiches) && common(sp) {
+			anyAssigned(sp.Niches, opt.Niches, opt.HasNiches) && common(sp) && matchesQuery(sp) {
 			filtered = append(filtered, sp)
 		}
 	}

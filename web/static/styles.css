@@ -83,12 +83,20 @@ footer a:visited { color: var(--accent-visited); }
 .count { margin: 4px 0 0; }
 /* [hidden] must beat every display rule. */
 [hidden] { display: none !important; }
-.search { margin: 8px 0 0; }
-.search input { width: min(420px, 100%); box-sizing: border-box; font: inherit; font-size: 16px;
+.searchrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.search { margin: 0; flex: 0 1 420px; max-width: 100%; }
+.search input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px;
   color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
   padding: 7px 10px; }
 .search input::placeholder { color: var(--dim); opacity: 1; }
 .search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qchip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 6px;
+  padding: 4px 6px 4px 10px; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+.qclear, .qclear:visited { display: inline-block; flex: none; padding: 0 6px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--bg);
+  color: var(--ink); text-decoration: none; font-size: 13px; }
+.qclear:hover { border-color: var(--accent); }
 
 /* The pin is a sibling of the tile link, laid over the tile -- the tile itself
    still opens the detail view, so it cannot contain this. */
@@ -428,6 +436,8 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .placefinds .findclose, .placefinds .findclose:visited { display: inline-block; margin-right: 8px; padding: 0 6px;
   border: 1px solid var(--line); border-radius: 4px; color: var(--ink); text-decoration: none; }
 .finds .findclose:hover, .placefinds .findclose:hover { border-color: var(--accent); }
+.finds .findfilter { margin: 0 2px; border-color: var(--accent); vertical-align: baseline; }
+.finds .findfilter:hover { background: var(--accent); color: #06283d; }
 /* Place search box and collapsed browse disclosure inside the Place popover. */
 .placesearch { margin: 0 0 8px; }
 .placesearch input { width: min(320px, 100%); box-sizing: border-box; font: inherit; font-size: 16px;

@@ -210,10 +210,15 @@ type nextData struct {
 	Pinned []nextPinned
 	// Find is the find box's text and Found how many birds it matches;
 	// Matches lists them when there are nextFindLimit or fewer.
-	Find    string
-	Found   int
-	Matches []nextMatch
-	Fields  []hiddenField
+	Find      string
+	Found     int
+	Matches   []nextMatch
+	FilterURL template.URL
+	// Query is the active main-list text filter (q=), and ClearQueryURL is this
+	// address with only q removed (decisions.textFilterFromFindBox).
+	Query         string
+	ClearQueryURL template.URL
+	Fields        []hiddenField
 	// ToggleURL is this address without find or bird, ready for more:
 	// find=<text>&bird=<id> appended pins or unpins the bird and keeps the
 	// list open on the text. CloseURL closes the list: this address without
@@ -382,6 +387,13 @@ func (s *server) next(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, string(nextURL(q)), http.StatusSeeOther)
 			return
 		}
+	}
+	// A blank or punctuation-only text filter matches nothing useful; drop q
+	// so the address stays clean (decisions.textFilterFromFindBox).
+	if q.Has("q") && normalizeSearch(q.Get("q")) == "" {
+		q.Del("q")
+		http.Redirect(w, r, string(nextURL(q)), http.StatusSeeOther)
+		return
 	}
 	// Now links to month=now, which here.js rewrites to the browser's month.
 	// Without the script it lands here and goes to the server's month; the
@@ -890,6 +902,13 @@ func (s *server) nextPage(r *http.Request) nextData {
 			}
 		}
 		page.Found = len(found)
+		if len(found) > 0 {
+			fq := cloneValues(q)
+			fq.Del("find")
+			fq.Del("bird")
+			fq.Set("q", page.Find)
+			page.FilterURL = nextURL(fq)
+		}
 		if len(found) <= nextFindLimit {
 			for _, sp := range found {
 				page.Matches = append(page.Matches, nextMatch{ID: sp.ID, Name: sp.Name(opt.Locale),
@@ -899,8 +918,12 @@ func (s *server) nextPage(r *http.Request) nextData {
 			}
 		}
 	}
+	page.Query = opt.Query
+	if page.Query != "" {
+		page.ClearQueryURL = nextSet(q, "q", "")
+	}
 	for _, k := range sortedKeys(q) {
-		if k == "find" {
+		if k == "q" || k == "find" || k == "bird" {
 			continue
 		}
 		for _, v := range q[k] {
@@ -1002,6 +1025,9 @@ func (s *server) nextTitle(opt options, pinnedOnly bool) string {
 	}
 	if opt.Common > 0 {
 		b.WriteString(" · At least 1 in " + comma(int64(opt.Common)))
+	}
+	if opt.Query != "" {
+		b.WriteString(" · Matching \u201c" + opt.Query + "\u201d")
 	}
 	return b.String()
 }

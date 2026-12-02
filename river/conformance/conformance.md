@@ -1639,3 +1639,23 @@ Watched failing: 2026-11-23, across 10 mutations:
 - allowing unselected pointer drags on `.ov-bird` before `selectedId` is set failed `TestOverlayInTheBrowser` (`unselected drag moved or selected bird: hasSel=true dx="" dy="" url="...&dy=amecro%3A82"`);
 - removing `.ov-bar .seg { margin-bottom: 0; }` in `web/static/styles.css` failed `TestOverlayInTheBrowser` bar alignment check (`desktop ov-bar control 4 top=412px, want aligned with first (408px)`);
 - setting `.ov-stage` to `width: 500px` in `web/static/styles.css` failed `TestOverlayInTheBrowser` phone check (`360px overlay page scrollWidth=512 > clientWidth=360`).
+
+## app.textFilterNarrowsMainList
+
+Criterion: [app.textFilterNarrowsMainList](../requirements/composed/internal/app/acceptance.md#textfilternarrowsmainlist)
+
+Guardrails: `cmd/birdview/next_test.go:TestTextFilterNarrowsAndComposes`;
+  `cmd/birdview/next_test.go:TestTextFilterInTheBrowser`;
+  `cmd/birdview/next_test.go:TestNextFindInTheBrowser`;
+  `cmd/birdview/next_test.go:TestNextKeepsEveryParameter`;
+  `cmd/birdview/stable_test.go:TestStableUrlsKeepWorking`
+
+Gates: yes, in `go test ./...` (CI and image build; browser checks run with Chrome)
+
+Watched failing: 2026-12-02, across 6 mutations:
+- ignoring `q=` in `parseOptions` (`cmd/birdview/main.go`) failed both `TestStableUrlsKeepWorking` (`?q=crow leaves the home page's settings as they were; the parameter is no longer read`) and `TestTextFilterNarrowsAndComposes` (`Birds preset title = "Showing shorebirds in every month", want "Showing shorebirds in every month · Matching “plover”"`, `missing removable .qchip with href=/?show=all`);
+- disabling the blank/punctuation `q=` redirect in `cmd/birdview/next.go` failed `TestTextFilterNarrowsAndComposes` on all three redirect cases (`GET /?q= = 200 to "", want 303 to /`, `GET /?by=mass&q=+++&pin=amecro = 200 to "", want 303 to /?by=mass&pin=amecro`, `GET /?q=---&show=pinned&pin=amecro = 200 to "", want 303 to /?pin=amecro&show=pinned`);
+- calling `fq.Del("show")` when building `page.FilterURL` in `cmd/birdview/next.go` failed both `TestNextKeepsEveryParameter` (`changes [find q show], want exactly [find q]`) and `TestTextFilterNarrowsAndComposes` (`show=pinned FilterURL = "/?pin=annhum&q=crow"`, `show=overlay FilterURL = "/?pin=annhum&pin=amecro&q=crow"`);
+- removing `u.searchParams.sort();` in `web/static/next-find.js` failed `TestNextFindInTheBrowser` on all 5 matching queries (`typing "crow": the script's Filter list goes to "/?month=all&pin=annhum&units=metric&q=crow", the server's "/?month=all&pin=annhum&q=crow&units=metric"`);
+- removing `e.preventDefault();` from the `form.search` submit handler in `web/static/next-find.js` failed `TestTextFilterInTheBrowser` (`emptyPrevented=false punctPrevented=false; blank/punctuation submits must be prevented`);
+- setting `.qchip` to `min-width: 420px; font-size: 11px;` in `web/static/styles.css` failed `TestTextFilterInTheBrowser` on both 360px overflow and the 13px text-size floor (`scrollWidth=432 > clientWidth=360 at 360px`, `element right=432.0 > 360 at 360px`, `.qchip fontSize = 11.0px, want >= 13px`).

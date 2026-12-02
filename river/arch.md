@@ -62,10 +62,13 @@ division locally ([decisions.herePinpointsCountyTwoStage](requirements/decisions
 Tests hold it to the Go lookup in `internal/boundary`.
 
 The second is `next-find.js`, which counts and lists the birds the find box matches as the reader
-types, each with its pin. It reads each bird's search text from `/birds.json`, which the server
-builds with the Go matcher's rule (`cmd/birdview/search.go`), and its links go to the server's
-`bird=` toggle, which decides what pinning means. A test holds it to the server's page for the same
-query.
+types, each with its pin, and offers **Filter list** whenever one or more birds match (building the
+`q=` URL with `URLSearchParams.sort()` to match Go's `url.Values.Encode()`) while preventing empty
+or punctuation-only **Enter** submissions. It reads each bird's search text from `/birds.json`,
+which the server builds with the Go matcher's rule (`cmd/birdview/search.go`), and its pin links go
+to the server's `bird=` toggle, which decides what pinning means; main-list text filtering (`q=`)
+runs on the server in `cmd/birdview/main.go` and `cmd/birdview/next.go` using that same rule. Tests
+hold the script to the server's page for the same query.
 
 The third is `next-place.js`, which ranks and lists states, provinces, islands, seas, and (under
 `-counties`) counties inside the Place popover as the reader types, reading `/places.json` and
@@ -81,9 +84,10 @@ de-overlapping the on-canvas numbered badges on resize and drag) while syncing m
 `drag=<id>:<dx>,<dy>` offsets via `history.replaceState`, leaving layout geometry, stable `pin`-order
 color and number assignment, and non-JavaScript alignment, spread, and reset links in Go
 (`cmd/birdview/overlay.go`). The rule all five protect is that *logic* stays in Go, not
-that the client is inert; without JavaScript the page still works, minus these five (the bird and
-place search boxes then need Enter, Overlay alignment, spread, and reset links reload via URL, and
-a phone shows a setting's choices under the whole count line).
+that the client is inert; without JavaScript the page still works, minus these five (the bird
+search box submits `q=` directly on Enter while `/?find=...` still renders the server-side
+quick-pin list, the place search box needs Enter, Overlay alignment, spread, and reset links reload
+via URL, and a phone shows a setting's choices under the whole count line).
 
 The routes: the home page `/`, species pages `/species/<id>`, the guides `/docs/`, `/added`,
 `/excluded`, `/birds.json`, `/places.json`, the boundary file under `/boundaries/`, `/robots.txt`, and `/static/`.

@@ -982,9 +982,10 @@ home page in those. Its footer carries the full credits, which every other page 
   header.
 - **The order of the page** (Sameer, 2026-10-28). Under the header, top to bottom: a heading
   saying what is drawn ("Showing pinned birds", or "Showing birds in" the regions and months
-  chosen, then any chosen family, habitat, and diet under their settings' labels); the **Show**
+  chosen, then any chosen family, habitat, diet, reporting frequency, and active text filter
+  `· Matching “<text>”` under their settings' labels); the **Show**
   choices and **Clear pins**, on one line (plus **Overlay** once 2 or more birds are pinned, wrapping
-  cleanly inside 360px; [decisions.overlayMode](../../decisions/decisions.md#overlaymode)); the pinned birds; the find box; the other settings,
+  cleanly inside 360px; [decisions.overlayMode](../../decisions/decisions.md#overlaymode)); the pinned birds; the find box (with a removable `Matching “<text>” ×` chip beside it when `q=` is active); the other settings,
   then **Reset**; the histogram; then a sentence naming the order, what the histogram counts,
   and what is drawn ("Length distribution of all 1006 birds, showing the first 100, plus 2
   pins"); then the
@@ -999,7 +1000,7 @@ home page in those. Its footer carries the full credits, which every other page 
   pinned birds **Overlay** stays visible but disabled.
 - **The set.** With no filter, it is every bird, most often recorded first: every month unless
   the address names some (`month=all`, which older addresses carry, is every month too). Every
-  filter (family, region, month, habitat, diet) narrows the set, and pinned birds join it.
+  filter (family, region, month, habitat, diet, reporting frequency, and text `q=`) narrows the set, and pinned birds join it.
 - **Pins.** Every drawn bird has a pin, a push pin in a box, filled when the bird is pinned, in
   the tile's top-right corner, on the common name's line ([tileContents](#tilecontents)). A
   pinned bird (`pin=<id>`) is drawn whatever the settings, wherever the order puts it, even past
@@ -1012,16 +1013,25 @@ home page in those. Its footer carries the full credits, which every other page 
   URL `pin` order ([decisions.pinnedListFollowsPinOrder](../../decisions/decisions.md#pinnedlistfollowspinorder); matching Overlay's `1`–`8` pin order, deduplicated at first occurrence, and unchanged by **Order by** or **Names**): a bird's name goes to its tile in the group, and its pin unpins it. **Pinned (k)**, always in view above them, compares
   them ([#5](https://github.com/Sajmani/birdview/issues/5): a reader who had pinned two birds
   could not find how to compare them). Unpinning returns the bird to the settings'
-  choice; nothing removes a bird the settings choose. A box above the set finds birds by name: a
+  choice; nothing removes a bird the settings choose. A single box above the set serves both
+  quick-pinning (`find=`) and main-list text filtering (`q=`, [decisions.textFilterFromFindBox](../../decisions/decisions.md#textfilterfromfindbox)): a
   bird matches when what is typed, ignoring case and punctuation, appears unbroken in one of its
   English names, its species code, its scientific name, or the scientific name of its family or
   order (not their English descriptions, which name other birds). As the reader types, it says how many
-  birds match, and once there are 10 or fewer it lists them, each with its pin and **its name
+  birds match, offers a **Filter list** link whenever 1 or more birds match (even above 10, reading
+  "or type more to list here."), and once there are 10 or fewer it lists them, each with its pin and **its name
   linking to its species page**, so one bird's measurements are a tap away without pinning it
-  (Sameer, 2026-11-03, on a reader's request: [todo.plainMeasurementDefinitions](../../../../todo-closed.md#plainmeasurementdefinitions)). Without
-  JavaScript, Enter does the same. Pinning keeps the box's text, so the list stays open and
-  several of its birds can be pinned and unpinned in turn, from the list or from their tiles;
-  the list's **×** closes it, dropping the text.
+  (Sameer, 2026-11-03, on a reader's request: [todo.plainMeasurementDefinitions](../../../../todo-closed.md#plainmeasurementdefinitions)). Pressing
+  **Enter** in the box submits `q=<typed>` to filter the main list on the server (with or without
+  JavaScript; empty or punctuation-only submits are prevented in JavaScript and redirected `303` to
+  omit `q` on the server). Pinning keeps both any active `q=` and the box's `find=` text, so the
+  list stays open and several of its birds can be pinned and unpinned in turn, from the list or from
+  their tiles; the list's **×** closes it, dropping only `find` (keeping `q`). Applying `q=` via
+  **Filter list** or Enter sets `q` (and drops any open `find=`), composes with every other filter,
+  keeps pinned birds drawn regardless of `q`, keeps `show=` as-is (including `show=pinned` and
+  `show=overlay`), appends `· Matching “<text>”` to the page heading, and shows a removable
+  `Matching “<text>” ×` chip beside the box whose `×` drops only `q`; the box itself stays empty
+  when `find=` is absent so another bird can be typed and quick-pinned without losing `q`.
 - **Filters are the count line.** The line under the find box names each setting, then ends with
   **Reset**, which returns every setting to its default and keeps the pins. (**Clear pins**,
   there when something is pinned, sits after the Show choices; it unpins every bird and keeps the
@@ -1075,10 +1085,12 @@ home page in those. Its footer carries the full credits, which every other page 
   (measured 2026-10-26 under Lighthouse's mobile throttling, 229 KiB).
 - **Every transition keeps what it does not change.** A setting's choice changes only that
   setting (Order by, also its direction); a pin, the pins; Show, show. Every other parameter is
-  kept: Show, the pins, and the find box's text included. Only these drop more, on purpose:
-  Reset keeps only the pins; Clear pins also leaves Pinned only; the find list's × drops its text;
-  the birds around you now replaces the region and the month and leaves Pinned only. A
-  tile's species page carries only the units and names; its Back returns by history.
+  kept: Show, the pins, `q=`, and the find box's `find=` text included. Only these drop more, on
+  purpose: Reset drops every setting including `q=` and `find=` (keeping only the pins); Clear pins
+  also leaves Pinned only (keeping `q=`); **Filter list** and submitting the search box set `q=`
+  and drop `find=`; the find list's × drops only `find=` (keeping `q=`); the active filter chip's ×
+  drops only `q=`; the birds around you now replaces the region and the month and leaves Pinned
+  only. A tile's species page carries only the units and names; its Back returns by history.
 - **Short summaries.** Each setting's summary is brief: the order's name and an arrow (↓ largest
   or most often recorded first, ↑ the reverse), months by three letters ("Oct"), "all" for
   every region, "imperial" or "metric", "North Amer" or "world". Units' choices carry the same

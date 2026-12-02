@@ -86,20 +86,26 @@
 </div>{{end}}
 
 {{/* The find box. With JavaScript, next-find.js counts the matches as the
-     reader types and lists them once there are FindLimit or fewer; without
-     it, Enter does the same on the server. Each listed bird links to
-     bird=<id>, which pins or unpins it and keeps the text, so the list
-     stays open for more pins until its × closes it; each name links to the
-     bird's species page, for its measurements without a pin. */}}
-<form class="search" action="/" method="get" role="search">
-  {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
-  <input type="search" name="find" value="{{.Find}}" placeholder="Find a bird to pin"
-         aria-label="Find a bird by name to pin" autocomplete="off" spellcheck="false">
-</form>
+     reader types, offers Filter list whenever 1+ birds match, and lists
+     them once there are FindLimit or fewer; Enter (with or without JS)
+     submits q= to filter the main list on the server. When q= is active,
+     a removable chip sits beside the box while the input itself stays free
+     to quick-pin another bird. Each listed bird links to bird=<id>, which
+     pins or unpins it and keeps both q= and find= open until its × closes
+     the dropdown (dropping only find); each name links to the bird's
+     species page, for its measurements without a pin. */}}
+<div class="searchrow">
+  <form class="search" action="/" method="get" role="search">
+    {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+    <input type="search" name="q" value="{{.Find}}" placeholder="Find a bird (Enter to filter)"
+           aria-label="Find a bird by name to pin, or press Enter to filter the list" autocomplete="off" spellcheck="false">
+  </form>
+  {{if .Query}}<span class="qchip">Matching &ldquo;{{.Query}}&rdquo; <a class="qclear" href="{{.ClearQueryURL}}" rel="nofollow" title="Clear text filter" aria-label="Clear text filter &ldquo;{{.Query}}&rdquo;">&times;</a></span>{{end}}
+</div>
 <div class="finds" role="status" aria-live="polite" data-birds="{{.BirdsURL}}"
      data-toggle="{{.ToggleURL}}" data-close="{{.CloseURL}}" data-pinned="{{.PinnedIDs}}" data-limit="{{.FindLimit}}" data-detail="{{.DetailSuffix}}">
   {{if .Find}}
-  <p class="found"><a class="findclose" href="{{.CloseURL}}" rel="nofollow" title="Close the list" aria-label="Close the list">&times;</a>{{if eq .Found 0}}No bird&rsquo;s name contains &ldquo;{{.Find}}&rdquo;.{{else if eq .Found 1}}1 bird matches.{{else}}{{.Found}} birds match.{{end}}{{if gt .Found .FindLimit}} Type more to list them.{{end}}</p>
+  <p class="found"><a class="findclose" href="{{.CloseURL}}" rel="nofollow" title="Close the list" aria-label="Close the list">&times;</a>{{if eq .Found 0}}No bird&rsquo;s name contains &ldquo;{{.Find}}&rdquo;.{{else}}{{if eq .Found 1}}1 bird matches.{{else}}{{.Found}} birds match.{{end}} <a class="btn findfilter" href="{{.FilterURL}}" rel="nofollow" title="Filter the main list to birds matching &ldquo;{{.Find}}&rdquo;">Filter list</a>{{if gt .Found .FindLimit}} or type more to list here.{{end}}{{end}}</p>
   {{if .Matches}}
   <ul>
     {{range .Matches}}<li><a class="pin{{if .Pinned}} on{{end}}" href="{{.URL}}" rel="nofollow" aria-pressed="{{if .Pinned}}true{{else}}false{{end}}"

@@ -341,11 +341,12 @@ func TestNextFindCountsThenLists(t *testing.T) {
 //go:embed testdata/next_find_probe.js
 var nextFindProbe string
 
-// TestNextFindInTheBrowser types into /next's find box in headless Chrome
+// TestNextFindInTheBrowser types into /'s find box in headless Chrome
 // and checks that, for each query, the script says what the server's page
-// says for the same find=, and lists the same birds with the same links.
+// says for the same find=, builds the same Filter list link, and lists the
+// same birds with the same links.
 //
-// Verifies: app.nextViewDrawsOneSet
+// Verifies: app.nextViewDrawsOneSet, app.textFilterNarrowsMainList
 func TestNextFindInTheBrowser(t *testing.T) {
 	chrome := findChrome()
 	if chrome == "" {
@@ -359,7 +360,8 @@ func TestNextFindInTheBrowser(t *testing.T) {
 	js, _ := json.Marshal(qs)
 	ts := httptest.NewServer(instrument(s, nextFindProbe, nil))
 	defer ts.Close()
-	start := "/?month=all&pin=annhum"
+	// Include units=metric (alphabetically after "q") so Filter list checks URLSearchParams.sort().
+	start := "/?month=all&pin=annhum&units=metric"
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu",
@@ -376,11 +378,12 @@ func TestNextFindInTheBrowser(t *testing.T) {
 	}
 	var res struct {
 		Typed []struct {
-			Q     string   `json:"q"`
-			Found string   `json:"found"`
-			Close string   `json:"close"`
-			Items []string `json:"items"`
-			Texts []string `json:"texts"`
+			Q      string   `json:"q"`
+			Found  string   `json:"found"`
+			Close  string   `json:"close"`
+			Filter string   `json:"filter"`
+			Items  []string `json:"items"`
+			Texts  []string `json:"texts"`
 		} `json:"typed"`
 		TilePin string `json:"tilePin"`
 	}
@@ -391,6 +394,8 @@ func TestNextFindInTheBrowser(t *testing.T) {
 		t.Fatalf("the probe typed %d of %d queries", len(res.Typed), len(qs))
 	}
 	lists := 0
+	tags := regexp.MustCompile(`<[^>]*>`)
+	filterRe := regexp.MustCompile(`<a class="btn findfilter" href="([^"]*)"`)
 	for _, r := range res.Typed {
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, start+"&find="+url.QueryEscape(r.Q), nil))
@@ -404,11 +409,18 @@ func TestNextFindInTheBrowser(t *testing.T) {
 		if cm == nil {
 			t.Fatalf("the server's list for find=%q has no × first", r.Q)
 		}
-		if want := html.UnescapeString(closer.ReplaceAllString(fm[1], "")); r.Found != want {
+		if want := html.UnescapeString(tags.ReplaceAllString(closer.ReplaceAllString(fm[1], ""), "")); r.Found != want {
 			t.Errorf("typing %q: the script says %q, the server %q", r.Q, r.Found, want)
 		}
 		if want := html.UnescapeString(cm[1]); r.Close != want || want != start {
 			t.Errorf("typing %q: the script's × goes to %q, the server's to %q; want %s", r.Q, r.Close, want, start)
+		}
+		var wantFilter string
+		if flm := filterRe.FindStringSubmatch(fm[1]); flm != nil {
+			wantFilter = html.UnescapeString(flm[1])
+		}
+		if r.Filter != wantFilter {
+			t.Errorf("typing %q: the script's Filter list goes to %q, the server's %q", r.Q, r.Filter, wantFilter)
 		}
 		var want []string
 		finds := body[strings.Index(body, `<div class="finds"`):]
@@ -432,13 +444,16 @@ func TestNextFindInTheBrowser(t *testing.T) {
 			lists++
 		}
 	}
-	if !strings.Contains(res.Typed[2].Found, "Type more") {
-		t.Errorf("typing \"a\" found %q; the check needs a query over the limit", res.Typed[2].Found)
+	if !strings.Contains(res.Typed[2].Found, "or type more to list here.") || res.Typed[2].Filter == "" {
+		t.Errorf("typing \"a\" found %q (filter=%q); the check needs a query over the limit with Filter list", res.Typed[2].Found, res.Typed[2].Filter)
+	}
+	if res.Typed[4].Filter != "" {
+		t.Errorf("typing \"zzzz\" offered Filter list %q; want none on 0 matches", res.Typed[4].Filter)
 	}
 	if lists < 3 {
 		t.Errorf("only %d queries listed birds; the check proves little", lists)
 	}
-	if u, err := url.Parse(res.TilePin); err != nil || u.Query().Get("find") != "crow" || u.Query().Get("month") != "all" {
+	if u, err := url.Parse(res.TilePin); err != nil || u.Query().Get("find") != "crow" || u.Query().Get("month") != "all" || u.Query().Get("units") != "metric" {
 		t.Errorf("a tile's pin clicked with \"crow\" in the box goes to %q; want the text kept with the settings", res.TilePin)
 	}
 }
@@ -1462,10 +1477,11 @@ func TestNextWelcomeLine(t *testing.T) {
 // A tile's species page carries only the units and names.
 //
 // Verifies: app.nextViewDrawsOneSet
+// Verifies: app.nextViewDrawsOneSet, app.textFilterNarrowsMainList
 func TestNextKeepsEveryParameter(t *testing.T) {
 	s := newTestServerReal(t)
 	fixNextClock(t, time.October)
-	const every = "/?by=mass&freq=10000&family=Corvidae&find=crow&habitat=Forest&month=May&names=world&niche=Omnivore&pin=amecro&pin=blujay&region=USA.33_1&rev=1&units=metric"
+	const every = "/?by=mass&freq=10000&family=Corvidae&find=jay&habitat=Forest&month=May&names=world&niche=Omnivore&pin=amecro&pin=blujay&q=crow&region=USA.33_1&rev=1&units=metric"
 	// From Pinned only and from a count, so that no broken link can pass
 	// for one that changes the same keys on purpose.
 	for _, c := range []struct {
@@ -1480,6 +1496,9 @@ func TestNextKeepsEveryParameter(t *testing.T) {
 		p := nextAt(s, from)
 		if len(p.Tiles) == 0 {
 			t.Fatal("the audit page draws nothing; its links prove little")
+		}
+		if p.ClearQueryURL == "" || p.FilterURL == "" {
+			t.Fatalf("expected ClearQueryURL and FilterURL on %s, got %q / %q", from, p.ClearQueryURL, p.FilterURL)
 		}
 		body := mustGet(t, s, from)
 		diff := func(q url.Values) []string {
@@ -1500,9 +1519,11 @@ func TestNextKeepsEveryParameter(t *testing.T) {
 			return changed
 		}
 		special := map[string][]string{
-			string(p.ResetURL):     {"by", "family", "find", "freq", "habitat", "month", "names", "niche", "region", "rev", "show", "units"},
-			string(p.ClearPinsURL): clearPins,
-			string(p.CloseURL):     {"find"},
+			string(p.ResetURL):      {"by", "family", "find", "freq", "habitat", "month", "names", "niche", "q", "region", "rev", "show", "units"},
+			string(p.ClearPinsURL):  clearPins,
+			string(p.CloseURL):      {"find"},
+			string(p.ClearQueryURL): {"q"},
+			string(p.FilterURL):     {"find", "q"},
 		}
 		// Birds fills in Family, Habitat, and Diet together, and keeps everything else
 		// (product.birdPresets).
@@ -1534,9 +1555,13 @@ func TestNextKeepsEveryParameter(t *testing.T) {
 				}
 				continue
 			}
-			// The find box's text is no setting's: only × and Reset drop it.
+			// The find box's text is no setting's: only ×, Filter list, and Reset drop it.
 			if slices.Contains(changed, "find") {
-				t.Errorf("%s drops the find box's text; only × and Reset may", href)
+				t.Errorf("%s drops the find box's text; only ×, Filter list, and Reset may", href)
+				continue
+			}
+			if slices.Contains(changed, "q") {
+				t.Errorf("%s drops or changes q; only the filter chip's ×, Filter list, and Reset may", href)
 				continue
 			}
 			switch {
@@ -1551,21 +1576,27 @@ func TestNextKeepsEveryParameter(t *testing.T) {
 			t.Errorf("only %d links audited", checked)
 		}
 		// The forms send every parameter but their own.
-		for _, f := range regexp.MustCompile(`(?s)<form class="([^"]+)" action="/" method="get">(.*?)</form>`).FindAllStringSubmatch(body, -1) {
+		forms := 0
+		for _, f := range regexp.MustCompile(`(?s)<form class="([^"]+)" action="/" method="get"[^>]*>(.*?)</form>`).FindAllStringSubmatch(body, -1) {
+			forms++
 			q := url.Values{}
 			for _, h := range regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)">`).FindAllStringSubmatch(f[2], -1) {
 				q.Add(h[1], html.UnescapeString(h[2]))
 			}
-			own := "show"
 			if strings.HasPrefix(f[1], "search") {
-				own = "find"
+				q["q"] = orig["q"]
+				q["find"] = orig["find"]
 			} else if strings.HasPrefix(f[1], "placesearch") {
-				own = "place"
+				q["place"] = orig["place"]
+			} else {
+				q["show"] = orig["show"]
 			}
-			q[own] = orig[own]
 			if c := diff(q); len(c) != 0 {
 				t.Errorf("the %s form loses %v", f[1], c)
 			}
+		}
+		if forms != 3 {
+			t.Errorf("audited %d forms, want 3 (showfirst, search, placesearch)", forms)
 		}
 		// The templates the browser fills in.
 		here := controlNamed(t, p, "Place").HereURL
@@ -2315,6 +2346,352 @@ func TestOpenOceanFilter(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("the murre's page lacks %q", want)
 		}
+	}
+}
+
+// TestTextFilterNarrowsAndComposes checks server-side main-list text filtering
+// (q=): matching with searchMatches across names, codes, families, orders, and
+// punctuation; composition with Place, Month, Family, Habitat, Diet, Reporting
+// frequency, and Birds presets; pinned birds staying drawn; heading, chip, and
+// free search input; show= preservation; Reset vs. Clear pins; blank/punctuation
+// q= 303 redirects; and no-JS Filter list behavior.
+//
+// Verifies: app.textFilterNarrowsMainList
+func TestTextFilterNarrowsAndComposes(t *testing.T) {
+	s := newTestServerReal(t)
+	fixNextClock(t, time.October)
+
+	// 1. Broad queries (> 10 birds) and matching across names, codes, taxa, and punctuation.
+	for _, q := range []string{"plover", "warbler", "Charadrius", "AMRO", "amerob", "Corvidae", "Strigiformes", "chuck will"} {
+		want := goMatches(s, q)
+		if len(want) == 0 {
+			t.Fatalf("fixture setup: %q matched 0 birds", q)
+		}
+		if (q == "plover" || q == "warbler") && len(want) <= nextFindLimit {
+			t.Fatalf("%q matched %d birds, want > %d", q, len(want), nextFindLimit)
+		}
+		got := tileIDs(nextAt(s, "/?show=all&q="+url.QueryEscape(q)))
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("q=%q drew %v, want %v", q, got, want)
+		}
+	}
+	if got := tileIDs(nextAt(s, "/?q=AMRO")); !slices.Equal(got, []string{"amerob"}) {
+		t.Errorf("q=AMRO drew %v, want [amerob]", got)
+	}
+	if got := tileIDs(nextAt(s, "/?q=chuck+will")); !slices.Equal(got, []string{"chwwid"}) {
+		t.Errorf("q='chuck will' drew %v, want [chwwid]", got)
+	}
+
+	// 2. Composes with Place, Month, Family, Habitat, Diet, Reporting frequency, and Birds presets.
+	shore := birdPresets[0].query() // Shorebirds
+	for _, c := range []struct {
+		name, base, q, wantTitle string
+	}{
+		{"Place", "/?region=USA.33_1", "plover", ""},
+		{"Month", "/?month=May", "warbler", ""},
+		{"Family", "/?family=Parulidae", "yellow", ""},
+		{"Habitat", "/?habitat=Forest", "warbler", ""},
+		{"Diet", "/?niche=Invertivore", "plover", ""},
+		{"Reporting frequency", "/?freq=1000", "warbler", ""},
+		{"Birds preset", "/?" + shore.Encode(), "plover", "Showing shorebirds in every month · Matching \u201cplover\u201d"},
+	} {
+		baseTiles := tileIDs(nextAt(s, c.base+"&show=all"))
+		var want []string
+		for _, id := range baseTiles {
+			if searchMatches(s.search[id], c.q) {
+				want = append(want, id)
+			}
+		}
+		if len(want) == 0 || len(want) >= len(baseTiles) {
+			t.Fatalf("%s + q=%q setup: narrowed %d -> %d (need strict non-empty subset)", c.name, c.q, len(baseTiles), len(want))
+		}
+		slices.Sort(want)
+		p := nextAt(s, c.base+"&show=all&q="+url.QueryEscape(c.q))
+		got := tileIDs(p)
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s + q=%q drew %v, want %v", c.name, c.q, got, want)
+		}
+		if c.wantTitle != "" && p.Title != c.wantTitle {
+			t.Errorf("%s title = %q, want %q", c.name, p.Title, c.wantTitle)
+		}
+	}
+
+	// 3. Heading, removable chip, empty search box when find= absent, and coexisting find= + q=.
+	_, body := get(t, s, "/?show=all&q=plover")
+	if !strings.Contains(body, `<h2 class="settitle">Showing birds in every month · Matching “plover”</h2>`) {
+		t.Errorf("heading missing Matching “plover”:\n%s", body[:min(len(body), 3000)])
+	}
+	if !strings.Contains(body, `<span class="qchip">Matching &ldquo;plover&rdquo; <a class="qclear" href="/?show=all" rel="nofollow"`) {
+		t.Errorf("missing removable .qchip with href=/?show=all")
+	}
+	if !strings.Contains(body, `<input type="search" name="q" value=""`) {
+		t.Errorf("search input was not left empty when find= is absent")
+	}
+	pBoth := nextAt(s, "/?show=all&q=plover&find=robin")
+	if pBoth.Find != "robin" || pBoth.Query != "plover" {
+		t.Fatalf("both active: Find=%q Query=%q", pBoth.Find, pBoth.Query)
+	}
+	if string(pBoth.ClearQueryURL) != "/?find=robin&show=all" {
+		t.Errorf("ClearQueryURL = %q, want /?find=robin&show=all", pBoth.ClearQueryURL)
+	}
+	if string(pBoth.CloseURL) != "/?q=plover&show=all" {
+		t.Errorf("CloseURL = %q, want /?q=plover&show=all", pBoth.CloseURL)
+	}
+	if string(pBoth.FilterURL) != "/?q=robin&show=all" {
+		t.Errorf("FilterURL = %q, want /?q=robin&show=all", pBoth.FilterURL)
+	}
+	_, bodyBoth := get(t, s, "/?show=all&q=plover&find=robin")
+	if !strings.Contains(bodyBoth, `<input type="search" name="q" value="robin"`) {
+		t.Errorf("search input did not hold find= value while find=robin is open")
+	}
+
+	// 4. Pinned birds stay drawn regardless of q=.
+	pPin := nextAt(s, "/?q=plover&pin=annhum&show=all")
+	if !hasTile(pPin, "annhum") || len(pPin.GroupTiles) != 1 || pPin.GroupTiles[0].S.ID != "annhum" {
+		t.Errorf("pinned annhum missing under q=plover (group=%d)", len(pPin.GroupTiles))
+	}
+	if got := tileIDs(nextAt(s, "/?q=zzzz&pin=amecro")); !slices.Equal(got, []string{"amecro"}) {
+		t.Errorf("q=zzzz&pin=amecro drew %v, want [amecro]", got)
+	}
+	_, bodyEmpty := get(t, s, "/?q=zzzz")
+	if !strings.Contains(bodyEmpty, "No birds match.") || !strings.Contains(bodyEmpty, `class="qchip"`) ||
+		!strings.Contains(bodyEmpty, `Showing birds in every month · Matching “zzzz”`) {
+		t.Errorf("q=zzzz empty page missing empty message, chip, or heading")
+	}
+
+	// 5. show=pinned and show=overlay preserved; Reset drops q; Clear pins keeps q.
+	if p := nextAt(s, "/?show=pinned&pin=annhum&find=crow"); string(p.FilterURL) != "/?pin=annhum&q=crow&show=pinned" {
+		t.Errorf("show=pinned FilterURL = %q", p.FilterURL)
+	}
+	if p := nextAt(s, "/?show=pinned&pin=annhum&q=crow"); string(p.ClearQueryURL) != "/?pin=annhum&show=pinned" {
+		t.Errorf("show=pinned ClearQueryURL = %q", p.ClearQueryURL)
+	}
+	if p := nextAt(s, "/?show=overlay&pin=annhum&pin=amecro&find=crow"); string(p.FilterURL) != "/?pin=annhum&pin=amecro&q=crow&show=overlay" {
+		t.Errorf("show=overlay FilterURL = %q", p.FilterURL)
+	}
+	if p := nextAt(s, "/?show=overlay&pin=annhum&pin=amecro&q=crow"); string(p.ClearQueryURL) != "/?pin=annhum&pin=amecro&show=overlay" {
+		t.Errorf("show=overlay ClearQueryURL = %q", p.ClearQueryURL)
+	}
+	if p := nextAt(s, "/?by=mass&q=plover&pin=annhum&show=pinned"); string(p.ResetURL) != "/?pin=annhum" || string(p.ClearPinsURL) != "/?by=mass&q=plover" {
+		t.Errorf("Reset=%q ClearPins=%q", p.ResetURL, p.ClearPinsURL)
+	}
+
+	// 6. Blank or punctuation-only q= redirects 303; padded valid q= trims and answers 200.
+	for from, wantTo := range map[string]string{
+		"/?q=":                           "/",
+		"/?by=mass&q=+++&pin=amecro":     "/?by=mass&pin=amecro",
+		"/?q=---&show=pinned&pin=amecro": "/?pin=amecro&show=pinned",
+	} {
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, from, nil))
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != wantTo {
+			t.Errorf("GET %s = %d to %q, want 303 to %s", from, w.Code, w.Header().Get("Location"), wantTo)
+		}
+	}
+	wTrim := httptest.NewRecorder()
+	s.ServeHTTP(wTrim, httptest.NewRequest(http.MethodGet, "/?q=+++crow+++", nil))
+	if wTrim.Code != http.StatusOK {
+		t.Errorf("GET /?q=+++crow+++ = %d, want 200", wTrim.Code)
+	}
+	if p := nextAt(s, "/?q=+++crow+++"); p.Query != "crow" {
+		t.Errorf("trimmed Query = %q, want %q", p.Query, "crow")
+	}
+
+	// 7. No-JS Filter list link whenever >= 1 bird matches, absent on 0 matches.
+	_, bodyWarb := get(t, s, "/?find=warbler")
+	if !strings.Contains(bodyWarb, `<a class="btn findfilter" href="/?q=warbler" rel="nofollow"`) ||
+		!strings.Contains(bodyWarb, " or type more to list here.</p>") {
+		t.Errorf("no-JS /?find=warbler missing Filter list link or over-limit text")
+	}
+	_, bodyZero := get(t, s, "/?find=zzzz")
+	findsZero := bodyZero[strings.Index(bodyZero, `<div class="finds"`):]
+	findsZero = findsZero[:strings.Index(findsZero, "</div>")]
+	if strings.Contains(findsZero, "findfilter") {
+		t.Errorf("no-JS /?find=zzzz unexpectedly rendered Filter list:\n%s", findsZero)
+	}
+}
+
+//go:embed testdata/next_text_filter_probe.js
+var nextTextFilterProbe string
+
+// TestTextFilterInTheBrowser exercises next-find.js and text-filter CSS in
+// headless Chrome: preventing blank/punctuation Enter submits, preserving show=
+// on valid submits and Filter list links, quick-pinning while q= is active,
+// and fitting a 360px phone viewport with every element >= 13px.
+//
+// Verifies: app.textFilterNarrowsMainList
+func TestTextFilterInTheBrowser(t *testing.T) {
+	chrome := findChrome()
+	if chrome == "" {
+		t.Skip("no Chrome or Chromium found (set BIRDVIEW_CHROME); text filter was not tested in a browser")
+	}
+	s := newTestServer(t)
+	old := nextFindLimit
+	nextFindLimit = 2
+	t.Cleanup(func() { nextFindLimit = old })
+
+	inner := instrument(s, nextTextFilterProbe, nil)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/__phone" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			fmt.Fprintf(w, `<!doctype html><html><body style="margin:0">`+
+				`<iframe id="f" src="%s" style="border:0;width:%dpx;height:900px"></iframe>`+
+				`<script>setInterval(function () {`+
+				`var d = document.getElementById('f').contentDocument;`+
+				`var v = d && d.documentElement.getAttribute('data-probe');`+
+				`if (v) document.documentElement.setAttribute('data-probe', v);`+
+				`}, 80);</script></body></html>`,
+				html.EscapeString(r.URL.Query().Get("u"))+"#textprobe=phone", phoneWidth)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	defer ts.Close()
+
+	runChrome := func(targetURL string) []byte {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu",
+			"--no-first-run", "--no-default-browser-check", "--disable-background-networking",
+			"--disable-component-update", "--disable-sync", "--disable-extensions",
+			"--hide-scrollbars", "--user-data-dir="+t.TempDir(), "--window-size=1024,900",
+			"--virtual-time-budget=5000", "--dump-dom", targetURL).Output()
+		if err != nil {
+			t.Fatalf("chrome %s: %v", targetURL, err)
+		}
+		m := dataAttr("data-probe").FindSubmatch(out)
+		if m == nil {
+			t.Fatalf("no probe result on %s", targetURL)
+		}
+		return []byte(html.UnescapeString(string(m[1])))
+	}
+
+	// 1. Desktop submit guard, form fields, show=pinned preservation, and over-limit Filter list.
+	var sub struct {
+		EmptyPrevented      bool       `json:"emptyPrevented"`
+		PunctPrevented      bool       `json:"punctPrevented"`
+		ValidPrevented      bool       `json:"validPrevented"`
+		ValidValue          string     `json:"validValue"`
+		FormEntries         [][]string `json:"formEntries"`
+		OverLimitFound      string     `json:"overLimitFound"`
+		OverLimitFilterHref string     `json:"overLimitFilterHref"`
+	}
+	if err := json.Unmarshal(runChrome(ts.URL+"/?by=mass&pin=annhum&show=pinned&units=metric#textprobe=submit"), &sub); err != nil {
+		t.Fatal(err)
+	}
+	if !sub.EmptyPrevented || !sub.PunctPrevented {
+		t.Errorf("emptyPrevented=%v punctPrevented=%v; blank/punctuation submits must be prevented", sub.EmptyPrevented, sub.PunctPrevented)
+	}
+	if sub.ValidPrevented || sub.ValidValue != "crow" {
+		t.Errorf("valid submit prevented=%v value=%q, want false / \"crow\"", sub.ValidPrevented, sub.ValidValue)
+	}
+	gotParams := url.Values{}
+	for _, kv := range sub.FormEntries {
+		if len(kv) == 2 {
+			gotParams.Add(kv[0], kv[1])
+		}
+	}
+	wantParams := url.Values{"by": {"mass"}, "pin": {"annhum"}, "show": {"pinned"}, "units": {"metric"}, "q": {"crow"}}
+	if gotParams.Encode() != wantParams.Encode() {
+		t.Errorf("form submitted %s, want %s", gotParams.Encode(), wantParams.Encode())
+	}
+	if !strings.Contains(sub.OverLimitFound, "or type more to list here.") {
+		t.Errorf("over-limit status = %q, want 'or type more to list here.'", sub.OverLimitFound)
+	}
+	if sub.OverLimitFilterHref != "/?by=mass&pin=annhum&q=a&show=pinned&units=metric" {
+		t.Errorf("over-limit Filter list href = %q, want sorted URL preserving show=pinned", sub.OverLimitFilterHref)
+	}
+
+	// 2. Active q= keeps box free and quick-pinning keeps both q= and find= open.
+	var act struct {
+		InitialValue string   `json:"initialValue"`
+		ChipText     string   `json:"chipText"`
+		ClearHref    string   `json:"clearHref"`
+		PinHrefs     []string `json:"pinHrefs"`
+		FilterHref   string   `json:"filterHref"`
+	}
+	if err := json.Unmarshal(runChrome(ts.URL+"/?by=mass&q=american&units=metric#textprobe=active"), &act); err != nil {
+		t.Fatal(err)
+	}
+	if act.InitialValue != "" {
+		t.Errorf("search box initial value with active q= was %q, want empty", act.InitialValue)
+	}
+	if !strings.Contains(act.ChipText, "Matching “american”") || act.ClearHref != "/?by=mass&units=metric" {
+		t.Errorf("chip = %q clear = %q, want Matching “american” and /?by=mass&units=metric", act.ChipText, act.ClearHref)
+	}
+	if len(act.PinHrefs) != 1 || act.PinHrefs[0] != "/?by=mass&q=american&units=metric&find=crow&bird=amecro" {
+		t.Errorf("pin hrefs = %v, want single American Crow toggle carrying q=american and find=crow", act.PinHrefs)
+	}
+	if act.FilterHref != "/?by=mass&q=crow&units=metric" {
+		t.Errorf("Filter list href = %q, want /?by=mass&q=crow&units=metric", act.FilterHref)
+	}
+	landed := follow(t, s, act.PinHrefs[0])
+	if landed != "/?by=mass&find=crow&pin=amecro&q=american&units=metric" {
+		t.Fatalf("following pin href landed on %q", landed)
+	}
+	pLanded := nextAt(s, landed)
+	if pLanded.Query != "american" || pLanded.Find != "crow" ||
+		string(pLanded.CloseURL) != "/?by=mass&pin=amecro&q=american&units=metric" ||
+		string(pLanded.ClearQueryURL) != "/?by=mass&find=crow&pin=amecro&units=metric" {
+		t.Errorf("landed state mismatch: query=%q find=%q close=%q clear=%q",
+			pLanded.Query, pLanded.Find, pLanded.CloseURL, pLanded.ClearQueryURL)
+	}
+
+	// 3. Phone 360px fit and >= 13px text size floor across initial, over-limit, and listed states.
+	var phone struct {
+		States []struct {
+			Query        *string            `json:"query"`
+			Width        int                `json:"width"`
+			ScrollWidth  int                `json:"scrollWidth"`
+			BodyFontSize float64            `json:"bodyFontSize"`
+			MaxRight     float64            `json:"maxRight"`
+			BoxBleed     []map[string]any   `json:"boxBleed"`
+			Sizes        map[string]float64 `json:"sizes"`
+			Found        string             `json:"found"`
+			FilterHref   string             `json:"filterHref"`
+			ListCount    int                `json:"listCount"`
+		} `json:"states"`
+	}
+	if err := json.Unmarshal(runChrome(ts.URL+"/__phone?u="+url.QueryEscape("/?by=mass&pin=annhum&q=corvus+brachyrhynchos&units=metric")), &phone); err != nil {
+		t.Fatal(err)
+	}
+	if len(phone.States) != 3 {
+		t.Fatalf("phone probe returned %d states, want 3", len(phone.States))
+	}
+	for _, st := range phone.States {
+		label := "initial"
+		if st.Query != nil {
+			label = *st.Query
+		}
+		if st.Width != phoneWidth {
+			t.Fatalf("%s: phone width = %d, want %d", label, st.Width, phoneWidth)
+		}
+		if st.ScrollWidth > st.Width {
+			t.Errorf("%s: scrollWidth=%d > clientWidth=%d at 360px", label, st.ScrollWidth, st.Width)
+		}
+		if st.MaxRight > float64(st.Width)+1 {
+			t.Errorf("%s: element right=%.1f > %d at 360px", label, st.MaxRight, st.Width)
+		}
+		if len(st.BoxBleed) > 0 {
+			t.Errorf("%s: text bled outside box: %v", label, st.BoxBleed)
+		}
+		if st.BodyFontSize < 16 {
+			t.Errorf("%s: body fontSize = %.1fpx, want >= 16px on phone", label, st.BodyFontSize)
+		}
+		for sel, px := range st.Sizes {
+			if px < 13 {
+				t.Errorf("%s: %s fontSize = %.1fpx, want >= 13px", label, sel, px)
+			}
+		}
+	}
+	if !strings.Contains(phone.States[1].Found, "or type more to list here.") || phone.States[1].FilterHref == "" {
+		t.Errorf("phone 'a' state = %+v, want over-limit Filter list", phone.States[1])
+	}
+	if phone.States[2].ListCount != 1 || phone.States[2].FilterHref == "" {
+		t.Errorf("phone 'crow' state = %+v, want 1 listed row and Filter list", phone.States[2])
 	}
 }
 
