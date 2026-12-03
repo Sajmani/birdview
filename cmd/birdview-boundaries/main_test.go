@@ -72,17 +72,8 @@ func TestCoverage(t *testing.T) {
 			t.Errorf("land region %s (%s) has no boundary; Here could never select it", id, r.Name)
 		}
 	}
-	ids := region.MarineIDs()
-	if len(f.Sea) != len(ids) {
-		t.Fatalf("%d sea boxes in the file, %d in internal/region", len(f.Sea), len(ids))
-	}
-	for i, s := range f.Sea {
-		minLat, maxLat, minLon, maxLon, _ := region.MarineBox(ids[i])
-		r, _ := region.Get(ids[i])
-		if s.ID != ids[i] || s.Region != r.Slug() || s.Box != [4]float64{minLat, maxLat, minLon, maxLon} {
-			t.Errorf("sea entry %d is %+v; internal/region has %s %q %v", i, s, ids[i], r.Slug(),
-				[4]float64{minLat, maxLat, minLon, maxLon})
-		}
+	if len(f.Sea) != 0 {
+		t.Errorf("%d sea boxes in the file, want 0 (Marine Regions is adopted generator-only)", len(f.Sea))
 	}
 	var gz bytes.Buffer
 	w := gzip.NewWriter(&gz) // the default level, as the server sends it

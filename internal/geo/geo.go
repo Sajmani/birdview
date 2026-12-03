@@ -113,20 +113,36 @@ func (s *Shore) crossings(lat float64) []float64 {
 
 // DistanceKm is the distance from the point to the nearest shore, in kilometers, measured on a local
 // equirectangular projection (accurate to well under 1% at the distances banded), and capKm when no
-// shore is that close.
+// shore is that close. It wraps across the antimeridian (±180°) and caps the longitude search near
+// the poles.
 func (s *Shore) DistanceKm(lat, lon, capKm float64) float64 {
 	kx := 111.32 * math.Cos(lat*math.Pi/180)
 	const ky = 110.57
-	ri := int(math.Ceil(capKm/kx/bucket)) + 1
+	const halfBuckets = int(180 / bucket) // 720 for bucket=0.25
+	var ri int
+	if kx < 1e-6 {
+		ri = halfBuckets
+	} else {
+		ri = int(math.Ceil(capKm/kx/bucket)) + 1
+		if ri > halfBuckets {
+			ri = halfBuckets
+		}
+	}
 	rj := int(math.Ceil(capKm/ky/bucket)) + 1
 	ci, cj := floorDiv(lon), floorDiv(lat)
 	best := capKm
-	for i := ci - ri; i <= ci+ri; i++ {
+	for di := -ri; di <= ri; di++ {
+		i := ci + di
+		if i < -halfBuckets {
+			i += 2 * halfBuckets
+		} else if i >= halfBuckets {
+			i -= 2 * halfBuckets
+		}
 		for j := cj - rj; j <= cj+rj; j++ {
 			for _, n := range s.index[cell{i, j}] {
 				e := s.edges[n]
-				ax, ay := (e.a.x-lon)*kx, (e.a.y-lat)*ky
-				bx, by := (e.b.x-lon)*kx, (e.b.y-lat)*ky
+				ax, ay := lonDiff(e.a.x, lon)*kx, (e.a.y-lat)*ky
+				bx, by := lonDiff(e.b.x, lon)*kx, (e.b.y-lat)*ky
 				dx, dy := bx-ax, by-ay
 				t := 0.0
 				if l := dx*dx + dy*dy; l > 0 {
@@ -139,4 +155,14 @@ func (s *Shore) DistanceKm(lat, lon, capKm float64) float64 {
 		}
 	}
 	return best
+}
+
+func lonDiff(a, b float64) float64 {
+	d := a - b
+	if d > 180 {
+		d -= 360
+	} else if d < -180 {
+		d += 360
+	}
+	return d
 }

@@ -105,20 +105,33 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 		t.Errorf("ny did not match New York (USA.33_1) via US postal code; got %v", hits[:min(5, len(hits))])
 	}
 
-	// 2. Parent/child toggle replacement (USA <-> USA.33_1).
+	// 2. Parent/child toggle replacement (USA <-> USA.33_1, and IHO Sea <-> EEZ/High Seas).
 	q := url.Values{"region": {"USA"}}
-	if got := string(placeToggle(q, "USA.33_1")); !strings.Contains(got, "region=USA.33_1") || strings.Contains(got, "region=USA&") {
+	if got := string(placeToggle(s.regions, q, "USA.33_1")); !strings.Contains(got, "region=USA.33_1") || strings.Contains(got, "region=USA&") {
 		t.Errorf("placeToggle(USA, USA.33_1) = %q, want USA replaced by USA.33_1", got)
 	}
 	q2 := url.Values{"region": {"USA.33_1", "BRA.25_1"}}
-	if got := string(placeToggle(q2, "USA")); !strings.Contains(got, "region=USA") || strings.Contains(got, "USA.33_1") || !strings.Contains(got, "region=BRA.25_1") {
+	if got := string(placeToggle(s.regions, q2, "USA")); !strings.Contains(got, "region=USA") || strings.Contains(got, "USA.33_1") || !strings.Contains(got, "region=BRA.25_1") {
 		t.Errorf("placeToggle(USA.33_1+BRA.25_1, USA) = %q, want USA replacing USA.33_1 while keeping BRA.25_1", got)
 	}
+	qSea := url.Values{"region": {"MRGID:4288"}}
+	if got := string(placeToggle(s.regions, qSea, "MRGID:25281")); !strings.Contains(got, "MRGID%3A25281") || strings.Contains(got, "4288") {
+		t.Errorf("placeToggle(MRGID:4288, MRGID:25281) = %q, want Gulf of Mexico replaced by US part", got)
+	}
+	qSea2 := url.Values{"region": {"MRGID:25281"}}
+	if got := string(placeToggle(s.regions, qSea2, "MRGID:4288")); !strings.Contains(got, "MRGID%3A4288") || strings.Contains(got, "25281") {
+		t.Errorf("placeToggle(MRGID:25281, MRGID:4288) = %q, want US part replaced by Gulf of Mexico", got)
+	}
 
-	// 3. Retired NA URL redirects work under -world.
+	// 3. Retired NA URL redirects (land and sea) work under -world.
 	for old, want := range map[string]string{
-		"/?region=NY":          "/?region=USA.33_1",
-		"/?region=MidwayAtoll": "/?region=UMI.6_1",
+		"/?region=NY":             "/?region=USA.33_1",
+		"/?region=MidwayAtoll":    "/?region=UMI.6_1",
+		"/?region=GulfOfMexico":   "/?region=MRGID%3A4288",
+		"/?region=NorthAtlantic":  "/?region=MRGID%3A1912",
+		"/?region=NorthPacific":   "/?region=MRGID%3A1908",
+		"/?region=CentralPacific": "/?region=MRGID%3A1908",
+		"/?region=ArcticOcean":    "/?region=MRGID%3A1906",
 	} {
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, old, nil))

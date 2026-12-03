@@ -182,10 +182,10 @@ territories from `ne_10m_admin_1_states_provinces.zip`) and Stage-2 per-country 
 files (`data/world-admin1-boundaries/<country>.json.gz`, each at most **200 KB compressed**, from
 `ne_10m_admin_1_states_provinces.zip`), served immutable at `/boundaries/<hash>/<country>.json`.
 
-The sea boxes are written from the same Go table as the region filter's, so the two cannot drift.
-The source is fetched and checked against its hash when the file is regenerated, not committed: it
-is 14 MB worldwide, and BirdView needs the United States, Canada, and five atolls. See
-[imports.md](../../imports/imports.md#natural-earth).
+Because Marine Regions is adopted generator-only ([decisions.worldwideSeasAndMarineRegions](../../decisions/decisions.md#worldwideseasandmarineregions)),
+no sea boundary polygons are committed or served to browsers; `Here` resolves land regions only.
+The Natural Earth source is fetched and checked against its hash when the file is regenerated, not
+committed. See [imports.md](../../imports/imports.md#natural-earth).
 
 ## seaDistanceTable
 
@@ -195,10 +195,12 @@ Subject: `data.sea_distance`
 
 Goals: [goals.rapidIteration](../../../goals/goals.md#rapiditeration), [goals.giveBack](../../../goals/goals.md#giveback), [goals.goodDataCitizen](../../../goals/goals.md#gooddatacitizen)
 
-`cmd/birdview-sea` writes `data/sea-distance.tsv` from the offshore-cells GBIF download (records with
-no GADM code, in 0.1° cells by species and month; [gbifDownloadsRecorded](process.md#gbifdownloadsrecorded)) and Natural Earth's 1:10m
-land and minor islands, pinned by hash and fetched, never committed
-([imports.md](../../imports/imports.md#natural-earth)). It counts eBird records only, inside BirdView's sea boxes; drops each
+`cmd/birdview-sea` writes `data/sea-distance.tsv` (North America) and, with `-world`,
+`data/world-sea-distance.tsv` (worldwide; [decisions.worldwideSeasAndMarineRegions](../../decisions/decisions.md#worldwideseasandmarineregions))
+from the offshore-cells GBIF download (records with no GADM code, in 0.1° cells by species and
+month; [gbifDownloadsRecorded](process.md#gbifdownloadsrecorded)) and Natural Earth's 1:10m land and
+minor islands, pinned by hash and fetched, never committed
+([imports.md](../../imports/imports.md#natural-earth)). It counts eBird records only; drops each
 cell whose center lies on land, which GADM leaves uncoded in places; measures each remaining cell's
 center to the nearest shore; and writes, per drawn species, its records under 10 km, 10 to 30 km,
 and 30 km or more, with the download's key and DOI in the table's header. The table is committed,

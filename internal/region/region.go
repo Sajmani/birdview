@@ -41,10 +41,10 @@ import (
 type Kind string
 
 const (
-	// Land is a GADM level-1 unit. Its boundary is somebody else's.
+	// Land is a GADM level-1 unit (NA) or country/territory (world).
 	Land Kind = "land"
-	// Marine is BirdView's own approximation, defined by a coordinate box.
-	// Boundaries are ours and are stated to be approximate.
+	// Marine is a Marine Regions IHO Sea Area (MRGID:*), replacing BirdView's
+	// earlier hardcoded sea boxes (decisions.worldwideSeasAndMarineRegions).
 	Marine Kind = "marine"
 	// County is a GADM level-2 unit inside a land region, registered from the dataset rather than
 	// declared here (decisions.countyListingRule). It sits in no zone, and "every region" does not
@@ -52,6 +52,9 @@ const (
 	County Kind = "county"
 	// Admin1 is a GADM level-1 unit inside a country under -world (decisions.worldwideRegionsAndBoundaries).
 	Admin1 Kind = "admin1"
+	// SeaSub is a Marine Regions EEZ-by-IHO intersection or High Seas part inside
+	// a Marine IHO Sea Area (decisions.worldwideSeasAndMarineRegions).
+	SeaSub Kind = "seasub"
 )
 
 // Region is one filterable place.
@@ -91,13 +94,10 @@ type Region struct {
 func (r Region) Zone() string { return r.zone }
 
 // Slug is how this region appears in a URL: the code its records are filed under
-// (decisions.regionCodesFromData). A land region's is its GADM code, "USA.5_1"; a sea box, which no
-// source codes until Marine Regions replaces it, keeps its name in PascalCase, "GulfOfMexico".
+// (decisions.regionCodesFromData): a GADM code for land/counties/admin-1 ("USA.5_1")
+// or a prefixed Marine Regions gazetteer id for seas ("MRGID:4288", "MRGID:25281").
 func (r Region) Slug() string {
-	if r.Kind == Land || r.Kind == County || r.Kind == Admin1 {
-		return r.ID
-	}
-	return pascal(r.Name)
+	return r.ID
 }
 
 // retiredSlug is the URL value a land region had before decisions.regionCodesFromData: its postal
@@ -141,44 +141,50 @@ var Zones = []string{
 	"Pelagic",
 }
 
-// Marine boxes. **They are disjoint**, touching only at shared edges, so a
-// record falls in at most one ocean and a species is assigned every ocean it
-// actually occurs in — Sooty Shearwater gets all five, which is right for a
-// circumpolar bird. Order is therefore not significant, and a test pins the
-// disjointness rather than an ordering.
-//
-// The boundaries are BirdView's own and approximate, chosen to separate the
-// birds rather than to reproduce any published limit. The Gulf box stops at
-// 31°N and -80°W, which is roughly Florida's west coast; east of that is
-// Atlantic. The gap between -115 and -98 is the continental interior and is
-// deliberately no ocean at all.
-var marineBoxes = []struct {
-	ID             string
-	MinLat, MaxLat float64
-	MinLon, MaxLon float64
+// naMarineSeas lists the 19 Marine Regions IHO Sea Areas bordering US and
+// Canadian waters, replacing the five earlier hardcoded sea boxes
+// (decisions.worldwideSeasAndMarineRegions).
+var naMarineSeas = []struct {
+	ID   string
+	Name string
 }{
-	{"SEA.ARC", 66, 90, -180, -40},
-	{"SEA.CPA", -10, 40, -180, -150},
-	{"SEA.PAC", 10, 66, -150, -115},
-	{"SEA.GULF", 18, 31, -98, -80},
-	{"SEA.ATL", 10, 66, -80, -40},
+	{"MRGID:1906", "Arctic Ocean"},
+	{"MRGID:4253", "Baffin Bay"},
+	{"MRGID:4289", "Bay of Fundy"},
+	{"MRGID:4256", "Beaufort Sea"},
+	{"MRGID:4310", "Bering Sea"},
+	{"MRGID:4287", "Caribbean Sea"},
+	{"MRGID:4257", "Chukchi Sea"},
+	{"MRGID:4250", "Davis Strait"},
+	{"MRGID:4312", "Gulf of Alaska"},
+	{"MRGID:4288", "Gulf of Mexico"},
+	{"MRGID:4290", "Gulf of St. Lawrence"},
+	{"MRGID:4252", "Hudson Bay"},
+	{"MRGID:4251", "Hudson Strait"},
+	{"MRGID:4291", "Labrador Sea"},
+	{"MRGID:4254", "Lincoln Sea"},
+	{"MRGID:1912", "North Atlantic Ocean"},
+	{"MRGID:1908", "North Pacific Ocean"},
+	{"MRGID:4313", "The Coastal Waters of Southeast Alaska and British Columbia"},
+	{"MRGID:5698", "The Northwestern Passages"},
 }
 
-// MarineBox returns the coordinate box for a marine region id.
-func MarineBox(id string) (minLat, maxLat, minLon, maxLon float64, ok bool) {
-	for _, b := range marineBoxes {
-		if b.ID == id {
-			return b.MinLat, b.MaxLat, b.MinLon, b.MaxLon, true
-		}
-	}
-	return 0, 0, 0, 0, false
+// retiredSeaSlugs maps the five legacy PascalCase NA sea box URL slugs to their
+// successor Marine Regions IHO Sea Area IDs for permanent redirects
+// (decisions.regionCodesFromData, decisions.worldwideSeasAndMarineRegions).
+var retiredSeaSlugs = map[string]string{
+	"ArcticOcean":    "MRGID:1906",
+	"CentralPacific": "MRGID:1908",
+	"GulfOfMexico":   "MRGID:4288",
+	"NorthAtlantic":  "MRGID:1912",
+	"NorthPacific":   "MRGID:1908",
 }
 
-// MarineIDs lists the marine regions in test order.
+// MarineIDs lists the North American Marine Regions IHO Sea Area IDs.
 func MarineIDs() []string {
-	out := make([]string, 0, len(marineBoxes))
-	for _, b := range marineBoxes {
-		out = append(out, b.ID)
+	out := make([]string, 0, len(naMarineSeas))
+	for _, s := range naMarineSeas {
+		out = append(out, s.ID)
 	}
 	return out
 }
@@ -285,19 +291,9 @@ func NorthAmerica() *Catalog {
 		add(r.id, r.code, r.name, "", Land, r.zone)
 	}
 
-	// The oceans have no code either, and their names are kept short enough
-	// to slug: "North Pacific, off the west coast" would have become
-	// NorthPacificOffTheWestCoast, so the clarifier is a gloss instead.
-	sea := []struct{ id, name, gloss string }{
-		{"SEA.PAC", "North Pacific", "off the west coast"},
-		{"SEA.CPA", "Central Pacific", "around Hawaii"},
-		{"SEA.ATL", "North Atlantic", "off the east coast"},
-		{"SEA.GULF", "Gulf of Mexico", ""},
-		{"SEA.ARC", "Arctic Ocean", ""},
-	}
-	for _, r := range sea {
+	for _, r := range naMarineSeas {
 		// The open ocean is its own zone.
-		add(r.id, "", r.name, r.gloss, Marine, "Pelagic")
+		add(r.ID, "", r.Name, "", Marine, "Pelagic")
 	}
 
 	// Index by slug once, from the same method the links use. Panics on a
@@ -321,6 +317,16 @@ func NorthAmerica() *Catalog {
 			panic(fmt.Sprintf("region: the retired value %q of %s is %s's current one", old, r.ID, cur.ID))
 		}
 		c.retired[old] = r
+	}
+	for old, targetID := range retiredSeaSlugs {
+		target, ok := c.all[targetID]
+		if !ok {
+			panic(fmt.Sprintf("region: retired sea slug %q points to missing %s", old, targetID))
+		}
+		if cur, dup := c.bySlug[old]; dup {
+			panic(fmt.Sprintf("region: retired sea slug %q collides with current %s", old, cur.ID))
+		}
+		c.retired[old] = target
 	}
 	return c
 }
@@ -425,8 +431,10 @@ func (c *Catalog) LoadPresence(r io.Reader) (Presence, Totals, MonthlyTotals, er
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("region presence line %d: %w", line, err)
 			}
-			if _, known := c.Get(gid); !known {
-				return nil, nil, nil, fmt.Errorf("region presence line %d: %q is in no region table entry", line, gid)
+			if c != nil {
+				if _, known := c.Get(gid); !known {
+					return nil, nil, nil, fmt.Errorf("region presence line %d: %q is in no region table entry", line, gid)
+				}
 			}
 			totals[gid] = sum
 			monthly[gid] = ms
@@ -438,13 +446,16 @@ func (c *Catalog) LoadPresence(r io.Reader) (Presence, Totals, MonthlyTotals, er
 		}
 		var rs []Reported
 		for _, pair := range strings.Split(rest, ",") {
-			id, n, ok := strings.Cut(pair, ":")
-			if !ok {
+			sep := strings.LastIndexByte(pair, ':')
+			if sep < 0 {
 				return nil, nil, nil, fmt.Errorf("region presence line %d: %q is not region:records", line, pair)
 			}
+			id, n := pair[:sep], pair[sep+1:]
 			id, below := strings.CutSuffix(id, BelowMark)
-			if _, known := c.Get(id); !known {
-				return nil, nil, nil, fmt.Errorf("region presence line %d: %q is in no region table entry", line, id)
+			if c != nil {
+				if _, known := c.Get(id); !known {
+					return nil, nil, nil, fmt.Errorf("region presence line %d: %q is in no region table entry", line, id)
+				}
 			}
 			counts, flags, _ := strings.Cut(n, "!")
 			ms, sum, err := parseMonths(counts)

@@ -638,6 +638,9 @@ func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) 
 		if err != nil {
 			return nil, fmt.Errorf("loading embedded world regions: %w", err)
 		}
+		if err := cat.LoadWorldSeas(bytes.NewReader(data.WorldSeas)); err != nil {
+			return nil, fmt.Errorf("loading embedded world seas: %w", err)
+		}
 		boundariesData = data.WorldBoundaries
 		subFS = data.WorldAdmin1Boundaries
 		subDir = "world-admin1-boundaries"
@@ -2518,8 +2521,12 @@ func shareIn(sp *dataset.Species, ds *dataset.Dataset, opt options) (num, den in
 		if _, ok := totals[id]; !ok {
 			return false
 		}
-		// A county's records are its state's too, so it counts only when chosen, and not when its
-		// state is chosen with it (decisions.countyListingRule).
+		// A county, admin-1, or EEZ/High Seas subdivision's records are its
+		// parent's too, so it counts only when chosen, and not when its parent
+		// is chosen with it (decisions.countyListingRule).
+		if rg, ok := cat.Get(id); ok && rg.Parent != "" {
+			return !all && opt.Regions[id] && !opt.Regions[rg.Parent]
+		}
 		if parent, ok := region.CountyParent(id); ok {
 			return !all && opt.Regions[id] && !opt.Regions[parent]
 		}

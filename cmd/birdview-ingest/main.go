@@ -66,9 +66,12 @@ func main() {
 		countiesOut     = flag.String("counties-out", "", "where the counties are written, held apart from the species (default counties.gob.gz beside -out)")
 		world           = flag.Bool("world", false, "build all 11,131 AviList species worldwide into web/data/world.json (decisions.worldwideBehindFlag)")
 		worldCatalog    = flag.String("world-catalog", "data/world-regions.tsv", "with -world: global region catalog")
+		worldSeas       = flag.String("world-seas", "data/world-seas.tsv", "with -world: global Marine Regions sea catalog")
 		worldRegPath    = flag.String("world-regions", "data/world-country-presence.tsv.gz", "with -world: global country presence table (when present)")
+		worldSeaRegPath = flag.String("world-sea-presence", "data/world-sea-presence.tsv.gz", "with -world: global IHO sea area presence table (when present)")
 		worldAdmin1Dir  = flag.String("world-admin1", "data/world-admin1-presence", "with -world: directory of per-country admin-1 presence tables")
-		worldAdmin1Out  = flag.String("world-admin1-out", "", "with -world: where admin-1 presence is written apart (default world-admin1.gob.gz beside -out)")
+		worldSeaSubPath = flag.String("world-seasub", "data/world-seasub-presence.tsv.gz", "with -world: global EEZ/High Seas subdivision presence table (when present)")
+		worldAdmin1Out  = flag.String("world-admin1-out", "", "with -world: where admin-1 and sea subdivision presence is written apart (default world-admin1.gob.gz beside -out)")
 	)
 	flag.Parse()
 
@@ -106,16 +109,58 @@ func main() {
 			if err != nil {
 				log.Fatalf("birdview-ingest: %v", err)
 			}
-			placed, err := applyRegionsWith(ds, worldCat, *worldRegPath)
+			regPaths := []string{*worldRegPath}
+			if _, seaErr := os.Stat(*worldSeas); seaErr == nil {
+				sf, err := os.Open(*worldSeas)
+				if err != nil {
+					log.Fatalf("birdview-ingest: %v", err)
+				}
+				if err := worldCat.LoadWorldSeas(sf); err != nil {
+					sf.Close()
+					log.Fatalf("birdview-ingest: %v", err)
+				}
+				sf.Close()
+				if _, spErr := os.Stat(*worldSeaRegPath); spErr == nil {
+					regPaths = append(regPaths, *worldSeaRegPath)
+				}
+			}
+			placed, err := applyRegionsWith(ds, worldCat, regPaths...)
 			if err != nil {
 				log.Fatalf("birdview-ingest: %v", err)
 			}
 			fmt.Printf("  world regions    : %d of %d species placed (decisions.worldwideRegionsAndBoundaries)\n", placed, len(ds.Species))
+			worldSeaDist := "data/world-sea-distance.tsv"
+			flag.Visit(func(f *flag.Flag) {
+				if f.Name == "sea" {
+					worldSeaDist = *seaPath
+				}
+			})
+			if table, seaErr := loadSeaTable(worldSeaDist); seaErr == nil {
+				refined, missing := applySea(ds, table)
+				fmt.Printf("  sea refinements  : %d birds with Marine refined; %d not in %s, so unmeasured (decisions.openOceanSplit)\n",
+					refined, missing, worldSeaDist)
+			} else {
+				refined := applySeaWorld(ds)
+				fmt.Printf("  sea refinements  : %d birds with Marine listed under both inshore and offshore (fallback: %v)\n", refined, seaErr)
+			}
 			if subs, _ := filepath.Glob(filepath.Join(*worldAdmin1Dir, "*.tsv.gz")); len(subs) > 0 {
 				if counties, err = compileSubdivisions(ds, worldCat, *worldAdmin1Dir, region.Admin1); err != nil {
 					log.Fatalf("birdview-ingest: %v", err)
 				}
 				fmt.Printf("  world admin-1    : %d, from %s, held apart\n", len(counties.Counties), *worldAdmin1Dir)
+			}
+			if _, subErr := os.Stat(*worldSeaSubPath); subErr == nil {
+				if counties == nil {
+					counties = &dataset.Counties{}
+					for i := range ds.Species {
+						counties.Species = append(counties.Species, ds.Species[i].ScientificName)
+					}
+				}
+				added, err := appendSeaSubdivisions(ds, worldCat, counties, *worldSeaSubPath)
+				if err != nil {
+					log.Fatalf("birdview-ingest: %v", err)
+				}
+				fmt.Printf("  world sea parts  : %d EEZ/High Seas subdivisions, from %s, held apart\n", added, *worldSeaSubPath)
 			}
 		} else {
 			log.Printf("birdview-ingest: world regions skipped (%s not present yet)", *worldRegPath)
@@ -748,8 +793,7 @@ func build(statusPath, avoPath, foxPath, avlPath string, world bool) (*dataset.D
 		Undrawn:        undrawn,
 	}
 	if world {
-		refined := applySeaWorld(ds)
-		fmt.Fprintf(&b, "  sea refinements  : %d birds with Marine listed under both inshore and offshore pending global offshore data\n", refined)
+		applySeaWorld(ds)
 	}
 	return ds, b.String(), nil
 }
@@ -932,24 +976,42 @@ func applyRegions(ds *dataset.Dataset, path string) (int, error) {
 	return applyRegionsWith(ds, region.NorthAmerica(), path)
 }
 
-func applyRegionsWith(ds *dataset.Dataset, cat *region.Catalog, path string) (int, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0, err
-	}
-	defer f.Close()
-	var r io.Reader = f
-	if strings.HasSuffix(path, ".gz") {
-		gr, err := gzip.NewReader(f)
+func applyRegionsWith(ds *dataset.Dataset, cat *region.Catalog, paths ...string) (int, error) {
+	table := region.Presence{}
+	totals := region.Totals{}
+	monthlyTotals := region.MonthlyTotals{}
+	for _, path := range paths {
+		f, err := os.Open(path)
 		if err != nil {
 			return 0, err
 		}
-		defer gr.Close()
-		r = gr
-	}
-	table, totals, monthlyTotals, err := cat.LoadPresence(r)
-	if err != nil {
-		return 0, err
+		var r io.Reader = f
+		var gr *gzip.Reader
+		if strings.HasSuffix(path, ".gz") {
+			gr, err = gzip.NewReader(f)
+			if err != nil {
+				f.Close()
+				return 0, err
+			}
+			r = gr
+		}
+		t, tot, mtot, err := cat.LoadPresence(r)
+		if gr != nil {
+			gr.Close()
+		}
+		f.Close()
+		if err != nil {
+			return 0, err
+		}
+		for k, v := range tot {
+			totals[k] = v
+		}
+		for k, v := range mtot {
+			monthlyTotals[k] = v
+		}
+		for sp, rs := range t {
+			table[sp] = append(table[sp], rs...)
+		}
 	}
 	// Every region's total is carried, seas included (decisions.honestSeaDenominator). A sea's
 	// figure is now every bird record ON WATER inside its box, measured the
@@ -1135,6 +1197,65 @@ func compileSubdivisions(ds *dataset.Dataset, cat *region.Catalog, dir string, k
 		}
 	}
 	return out, out.Index()
+}
+
+// appendSeaSubdivisions merges Marine Regions EEZ-by-IHO and High Seas
+// subdivisions from a gzipped presence table into out (world-admin1.gob.gz),
+// matching each subdivision to its parent IHO Sea Area in cat.
+func appendSeaSubdivisions(ds *dataset.Dataset, cat *region.Catalog, out *dataset.Counties, path string) (int, error) {
+	b, err := readGzip(path)
+	if err != nil {
+		return 0, err
+	}
+	index := make(map[string]int, len(out.Species))
+	for i, sci := range out.Species {
+		index[sci] = i
+	}
+	first := len(out.Counties)
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Split(line, "\t")
+		if len(f) == 3 && f[0] == "#region" {
+			rg, ok := cat.Get(f[1])
+			if !ok || rg.Kind != region.SeaSub {
+				return 0, fmt.Errorf("%s names %s, which is not a registered sea subdivision", path, f[1])
+			}
+			out.Counties = append(out.Counties, dataset.County{ID: rg.ID, Name: rg.Name, State: rg.Parent})
+			out.Entries = append(out.Entries, nil)
+		}
+	}
+	at := map[string]int{}
+	for k := first; k < len(out.Counties); k++ {
+		at[out.Counties[k].ID] = k
+	}
+	table, totals, monthly, err := cat.LoadPresence(strings.NewReader(string(b)))
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", path, err)
+	}
+	for id, v := range totals {
+		k, ok := at[id]
+		if !ok {
+			return 0, fmt.Errorf("%s totals %s, which it does not name", path, id)
+		}
+		out.Counties[k].Total, out.Counties[k].Monthly = v, monthly[id]
+	}
+	for sci, rs := range table {
+		sp, ok := index[sci]
+		if !ok {
+			continue
+		}
+		for _, r := range rs {
+			k, ok := at[r.ID]
+			if !ok {
+				return 0, fmt.Errorf("%s lists %s in %s, which it does not name", path, sci, r.ID)
+			}
+			e, err := dataset.NewCountyEntry(sp, r.Months, r.Below, r.Withheld)
+			if err != nil {
+				return 0, fmt.Errorf("%s: %s in %s: %w", path, sci, r.ID, err)
+			}
+			out.Entries[k] = append(out.Entries[k], e)
+		}
+	}
+	return len(out.Counties) - first, out.Index()
 }
 
 // peakShare picks the region where a species is the largest fraction of what
@@ -1364,7 +1485,7 @@ func deriveSea(sp *dataset.Species, table seaTable) (marine, absent bool) {
 	}
 	var land int64
 	for i, id := range sp.Regions {
-		if strings.Count(id, ".") == 1 && !strings.HasPrefix(id, "SEA.") && i < len(sp.RegionCounts) {
+		if !strings.HasPrefix(id, "SEA.") && !strings.HasPrefix(id, "MRGID:") && i < len(sp.RegionCounts) {
 			land += sp.RegionCounts[i]
 		}
 	}

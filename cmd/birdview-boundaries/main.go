@@ -233,11 +233,8 @@ func build(zipBytes []byte, tolerance int32) (*boundary.File, error) {
 		f.Land = append(f.Land, *l)
 	}
 	sort.Slice(f.Land, func(i, j int) bool { return f.Land[i].Region < f.Land[j].Region })
-	for _, id := range region.MarineIDs() {
-		r, _ := region.Get(id)
-		minLat, maxLat, minLon, maxLon, _ := region.MarineBox(id)
-		f.Sea = append(f.Sea, boundary.Sea{Region: r.Slug(), ID: id, Box: [4]float64{minLat, maxLat, minLon, maxLon}})
-	}
+	// Sea polygons are intentionally omitted (decisions.worldwideSeasAndMarineRegions):
+	// Marine Regions is adopted generator-only without redistributing boundaries to browsers.
 	return f, nil
 }
 

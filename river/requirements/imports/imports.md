@@ -817,16 +817,16 @@ and every footer had credited iNaturalist's records under CC BY 4.0.
 
 | Field | Value |
 | --- | --- |
-| **Origin** | <https://www.marineregions.org>, the Marine Regions gazetteer of the Flanders Marine Institute (VLIZ); REST API at `https://www.marineregions.org/rest/` |
-| **Version** | Not yet retrieved for import. Gazetteer queried 2026-11-03 for research only |
-| **Integrity** | None yet |
+| **Origin** | <https://www.marineregions.org>, the Marine Regions gazetteer of the Flanders Marine Institute (VLIZ); *Intersect of the Exclusive Economic Zones and IHO sea areas*, https://doi.org/10.14284/699 |
+| **Version** | Version 5 (2024-10-10), created from World EEZ v12 and IHO Sea Areas v3 |
+| **Integrity** | [river/requirements/imported/marineregions.org/marineregions/PROVENANCE.md](../imported/marineregions.org/marineregions/PROVENANCE.md) |
 | **Tier** | mandatory (copyright license) |
-| **Import style** | To be decided: gazetteer ids and names by reference; any boundaries pinned by hash, as Natural Earth's are |
-| **Scope** | Sea regions and their codes ([decisions.regionCodesFromData](../decisions/decisions.md#regioncodesfromdata)): IHO sea areas divided by EEZ, and the "High Seas of" parts |
-| **Adopted parts** | None yet. Proposed: the gazetteer's IHO Sea Area records (for example MRGID 4288, Gulf of Mexico), its EEZ-and-IHO intersections (25281, United States part of the Gulf of Mexico) and high-seas parts (26559, High Seas of the Gulf of Mexico), with each record's `status` and `accepted` id for retirement |
-| **Exclusions** | Maritime boundaries for any legal or navigational purpose, which its terms exclude |
+| **Import style** | Generator-only, pinned by SHA-256, never vendored or redistributed: `cmd/birdview-regions -seas` reads `Intersect_EEZ_IHO_v5_20241010.zip` locally from gitignored `fetched/marine-regions/` and writes only BirdView's derived `MRGID:` sea catalog and presence tables |
+| **Scope** | Sea regions and their codes ([decisions.regionCodesFromData](../decisions/decisions.md#regioncodesfromdata), [decisions.worldwideSeasAndMarineRegions](../decisions/decisions.md#worldwideseasandmarineregions)): all 101 IHO Sea Areas divided into 572 EEZ-by-IHO intersections and "High Seas of" parts |
+| **Adopted parts** | From `Intersect_EEZ_IHO_v5_20241010.zip` (`124,170,555` bytes, SHA-256 `ba6fe7fc41e76bfe444a34c73aa7b0db613072bcf4fbe8825857f8e18c778fbe`, **CC BY 4.0**): `MRGID`, `MarRegion`, `IHO_MRGID`, `IHO_Sea`, and polygon geometry used locally at generation time to assign offshore GBIF cells |
+| **Exclusions** | Maritime boundaries for any legal, economic, or navigational purpose; boundary polygon redistribution to browsers (respecting VLIZ's request not to make its products available for download elsewhere); `World_Seas_IHO_v3.zip` (CC BY-NC-SA 4.0, unnecessary because `Intersect_EEZ_IHO_v5_20241010.zip` already partitions all 101 IHO Sea Areas with zero gaps) |
 | **Owner** | Flanders Marine Institute (VLIZ) |
-| **Status** | **Proposed 2026-11-03, not adopted.** License read; boundaries not retrieved; whether GBIF's polygon search accepts these areas unmeasured |
+| **Status** | **Adopted 2026-12-02 (generator-only).** Downloaded, license verified (`LICENSE_EEZ_IHO_v5.txt`: CC BY 4.0), SHA-256 pinned, and credited in the footer. |
 
 License, quoted from <https://www.marineregions.org/disclaimer.php>, read 2026-11-03:
 
@@ -844,9 +844,10 @@ Regions' union of land and EEZ, and its reverse geocoder labels points with Mari
 areas (`gbif/geocode`, `database/import.sh`). No occurrence field carries the sea area, so BirdView
 would assign offshore records itself.
 
-**Open before adoption.** The request not to offer its products for download elsewhere sits
-alongside CC BY, which permits it; sending sea boundaries to readers' browsers for Here may warrant
-asking VLIZ. Credit is required.
+**Generator-only boundary rule.** To respect VLIZ's request not to make Marine Regions products
+available for download elsewhere, zero VLIZ polygon geometry is committed to the repository or
+served to browsers for `Here`; only `MRGID:` identifiers, names, and BirdView's derived presence
+tables are committed, with CC BY 4.0 attribution in the footer ([decisions.worldwideSeasAndMarineRegions](../decisions/decisions.md#worldwideseasandmarineregions)).
 
 ---
 

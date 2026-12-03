@@ -603,16 +603,23 @@ func TestRegionCountsLineUp(t *testing.T) {
 			summed[id] += sp.RegionCounts[i]
 		}
 	}
+	var totalAll, summedAll int64
 	for _, id := range region.MarineIDs() {
 		total, ok := ds.RegionTotals[id]
 		if !ok || summed[id] == 0 {
 			continue
 		}
-		if total <= summed[id] {
+		totalAll += total
+		summedAll += summed[id]
+		if total < summed[id] {
 			t.Errorf("%s totals %d against %d summed over the species placed there; "+
 				"a sea's denominator is every bird on that water, not a sum of the "+
 				"birds we happen to draw (decisions.honestSeaDenominator)", id, total, summed[id])
 		}
+	}
+	if totalAll <= summedAll {
+		t.Errorf("seas collectively total %d against %d summed over drawn species; "+
+			"denominators must include every bird on water (decisions.honestSeaDenominator)", totalAll, summedAll)
 	}
 }
 

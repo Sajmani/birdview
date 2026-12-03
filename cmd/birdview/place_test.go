@@ -108,8 +108,8 @@ func TestPlaceSearchRankingAndDiacritics(t *testing.T) {
 	if got := placeMatches(entries, "ny"); len(got) == 0 || got[0].Label != "New York" || got[0].County {
 		t.Errorf("ny #1 = %v, want New York state first", got)
 	}
-	if got := placeMatches(entries, "atlantic"); len(got) < 2 || got[0].Label != "North Atlantic" || got[1].Label != "Atlantic, NJ" {
-		t.Errorf("atlantic = %v, want North Atlantic before Atlantic, NJ", got)
+	if got := placeMatches(entries, "atlantic"); len(got) < 2 || got[0].Label != "North Atlantic Ocean" || got[1].Label != "Atlantic, NJ" {
+		t.Errorf("atlantic = %v, want North Atlantic Ocean before Atlantic, NJ", got)
 	}
 }
 
@@ -134,23 +134,23 @@ func TestPlaceToggleReplacesParentAndChild(t *testing.T) {
 	}
 
 	// From California, picking Los Angeles replaces California (dropping any place=).
-	if got := string(placeToggle(url.Values{"region": {"USA.5_1"}, "place": {"los"}}, "USA.5.19_1")); got != "/?region=USA.5.19_1" {
+	if got := string(placeToggle(nil, url.Values{"region": {"USA.5_1"}, "place": {"los"}}, "USA.5.19_1")); got != "/?region=USA.5.19_1" {
 		t.Errorf("CA -> LA = %q, want /?region=USA.5.19_1", got)
 	}
 	// From Los Angeles, picking San Diego adds it.
-	if got := string(placeToggle(url.Values{"region": {"USA.5.19_1"}}, "USA.5.37_1")); got != "/?region=USA.5.19_1&region=USA.5.37_1" {
+	if got := string(placeToggle(nil, url.Values{"region": {"USA.5.19_1"}}, "USA.5.37_1")); got != "/?region=USA.5.19_1&region=USA.5.37_1" {
 		t.Errorf("LA -> +SD = %q, want both counties", got)
 	}
 	// From Los Angeles, picking Philadelphia (PA) keeps both cross-state counties.
-	if got := string(placeToggle(url.Values{"region": {"USA.5.19_1"}}, "USA.39.51_1")); got != "/?region=USA.5.19_1&region=USA.39.51_1" {
+	if got := string(placeToggle(nil, url.Values{"region": {"USA.5.19_1"}}, "USA.39.51_1")); got != "/?region=USA.5.19_1&region=USA.39.51_1" {
 		t.Errorf("LA -> +Philadelphia = %q, want both cross-state counties", got)
 	}
 	// From Los Angeles + San Diego + Philadelphia, picking California replaces LA and SD while keeping Philadelphia.
-	if got := string(placeToggle(url.Values{"region": {"USA.5.19_1", "USA.5.37_1", "USA.39.51_1"}}, "USA.5_1")); got != "/?region=USA.39.51_1&region=USA.5_1" {
+	if got := string(placeToggle(nil, url.Values{"region": {"USA.5.19_1", "USA.5.37_1", "USA.39.51_1"}}, "USA.5_1")); got != "/?region=USA.39.51_1&region=USA.5_1" {
 		t.Errorf("LA+SD+PHL -> +CA = %q, want /?region=USA.39.51_1&region=USA.5_1", got)
 	}
 	// Clicking the last selected place unselects it and returns to All.
-	if got := string(placeToggle(url.Values{"region": {"USA.5.19_1"}}, "USA.5.19_1")); got != "/" {
+	if got := string(placeToggle(nil, url.Values{"region": {"USA.5.19_1"}}, "USA.5.19_1")); got != "/" {
 		t.Errorf("LA -> unselect = %q, want / (All)", got)
 	}
 }
