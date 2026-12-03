@@ -2153,3 +2153,23 @@ guide
 **The check found one the edit had missed:** the detail page's provenance for total length read
 *sum of the five diagram segments*, a model string written by the ingest rather than the
 templates. It now reads *sum of the five drawn segments*.
+
+## extinctAndUnmeasuredMarked
+
+**Extinct, possibly extinct, and extinct-in-the-wild birds are marked on tiles and detail pages; undrawn `extinct` and `unmeasured` species answer at 404 without occurrence counts; and an unregioned dataset defaults to Length order**
+
+Covers: [product.tileContents](../../../local/product/presentation.md#tilecontents), [product.tileOpensDetail](../../../local/product/presentation.md#tileopensdetail), [product.undrawnSpeciesAnswer](../../../local/product/presentation.md#undrawnspeciesanswer)
+
+**Method:** HTTP handler and template rendering tests over drawn extinct/possibly-extinct/extinct-in-the-wild birds, undrawn `extinct`/`unmeasured` species, and a dataset with empty `RegionTotals`
+
+**Assertions:** a drawn bird with non-empty `extinct` status displays its label in `.notes` (`class="seam"`) without adding a second `.badge` on the tile, and adds a published AviList `Status` row on `/species/<code>`; `/species/<code>` for `extinct` or `unmeasured` returns HTTP 404 (not 200 or 410), carries the matching `.badge` (`st-extinct` or `st-unmeasured`), explains why AVONET holds no measurements without fabricating occurrence counts; and when `RegionTotals` is empty, `/` defaults **Order by** to `Length` (`length ↑`) and tiles show *"No data for these regions yet"*.
+
+## worldPlaceSearchAndHere
+
+**Under `-world`, Place search ranks countries ahead of admin-1 with extended Latin folding and variant matching, replaces parent/child selections, redirects retired NA slugs, summarizes admin-1 counts on species pages, and runs two-stage Here in the browser**
+
+Covers: [product.regionAndMonthFilter](../../../local/product/filtering.md#regionandmonthfilter), [product.hereSelectsLocalRegion](../../../local/product/filtering.md#hereselectslocalregion), [product.locationStaysInBrowser](../../../local/product/filtering.md#locationstaysinbrowser), [tech.stableUrls](../../../local/tech/delivery.md#stableurls), [tech.regionBoundaries](../../../local/tech/delivery.md#regionboundaries)
+
+**Method:** `-world` server handler tests with fixture country + admin-1 presence and headless Chrome browser tests for `next-place.js` and `here.js` two-stage geolocation
+
+**Assertions:** Place search ranks countries ahead of admin-1, folds extended Latin characters (`sao paulo` -> `São Paulo`, `quebec` -> `Québec`, `lodz` -> `Łódź`, `zurich`/`zurigo` -> `Zürich`), matches GADM variants (`alba` -> `Scotland, United Kingdom`) and US/CA postal codes (`ny` -> `New York, United States` ranked cleanly); parent/child toggle replaces `USA` <-> `USA.33_1` identically in Go and JS; retired NA URLs (`/?region=NY`, `/?region=MidwayAtoll`) return `301` redirects; filtering by country or admin-1 updates shares and species pages display country subdivision counts (`United States 2/2`); and Chrome `Here` resolves Brooklyn (`USA.33_1`), São Paulo (`BRA.25_1`), London (`GBR.1_1`), Cayenne (`GUF`), and Singapore (`SGP` with zero Stage-2 fetch).

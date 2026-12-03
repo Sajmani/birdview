@@ -293,12 +293,15 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
    #0b1220 is ~18:1, well clear of the 7:1 floor. Status is distinguished by
    the border, which is not text and carries no contrast duty -- the word
    itself is inside the badge. */
-.badge.st-vagrant, .badge.st-historical, .badge.st-absent {
+.badge.st-vagrant, .badge.st-historical, .badge.st-absent,
+.badge.st-extinct, .badge.st-unmeasured {
   background: #0b1220; color: #f8fafc; border: 1px solid var(--line);
   text-transform: uppercase; letter-spacing: .05em; }
 .badge.st-vagrant { border-color: #f0b429; }
 .badge.st-historical { border-color: #94a3b8; }
 .badge.st-absent { border-color: #64748b; }
+.badge.st-extinct { border-color: #f87171; }
+.badge.st-unmeasured { border-color: #94a3b8; }
 .tile.undrawn .verdict { margin: 12px 0 0; font-size: 16px; }
 .tile.undrawn .verdict b { color: #f8fafc; }
 .evidence { max-width: 70ch; margin: 0 0 10px; }

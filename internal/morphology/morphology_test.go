@@ -23,6 +23,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"birdview/internal/avilist"
 )
 
 // TestSegmentsSumExactly asserts product.segmentsSumToLength as stated: the five serialized segment
@@ -373,5 +375,39 @@ func TestDivingDucksAndGrebes(t *testing.T) {
 	}
 	if _, model := HeadLength(453, "Podicipedidae", "Podiceps", rv); !strings.Contains(model, "Podicipedidae") {
 		t.Errorf("a grebe's head model reads %q; it must name the factor applied", model)
+	}
+}
+
+// TestEveryAviListNonPasserineFamilyHasBeenReviewed asserts dataset.worldIngestBuildsAllAviList and
+// dataset.neckRatiosReviewed over every non-Passeriformes family in AviList v2025b (107 families), so
+// global species never fall silently onto DefaultNeckRatio unreviewed.
+//
+// Verifies: dataset.neckRatiosReviewed, dataset.worldIngestBuildsAllAviList.
+func TestEveryAviListNonPasserineFamilyHasBeenReviewed(t *testing.T) {
+	tbl, err := avilist.Open(filepath.Join("..", "..", "third_party", "avilist", "AviList-v2025b-10Jun2026-extended.xlsx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fams := map[string]string{}
+	for _, sp := range tbl {
+		fams[sp.Family] = sp.Order
+	}
+	var missing []string
+	for fam, order := range fams {
+		if order == "Passeriformes" {
+			continue
+		}
+		if _, ok := NeckRatios[fam]; ok {
+			continue
+		}
+		if _, ok := NeckDefaultReviewed[fam]; ok {
+			continue
+		}
+		missing = append(missing, fam+" ("+order+")")
+	}
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Errorf("%d AviList non-Passeriformes families have neither a neck ratio nor a recorded review:\n  %s",
+			len(missing), strings.Join(missing, "\n  "))
 	}
 }

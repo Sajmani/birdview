@@ -91,8 +91,22 @@ func main() {
 	// constant, because the host belongs to whoever deploys, not to the code.
 	countyData := flag.String("county-data", "", "with -counties: the counties the ingest wrote (default counties.gob.gz beside -data)")
 	flag.BoolVar(&countiesEnabled, "counties", false, "serve the dataset's counties as regions; off until every supported region has them (decisions.countiesBehindFlag)")
+	world := flag.Bool("world", false, "serve the worldwide AviList dataset (default web/data/world.json; decisions.worldwideBehindFlag)")
 	canonical := flag.String("canonical", "", "the one host to answer at; other hosts are redirected to it over HTTPS. Unset serves every host")
 	flag.Parse()
+
+	var dataSet, countyDataSet bool
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "data":
+			dataSet = true
+		case "county-data":
+			countyDataSet = true
+		}
+	})
+	if *world && !dataSet {
+		*data = "web/data/world.json"
+	}
 
 	if *dev != "" {
 		if err := devAssets(*dev); err != nil {
@@ -110,7 +124,22 @@ func main() {
 			"and is not committed (tech.datasetNeverCommitted).", err)
 	}
 	var counties *dataset.Counties
-	if countiesEnabled {
+	if *world {
+		if countiesEnabled && !countyDataSet {
+			log.Printf("birdview: -world set; skipping North American counties (pass -county-data explicitly to override)")
+		} else {
+			cpath := *countyData
+			if cpath == "" {
+				cpath = filepath.Join(filepath.Dir(*data), "world-admin1.gob.gz")
+			}
+			c, cerr := loadCounties(cpath)
+			if cerr == nil {
+				counties = c
+			} else if countyDataSet || !os.IsNotExist(cerr) {
+				log.Fatalf("birdview: -world admin-1: %v", cerr)
+			}
+		}
+	} else if countiesEnabled {
 		cpath := *countyData
 		if cpath == "" {
 			cpath = filepath.Join(filepath.Dir(*data), "counties.gob.gz")
@@ -120,7 +149,12 @@ func main() {
 				"the dataset (decisions.countiesServedApart).", err)
 		}
 	}
-	srv, err := newServer(ds, counties)
+	var srv *server
+	if *world {
+		srv, err = newWorldServer(ds, counties)
+	} else {
+		srv, err = newServer(ds, counties)
+	}
 	if err == nil {
 		srv.feedback = *feedback
 		srv.canonical = *canonical
@@ -182,6 +216,16 @@ type server struct {
 	// stage (decisions.herePinpointsCountyTwoStage, tech.regionBoundaries).
 	// Empty without -counties.
 	countyBoundaryPrefix string
+	// regions is this server's catalog of places (North America by default, or
+	// the loaded GADM world catalog under -world). Keeping it on the server
+	// prevents cross-test or cross-mode global mutation.
+	regions *region.Catalog
+	// boundariesData, subBoundaryFS, and subBoundaryDir hold the active Stage-1
+	// and Stage-2 Here boundary assets.
+	boundariesData []byte
+	subBoundaryFS  fs.FS
+	subBoundaryDir string
+	world          bool
 	// ds is what the home page draws: every species except the exotics
 	// (product.escapedBirdsListed). all is the whole dataset, for the detail pages and the lists
 	// that must name every bird.
@@ -357,7 +401,7 @@ func renamed(old, current string) (what, how string) {
 // direction -- the cost is one refetch after a deploy, and the alternative
 // is a page styled by a stylesheet it was not written for, which is the
 // failure that is hard to recognize as a caching problem.
-func fingerprint(ds *dataset.Dataset, counties *countyView) (string, error) {
+func fingerprint(ds *dataset.Dataset, counties *countyView, boundariesData []byte, subFS fs.FS, subDir string) (string, error) {
 	h := sha256.New()
 	paths, err := fs.Glob(assetFS, "static/*")
 	if err != nil {
@@ -375,8 +419,8 @@ func fingerprint(ds *dataset.Dataset, counties *countyView) (string, error) {
 	// The boundary file too: every index page carries its hashed URL, so a
 	// new file must mean a new page validator or a cached index would point
 	// at a URL that no longer exists (tech.regionBoundaries).
-	fmt.Fprintf(h, "boundaries\x00%d\x00", len(data.Boundaries))
-	h.Write(data.Boundaries)
+	fmt.Fprintf(h, "boundaries\x00%d\x00", len(boundariesData))
+	h.Write(boundariesData)
 	// Marshal rather than a file hash: the server is handed a parsed
 	// dataset and never sees the bytes it came from. Go sorts map keys when
 	// marshalling, so this is stable across runs.
@@ -385,29 +429,30 @@ func fingerprint(ds *dataset.Dataset, counties *countyView) (string, error) {
 		return "", err
 	}
 	h.Write(b)
-	// The counties' file, by its hash, when they are served: a county's page changes with them.
 	if counties != nil {
 		fmt.Fprintf(h, "counties\x00%s\x00", counties.c.Sum())
-		csum, err := countyBoundariesHash()
+	}
+	if subFS != nil {
+		csum, err := subBoundariesHash(subFS, subDir)
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(h, "county-boundaries\x00%s\x00", csum)
+		fmt.Fprintf(h, "sub-boundaries\x00%s\x00", csum)
 	}
 	return hex.EncodeToString(h.Sum(nil)[:16]), nil
 }
 
-// countyBoundariesHash returns a 16-hex-character content hash over all
-// embedded per-state county boundary files.
-func countyBoundariesHash() (string, error) {
-	paths, err := fs.Glob(data.CountyBoundaries, "county-boundaries/*.json.gz")
+// subBoundariesHash returns a 16-hex-character content hash over all
+// embedded Stage-2 subdivision boundary files.
+func subBoundariesHash(fsys fs.FS, dir string) (string, error) {
+	paths, err := fs.Glob(fsys, dir+"/*.json.gz")
 	if err != nil {
 		return "", err
 	}
 	sort.Strings(paths)
 	h := sha256.New()
 	for _, p := range paths {
-		b, err := fs.ReadFile(data.CountyBoundaries, p)
+		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return "", err
 		}
@@ -566,22 +611,55 @@ var devDir string
 // supported region has counties (decisions.countiesBehindFlag).
 var countiesEnabled bool
 
-// newServer builds the server over a dataset. counties are what the ingest left beside the dataset, served as regions when -counties says so
-// and ignored otherwise; nil for none (decisions.countiesServedApart, decisions.countiesBehindFlag).
+// newServer builds the North American server over ds. counties are what the ingest
+// left beside the dataset, served as regions when -counties says so and ignored
+// otherwise; nil for none (decisions.countiesServedApart, decisions.countiesBehindFlag).
 func newServer(ds *dataset.Dataset, counties *dataset.Counties) (*server, error) {
+	return newServerWith(ds, counties, false)
+}
+
+// newWorldServer builds a -world server backed by the global region catalog
+// and two-stage global boundaries (decisions.worldwideRegionsAndBoundaries).
+func newWorldServer(ds *dataset.Dataset, admin1 *dataset.Counties) (*server, error) {
+	return newServerWith(ds, admin1, true)
+}
+
+func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) (*server, error) {
 	tmpl, err := template.New("").Funcs(funcs).ParseFS(assetFS, "static/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parsing templates: %w", err)
 	}
-	s := &server{mux: http.NewServeMux(), ds: ds, tmpl: tmpl, devDir: devDir,
+	var cat *region.Catalog
+	boundariesData := data.Boundaries
+	var subFS fs.FS
+	var subDir string
+	if world {
+		cat, err = region.LoadWorld(bytes.NewReader(data.WorldRegions))
+		if err != nil {
+			return nil, fmt.Errorf("loading embedded world regions: %w", err)
+		}
+		boundariesData = data.WorldBoundaries
+		subFS = data.WorldAdmin1Boundaries
+		subDir = "world-admin1-boundaries"
+	} else {
+		cat = region.NorthAmerica()
+	}
+	s := &server{
+		mux: http.NewServeMux(), ds: ds, tmpl: tmpl, devDir: devDir,
+		regions: cat, boundariesData: boundariesData, subBoundaryFS: subFS, subBoundaryDir: subDir, world: world,
 		byID: map[string]*dataset.Species{}, undrawnByID: map[string]*dataset.Undrawn{}, aliasOf: map[string]string{},
-		idOf: map[string]string{}}
-	// The counties become regions, by their GADM codes (decisions.countyListingRule), when -counties says so;
-	// otherwise none resolves (decisions.countiesBehindFlag).
-	region.RemoveCounties()
-	if countiesEnabled && counties != nil {
+		idOf: map[string]string{},
+	}
+	// North American counties become regions only under -counties; -world uses
+	// its own admin-1 presence table whenever present.
+	useSubs := counties != nil && (world || countiesEnabled)
+	if !world && countiesEnabled && counties != nil {
+		s.subBoundaryFS = data.CountyBoundaries
+		s.subBoundaryDir = "county-boundaries"
+	}
+	if useSubs {
 		s.counties = newCountyView(counties)
-		if err := s.counties.register(); err != nil {
+		if err := s.counties.register(s.regions); err != nil {
 			return nil, err
 		}
 	}
@@ -613,7 +691,7 @@ func newServer(ds *dataset.Dataset, counties *dataset.Counties) (*server, error)
 	// taken now would go stale on the first edit -- which is the precise
 	// bug -dev exists to avoid. Left empty there, and revalidated skips.
 	if devDir == "" {
-		s.build, err = fingerprint(ds, s.counties)
+		s.build, err = fingerprint(ds, s.counties, s.boundariesData, s.subBoundaryFS, s.subBoundaryDir)
 		if err != nil {
 			return nil, fmt.Errorf("fingerprinting the build: %w", err)
 		}
@@ -697,10 +775,10 @@ func newServer(ds *dataset.Dataset, counties *dataset.Counties) (*server, error)
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256(data.Boundaries)
+	sum := sha256.Sum256(s.boundariesData)
 	s.boundaryURL = "/boundaries/" + hex.EncodeToString(sum[:8]) + ".json"
-	if counties != nil {
-		csum, err := countyBoundariesHash()
+	if s.subBoundaryFS != nil {
+		csum, err := subBoundariesHash(s.subBoundaryFS, s.subBoundaryDir)
 		if err != nil {
 			return nil, err
 		}
@@ -756,6 +834,7 @@ type options struct {
 	// Regions and HasRegions draw the same distinction for product.regionAndMonthFilter's filter.
 	Regions    map[string]bool
 	HasRegions bool
+	RegionsCat *region.Catalog
 	// Counties is where a chosen county's records are read, apart from the species; nil without
 	// -counties (decisions.countiesServedApart).
 	Counties *countyView
@@ -850,17 +929,7 @@ func parseOptions(r *http.Request) options {
 		}
 	}
 	_, o.HasRegions = q["region"]
-	for _, g := range q["region"] {
-		// A URL carries a land region's GADM code or a sea box's name; everything
-		// downstream works in region ids, so translate here and nowhere else
-		// (decisions.regionCodesFromData). A retired value still reads, though the
-		// home page redirects it first. An unknown value is dropped rather than guessed at.
-		if rg, ok := region.BySlug(g); ok {
-			o.Regions[rg.ID] = true
-		} else if rg, ok := region.Retired(g); ok {
-			o.Regions[rg.ID] = true
-		}
-	}
+	o.Regions = resolveRegions(defaultNA, q["region"])
 	_, o.HasMonths = q["month"]
 	for _, m := range q["month"] {
 		// "Jun", not 6: a month number in a URL is off by one as often as
@@ -873,6 +942,48 @@ func parseOptions(r *http.Request) options {
 		o.Query = raw
 	}
 	return o
+}
+
+var defaultNA = region.NorthAmerica()
+
+func (o options) regCat() *region.Catalog {
+	if o.RegionsCat != nil {
+		return o.RegionsCat
+	}
+	return defaultNA
+}
+
+func resolveRegions(cat *region.Catalog, slugs []string) map[string]bool {
+	out := make(map[string]bool)
+	for _, g := range slugs {
+		// A URL carries a land region's GADM code or a sea box's name; everything
+		// downstream works in region ids, so translate here and nowhere else
+		// (decisions.regionCodesFromData). A retired value still reads, though the
+		// home page redirects it first. An unknown value is dropped rather than guessed at.
+		if rg, ok := cat.BySlug(g); ok {
+			out[rg.ID] = true
+		} else if rg, ok := cat.Retired(g); ok {
+			out[rg.ID] = true
+		}
+	}
+	return out
+}
+
+func (s *server) optionsFor(r *http.Request) options {
+	opt := parseOptions(r)
+	opt.Counties = s.counties
+	opt.RegionsCat = s.regions
+	opt.Regions = resolveRegions(s.regions, r.URL.Query()["region"])
+	return opt
+}
+
+func (s *server) nextOptions(r *http.Request) options {
+	opt := nextOptions(r)
+	opt.Counties = s.counties
+	opt.RegionsCat = s.regions
+	opt.Regions = resolveRegions(s.regions, r.URL.Query()["region"])
+	opt.HasRegions = len(opt.Regions) > 0
+	return opt
 }
 
 // tile is one rendered species. The three footer metrics are formatted here
@@ -904,6 +1015,10 @@ type tile struct {
 	// (product.borrowedMeasurementsSaySo). Outside Commonest, because it is about the drawing and must
 	// show whether or not there is a count.
 	SameAs []seam
+	// ExtinctNote marks extinct, possibly extinct, and extinct-in-the-wild birds in the tile notes
+	// rather than as a second badge, preserving product.tileContents's single-badge rule
+	// (decisions.worldwideSpeciesScope).
+	ExtinctNote *seam
 
 	// WingModeled drives the crossbar split: the inner span is dashed only when
 	// the wingspan is modeled (product.measuredVersusModeled).
@@ -993,6 +1108,12 @@ func newTile(sp *dataset.Species, g view.Geometry, box view.Box, u units, loc da
 			Est:    sp.Mass.Prov.Kind != dataset.Measured,
 			Left:   100 * (c.X + c.Side + c.Depth + 6) / box.W,
 			Bottom: 100 * (box.H - (c.Y + c.Side)) / box.H,
+		}
+	}
+	if lbl := dataset.ExtinctLabel(sp.Extinct); lbl != "" {
+		t.ExtinctNote = &seam{
+			Text:  lbl,
+			Title: "AviList v2025b records this species as " + strings.ToLower(lbl) + ".",
 		}
 	}
 	return t
@@ -1280,8 +1401,7 @@ func (s *server) detail(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	opt := parseOptions(r)
-	opt.Counties = s.counties
+	opt := s.optionsFor(r)
 	// The home page's tile, larger (product.tileOpensDetail): the same box, drawn to the bird's
 	// own scale, so the bird is as large as the view allows whatever scale
 	// the home page drew it at. Beside a swan a small bird is a few pixels
@@ -1493,10 +1613,10 @@ type undrawnData struct {
 	// Verdict is the one-line answer, and Why the paragraph behind it.
 	Verdict string
 	Why     string
-	// Evidence is the measured sentence, empty for `absent` — where there is
-	// no measurement, and printing the zeros would present the absence of a
-	// measurement as a measurement of absence.
+	// Evidence is the measured sentence, empty for verdicts that measure no counts.
 	Evidence string
+	// Note closes the Why section with what could change this verdict.
+	Note string
 }
 
 // undrawn renders the page for a species the status table classified and
@@ -1508,8 +1628,7 @@ type undrawnData struct {
 //
 // Verifies: product.undrawnSpeciesAnswer.
 func (s *server) undrawn(w http.ResponseWriter, r *http.Request, u *dataset.Undrawn) {
-	opt := parseOptions(r)
-	opt.Counties = s.counties
+	opt := s.optionsFor(r)
 	name := u.Name(opt.Locale)
 	other := u.Names[dataset.LocaleNA]
 	if opt.Locale == dataset.LocaleNA {
@@ -1520,7 +1639,7 @@ func (s *server) undrawn(w http.ResponseWriter, r *http.Request, u *dataset.Undr
 	}
 
 	where := u.Region
-	if rg, ok := region.Get(u.Region); ok {
+	if rg, ok := s.regions.Get(u.Region); ok {
 		where = rg.Name
 	}
 	// Both thresholds are read from the derivation rather than written out
@@ -1533,6 +1652,7 @@ func (s *server) undrawn(w http.ResponseWriter, r *http.Request, u *dataset.Undr
 	d := undrawnData{
 		Home: homeLink(r), Opt: opt,
 		Name: name, AlsoCalled: other, U: u,
+		Note: "This can change as more observations are published",
 	}
 	switch u.Status {
 	case string(status.Vagrant):
@@ -1545,6 +1665,19 @@ func (s *server) undrawn(w http.ResponseWriter, r *http.Request, u *dataset.Undr
 		d.Evidence = "Recorded in " + recurs + ", the last of them on " + prettyDate(u.LastSeen) + "."
 		d.Why = fmt.Sprintf("A bird last recorded more than %d years before the records "+
 			"end is counted as historical, not present.", status.RecentYears)
+	case "extinct":
+		d.Verdict = "it is extinct, and AVONET carries no measurements for it"
+		d.Why = "AviList v2025b lists this species as extinct. BirdView draws birds from AVONET's " +
+			"published specimen measurements, and AVONET omits most extinct species."
+		d.Note = "Drawing extinct species without AVONET rows requires an openly licensed specimen trait dataset"
+	case "unmeasured":
+		d.Verdict = "AVONET carries no measurements for it yet"
+		if lbl := dataset.ExtinctLabel(u.Extinct); lbl != "" {
+			d.Why = "AviList v2025b also lists this species as " + strings.ToLower(lbl) + ". "
+		}
+		d.Why += "BirdView draws birds from AVONET's published specimen measurements. " +
+			"This species is recognized by AviList v2025b and has no matching row in AVONET v7."
+		d.Note = "This can change when a newer trait dataset or taxonomic mapping is added"
 	default:
 		d.Verdict = "the open record holds nothing that can be measured"
 		d.Why = "There are too few dated records of it, anywhere BirdView covers, to judge."
@@ -1880,14 +2013,14 @@ func (s *server) boundaries(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == s.boundaryURL {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		w.Write(data.Boundaries)
+		w.Write(s.boundariesData)
 		return
 	}
-	if s.countyBoundaryPrefix != "" && strings.HasPrefix(r.URL.Path, s.countyBoundaryPrefix) {
+	if s.subBoundaryFS != nil && s.countyBoundaryPrefix != "" && strings.HasPrefix(r.URL.Path, s.countyBoundaryPrefix) {
 		rest := strings.TrimPrefix(r.URL.Path, s.countyBoundaryPrefix)
 		state, ok := strings.CutSuffix(rest, ".json")
 		if ok && state != "" && !strings.Contains(state, "/") {
-			gzBytes, err := fs.ReadFile(data.CountyBoundaries, "county-boundaries/"+state+".json.gz")
+			gzBytes, err := fs.ReadFile(s.subBoundaryFS, s.subBoundaryDir+"/"+state+".json.gz")
 			if err == nil {
 				gr, err := gzip.NewReader(bytes.NewReader(gzBytes))
 				if err == nil {
@@ -2034,6 +2167,14 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 		{Label: "Order", Value: sp.Order,
 			Origin: string(dataset.Published), Detail: "AviList v2025b, CC BY 4.0"},
 	}
+	if lbl := dataset.ExtinctLabel(sp.Extinct); lbl != "" {
+		out = append(out, categoryRow{
+			Label:  "Status",
+			Value:  lbl,
+			Origin: string(dataset.Published),
+			Detail: "AviList v2025b, CC BY 4.0 (Extinct_or_possibly_extinct)",
+		})
+	}
 
 	add := func(label string, as []dataset.Assignment, terms []trait.Term) {
 		for i, a := range as {
@@ -2060,10 +2201,11 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 	if len(sp.Regions) > 0 {
 		// A state with counties carries how many of them list the bird out of how many it has, "CA
 		// 12/58", rather than every county (decisions.countiesServedApart).
+		cat := opt.regCat()
 		counties := opt.Counties.countiesIn(sp)
 		codes := make([]string, 0, len(sp.Regions))
 		for _, id := range sp.Regions {
-			if rg, ok := region.Get(id); ok {
+			if rg, ok := cat.Get(id); ok {
 				code := rg.Code
 				if code == "" {
 					code = rg.Name
@@ -2079,8 +2221,13 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 			"iNaturalist records via GBIF"
 		if counties != nil {
 			sep = ", "
-			detail += "; after a state, how many of its counties list the bird, with at least 5 " +
-				"records in each, out of how many it has"
+			if cat.IsWorld() {
+				detail += "; after a country, how many of its subdivisions list the bird, with at least 5 " +
+					"records in each, out of how many it has"
+			} else {
+				detail += "; after a state, how many of its counties list the bird, with at least 5 " +
+					"records in each, out of how many it has"
+			}
 		}
 		out = append(out, categoryRow{
 			Label:  fmt.Sprintf("Regions (%d)", len(codes)),
@@ -2118,7 +2265,7 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 	// An alias: one taxon, two labels. No count is affected, which is why
 	// this says so outright -- a row that merely noted a discrepancy would
 	// leave a reader wondering what it cost.
-	if old, ok := taxonomy.AviListRenamedFrom[sp.ScientificName]; ok {
+	if old, ok := taxonomy.AviListRenamedFor(sp.ScientificName, s.world); ok {
 		what, how := renamed(old, sp.ScientificName)
 		seam(old+" — the "+what+" eBird still uses",
 			how+" BirdView publishes AviList's name and joins on eBird's, so one taxon "+
@@ -2135,14 +2282,14 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 	// and both databases did. One sentence covering both named the wrong
 	// taxonomic event for two of the three, and claimed AviList does not
 	// carry Numenius phaeopus, which it does -- as the Eurasian bird.
-	for _, c := range taxonomy.CountedInto(sp.ScientificName) {
+	for _, c := range taxonomy.CountedIntoFor(sp.ScientificName, s.world) {
 		seam(c.Published+" — the name eBird files these birds under",
 			c.Why+" BirdView follows AviList and counts them as this species, rather "+
 				"than choosing between the two databases or publishing the bird twice.")
 	}
 
 	// A shared name: the one case where the count is not this bird's alone.
-	if other, src, why, ok := taxonomy.SharedWith(sp.ScientificName); ok {
+	if other, src, why, ok := taxonomy.SharedWithFor(sp.ScientificName, s.world); ok {
 		name := other
 		if o := s.byID[s.idOf[other]]; o != nil {
 			name = fmt.Sprintf("%s (%s)", o.Name(loc), other)
@@ -2181,10 +2328,11 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 	if !taxonomy.WithheldByEBird[sp.ScientificName] && len(sp.RegionWithheld) > 0 {
 		type where struct{ name, months string }
 		var ws []where
+		cat := opt.regCat()
 		for id := range sp.RegionWithheld {
 			name := id
-			if rg, ok := region.Get(id); ok {
-				name = rg.Label()
+			if rg, ok := cat.Get(id); ok {
+				name = cat.Label(rg)
 			}
 			ws = append(ws, where{name, maskScope(sp.WithheldIn(id))})
 		}
@@ -2266,7 +2414,7 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 	// instead of needing a minimum-evidence cutoff.
 	if c := sp.Commonest; c != nil && c.OneIn() > 0 {
 		where := c.Region
-		if rg, ok := region.Get(c.Region); ok {
+		if rg, ok := opt.regCat().Get(c.Region); ok {
 			where = rg.Name
 		}
 		out = append(out, categoryRow{
@@ -2363,8 +2511,9 @@ type seam struct{ Text, Title string }
 // than merely fixed, which matters because the two loops read as a matching
 // pair and were not one.
 func shareIn(sp *dataset.Species, ds *dataset.Dataset, opt options) (num, den int64) {
+	cat := opt.regCat()
 	totals := ds.RegionTotals
-	all := !opt.HasRegions || len(opt.Regions) == region.Len()
+	all := !opt.HasRegions || len(opt.Regions) == cat.Len()
 	counted := func(id string) bool {
 		if _, ok := totals[id]; !ok {
 			return false
@@ -2373,6 +2522,11 @@ func shareIn(sp *dataset.Species, ds *dataset.Dataset, opt options) (num, den in
 		// state is chosen with it (decisions.countyListingRule).
 		if parent, ok := region.CountyParent(id); ok {
 			return !all && opt.Regions[id] && !opt.Regions[parent]
+		}
+		if cat.IsWorld() {
+			if parent, ok := region.Admin1Parent(id); ok {
+				return !all && opt.Regions[id] && !opt.Regions[parent]
+			}
 		}
 		return all || opt.Regions[id]
 	}
@@ -2454,7 +2608,8 @@ func shareIn(sp *dataset.Species, ds *dataset.Dataset, opt options) (num, den in
 // filtering to Arizona and being told about Yukon is a non sequitur. This
 // answers the question the page is actually posing.
 func shareOf(sp *dataset.Species, ds *dataset.Dataset, opt options) *shareCell {
-	all := !opt.HasRegions || len(opt.Regions) == region.Len()
+	cat := opt.regCat()
+	all := !opt.HasRegions || len(opt.Regions) == cat.Len()
 	if opt.HasRegions && len(opt.Regions) == 0 {
 		return nil // nothing selected; the page shows no birds anyway
 	}
@@ -2487,8 +2642,9 @@ func shareOf(sp *dataset.Species, ds *dataset.Dataset, opt options) *shareCell {
 	where, scope := "in the selected regions", "the selected regions"
 	if !all && len(opt.Regions) == 1 {
 		for id := range opt.Regions {
-			if rg, ok := region.Get(id); ok {
-				where, scope = "in "+rg.Label(), rg.Label()
+			if rg, ok := cat.Get(id); ok {
+				label := cat.Label(rg)
+				where, scope = "in "+label, label
 			}
 		}
 	} else if all {
@@ -2621,7 +2777,7 @@ func (s *server) shareWithSeams(sp *dataset.Species, opt options) *shareCell {
 				"shown whatever months you select, rather than hidden from some on evidence "+
 				"that thin.", comma(n), where)})
 	}
-	if other, src, _, ok := taxonomy.SharedWith(sp.ScientificName); ok {
+	if other, src, _, ok := taxonomy.SharedWithFor(sp.ScientificName, s.world); ok {
 		name := other
 		if o := s.byID[s.idOf[other]]; o != nil {
 			name = o.Name(opt.Locale)
@@ -2748,10 +2904,11 @@ func (s *server) withheldSeam(sp *dataset.Species, opt options) (text, title str
 		"iNaturalist holds in those months and is far below the bird's real record. That " +
 		"is a gap in what BirdView can see, not a statement about the bird."
 	if len(w) == 1 {
+		cat := opt.regCat()
 		for id, months := range w {
 			name := id
-			if rg, ok := region.Get(id); ok {
-				name = rg.Label()
+			if rg, ok := cat.Get(id); ok {
+				name = cat.Label(rg)
 			}
 			text = "Withheld by eBird in " + name
 			if sc := maskScope(months); sc != "" {
@@ -2814,7 +2971,7 @@ func (s *server) abstains(sp *dataset.Species, opt options) (where string, most 
 	if bestN < 0 {
 		return "", 0, false
 	}
-	if rg, ok := region.Get(best); ok {
+	if rg, ok := opt.regCat().Get(best); ok {
 		best = rg.Name
 	}
 	return best, bestN, true

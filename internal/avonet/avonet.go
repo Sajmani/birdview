@@ -86,6 +86,12 @@ type Workbook struct {
 	// EBirdToBirdLife maps a Species2 name to the Species1 names AVONET pairs
 	// it with. Needed because the Fox wingspan data is keyed on BirdLife names.
 	EBirdToBirdLife map[string][]string
+
+	// EBirdByAvibase and BirdLifeByAvibase map normalized Avibase IDs (uppercase,
+	// without "AVIBASE-" prefix) to trait rows with positive Culmen in each sheet,
+	// used under -world for 1:1 concept matching (decisions.worldwideSpeciesScope).
+	EBirdByAvibase    map[string][]string
+	BirdLifeByAvibase map[string][]string
 }
 
 // Open reads the sheets BirdView needs. The workbook is 21 MB, so each sheet is
@@ -98,21 +104,23 @@ func Open(path string) (*Workbook, error) {
 	defer f.Close()
 
 	wb := &Workbook{
-		EBird:           map[string]Traits{},
-		BirdLife:        map[string]Traits{},
-		BirdTree:        map[string]Traits{},
-		FamilyOf:        map[string]string{},
-		OrderOf:         map[string]string{},
-		EBirdToBirdLife: map[string][]string{},
+		EBird:             map[string]Traits{},
+		BirdLife:          map[string]Traits{},
+		BirdTree:          map[string]Traits{},
+		FamilyOf:          map[string]string{},
+		OrderOf:           map[string]string{},
+		EBirdToBirdLife:   map[string][]string{},
+		EBirdByAvibase:    map[string][]string{},
+		BirdLifeByAvibase: map[string][]string{},
 	}
 
-	if err := wb.readTraits(f, SheetEBird, "Species2", "Family2", "Order2", wb.EBird, wb.FamilyOf, wb.OrderOf); err != nil {
+	if err := wb.readTraits(f, SheetEBird, "Species2", "Family2", "Order2", "Avibase.ID2", wb.EBird, wb.FamilyOf, wb.OrderOf, wb.EBirdByAvibase); err != nil {
 		return nil, err
 	}
-	if err := wb.readTraits(f, SheetBirdLife, "Species1", "Family1", "Order1", wb.BirdLife, nil, wb.OrderOf); err != nil {
+	if err := wb.readTraits(f, SheetBirdLife, "Species1", "Family1", "Order1", "Avibase.ID1", wb.BirdLife, nil, wb.OrderOf, wb.BirdLifeByAvibase); err != nil {
 		return nil, err
 	}
-	if err := wb.readTraits(f, SheetBirdTree, "Species3", "Family3", "Order3", wb.BirdTree, nil, wb.OrderOf); err != nil {
+	if err := wb.readTraits(f, SheetBirdTree, "Species3", "Family3", "Order3", "", wb.BirdTree, nil, wb.OrderOf, nil); err != nil {
 		return nil, err
 	}
 	if err := wb.readCrosswalk(f); err != nil {
@@ -121,7 +129,7 @@ func Open(path string) (*Workbook, error) {
 	return wb, nil
 }
 
-func (wb *Workbook) readTraits(f *xlsx.File, sheet, spCol, famCol, ordCol string, into map[string]Traits, fams, ords map[string]string) error {
+func (wb *Workbook) readTraits(f *xlsx.File, sheet, spCol, famCol, ordCol, avCol string, into map[string]Traits, fams, ords map[string]string, byAvibase map[string][]string) error {
 	rows, err := f.Rows(sheet)
 	if err != nil {
 		return fmt.Errorf("avonet: sheet %s: %w", sheet, err)
@@ -161,7 +169,7 @@ func (wb *Workbook) readTraits(f *xlsx.File, sheet, spCol, famCol, ordCol string
 			}
 			return v
 		}
-		into[name] = Traits{
+		t := Traits{
 			Culmen:    num(at(cells, idx["Beak.Length_Culmen"])),
 			Tail:      num(at(cells, idx["Tail.Length"])),
 			WingChord: num(at(cells, idx["Wing.Length"])),
@@ -170,6 +178,14 @@ func (wb *Workbook) readTraits(f *xlsx.File, sheet, spCol, famCol, ordCol string
 			Habitat:   cat("Habitat"),
 			Niche:     cat("Trophic.Niche"),
 			Level:     cat("Trophic.Level"),
+		}
+		into[name] = t
+		if byAvibase != nil && avCol != "" && t.Culmen > 0 {
+			if i, ok := idx[avCol]; ok {
+				if av := strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(at(cells, i))), "AVIBASE-"); av != "" {
+					byAvibase[av] = append(byAvibase[av], name)
+				}
+			}
 		}
 		if fams != nil {
 			if i, ok := idx[famCol]; ok {

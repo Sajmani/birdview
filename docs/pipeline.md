@@ -12,7 +12,7 @@ the box lives.
 
 Square boxes are data: a published source, a table in code, or a file a command writes. Rounded
 boxes are things that run: a command, or a numbered step inside `birdview-ingest`. The steps are
-not files; the ingest runs all eight in memory and writes `species.json`, and the counties apart in `counties.gob.gz`. Dotted arrows are
+not files; the ingest runs all eight in memory and writes `species.json`, and the counties apart in `counties.gob.gz` (`world.json` and `world-admin1.gob.gz` under `-world`). Dotted arrows are
 facts copied into code rather than data read by a program. The diagram's corner repeats this
 legend.
 
@@ -55,7 +55,9 @@ flowchart LR
     Species_code_Cornell_Lab ★ *also the page address and the eBird link*
     Family ★
     Family_English_name ★
-    Order ★`"]
+    Order ★
+    AvibaseID · *concept join under -world*
+    Extinct_or_possibly_extinct ★ *extinction status under -world*`"]
     AVO["`AVONET v7
     *third_party/avonet, CC BY 4.0*
     *sheets AVONET1_BirdLife, AVONET2_eBird, AVONET3_BirdTree*
@@ -63,6 +65,8 @@ flowchart LR
     Species1 · *join key, BirdLife names*
     Species2 · *join key, eBird names*
     Species3 · *join key, BirdTree names*
+    Avibase.ID1 · *concept join under -world*
+    Avibase.ID2 · *concept join under -world*
     Order1-3 · *wingspan model groups*
     Beak.Length_Culmen ★ *bill*
     Tail.Length ★ *tail*
@@ -102,10 +106,12 @@ flowchart LR
     region ·
     date window ·`"]
     DL["`GBIF SQL download
-    *recorded in data/gbif-downloads.tsv, kept in fetched/*
+    *world-regions.sql and county downloads; recorded in data/gbif-downloads.tsv, kept in fetched/*
     ─────────────
     datasetkey · *which source*
-    level2gid · *the county*
+    level0gid · *under -world-download: the country*
+    level1gid · *under -world-download: admin-1 subdivision*
+    level2gid · *under -counties: the county*
     month ·
     v_scientificname · *the name as published*
     n · *records*`"]
@@ -194,7 +200,7 @@ flowchart LR
     its records there ✗
     all bird records there ✗
     last seen ★`"]
-    REGIONS["`region-presence.tsv
+    REGIONS["`region-presence.tsv *(world-country-presence.tsv.gz under -world)*
     ─────────────
     region id · *on total rows*
     every bird record there, by month · *the denominator*
@@ -232,15 +238,22 @@ flowchart LR
     under 10 km ★ *records*
     10 to 30 km ★ *records*
     30 km or more ★ *records*`"]
-    COUNTIES["`county-presence/USA.33_1.tsv.gz
-    *one table per state, as region-presence.tsv*
+    COUNTIES["`county-presence/USA.33_1.tsv.gz *(world-admin1-presence/BRA.tsv.gz)*
+    *one table per state or country, as region-presence.tsv*
     ─────────────
-    #region · *county id and name*
-    county id · *on total rows*
+    #region · *county or admin-1 id and name*
+    subdivision id · *on total rows*
     every bird record there, by month · *the denominator*
     scientific name · *join key*
-    county:jan|…|dec ★ *counts by month*
+    subdivision:jan|…|dec ★ *counts by month*
     ~ · *under the bar*`"]
+    WREG["`world-regions.tsv
+    *-world-catalog: from GBIF GADM 4.1 + Natural Earth Admin 0*
+    ─────────────
+    zone · *10 geographic zones*
+    country id, name ★
+    admin-1 parent, id, name ★
+    variant names · *for Place search*`"]
     GT["`gbif-taxa.tsv
     *read by nothing yet*
     ─────────────
@@ -289,16 +302,16 @@ flowchart LR
     or sea near shore"])
   end
 
-  CJSON["`web/data/counties.gob.gz
-  *build artifact, not committed*
+  CJSON["`web/data/counties.gob.gz *(world-admin1.gob.gz under -world)*
+  *build artifact, not committed; admin-1 subdivisions or counties apart*
   ─────────────
-  county id, name, state ★
+  subdivision id, name, parent ★
   every bird record there, by month ★ *the denominator*
   each species' months there ★ *the filter and the 1 in N*
   under the bar · *the 1 in N, never a filter*
   withheld months ★`"]
 
-  JSON["`web/data/species.json
+  JSON["`web/data/species.json *(world.json under -world)*
   *build artifact, not committed*
   ─────────────
   id ★ *the page address*
@@ -331,6 +344,7 @@ flowchart LR
   regionMonthlyTotals · *the denominator, by month*
   sourceVersions · *what the build was made from*
   exotic ★ *why it is off the index; /excluded*
+  extinct ★ *extinction status under -world*
   undrawn ★ *status, region, episodes, years, records, last seen*`"]
   SERVER(["birdview server
   1 in N and the month filter,
@@ -357,9 +371,10 @@ flowchart LR
   TSENS -->|"confirm withheld months"| REGIONSCMD
   REGIONSCMD -->|"count eBird, iNaturalist only in confirmed gaps;
   present at 1 per million; every count kept"| REGIONS
-  DL -->|"-counties: each state's counties"| REGIONSCMD
-  REGIONS -->|"the state's list"| REGIONSCMD
-  REGIONSCMD -->|"listed if the state lists it,
+  DL -->|"-counties or -world-download: subdivisions"| REGIONSCMD
+  WREG -->|"-world: catalog and zones"| REGIONSCMD
+  REGIONS -->|"the parent's list"| REGIONSCMD
+  REGIONSCMD -->|"listed if the parent lists it,
   at 1 per million and 5 records"| COUNTIES
 
   SENS -.->|"restated as facts"| TSENS
@@ -387,6 +402,7 @@ flowchart LR
   FOX --> S6
   AVO --> S6
   REGIONS --> S8
+  WREG -->|"-world: catalog"| S8
   HREV -->|"reviewed additions"| S5
   NREV -->|"neck ratios; head and body factors"| S4
   OFFDL -->|"cells off land, in the sea boxes"| SEACMD
@@ -399,7 +415,7 @@ flowchart LR
   COUNTIES -->|"compiled apart from the species"| CJSON
 
   JSON --> SERVER
-  CJSON -->|"-counties only; read for a chosen county"| SERVER
+  CJSON -->|"-counties or -world; read for a chosen subdivision"| SERVER
   NAMES -->|"Recorded as, read directly"| SERVER
   TSENS -->|"withheld notes, read directly"| SERVER
   SERVER --> PAGES
@@ -478,9 +494,13 @@ provenance, and notes the shared measurements on both.
 
 `birdview-boundaries` sits outside this pipeline. It writes `data/region-boundaries.json`, the
 state, province, island, and sea outlines the Here button tests a reader's position against (from
-Natural Earth and BirdView's own sea boxes), and with `-counties` writes
+Natural Earth and BirdView's own sea boxes); with `-counties` writes
 `data/county-boundaries/<state>.json.gz`, the per-state county and census-division outlines (from
-the U.S. Census Bureau and Statistics Canada) used for Here's second-stage lookup under `-counties`.
+the U.S. Census Bureau and Statistics Canada) used for Here's second-stage lookup under `-counties`;
+and with `-world` writes `data/world-region-boundaries.json` (country and territory outlines from
+Natural Earth 1:10m Admin 0 countries and Admin 1 states/provinces) and
+`data/world-admin1-boundaries/<country>.json.gz` (per-country admin-1 outlines from Natural Earth
+1:10m Admin 1 states/provinces) used for Here's two-stage worldwide lookup under `-world`.
 The server embeds and serves them directly; nothing in the dataset depends on them.
 
 ## Where to go next

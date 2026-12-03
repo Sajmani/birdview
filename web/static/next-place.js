@@ -28,6 +28,7 @@
   var placesURL = out.getAttribute("data-places") || "/places.json";
   var baseQuery = out.getAttribute("data-base") || "";
   var closeURL = out.getAttribute("data-close") || "/";
+  var narrowHint = out.getAttribute("data-narrow") || "add a state or province to narrow";
   var selected = (out.getAttribute("data-selected") || "").split(" ").filter(Boolean).map(function (s) {
     var i = s.indexOf(":");
     return { slug: i >= 0 ? s.slice(0, i) : s, parent: i >= 0 ? s.slice(i + 1) : "" };
@@ -38,6 +39,16 @@
 
   function normalize(s) {
     return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/\u0142/g, "l")
+      .replace(/[\u0111\u00f0]/g, "d")
+      .replace(/\u00f8/g, "o")
+      .replace(/\u00df/g, "ss")
+      .replace(/\u00e6/g, "ae")
+      .replace(/\u0153/g, "oe")
+      .replace(/\u00fe/g, "th")
+      .replace(/\u0131/g, "i")
+      .replace(/\u0127/g, "h")
+      .replace(/\u0167/g, "t")
       .replace(/[^a-z0-9]+/g, " ").trim();
   }
   function load() {
@@ -59,7 +70,7 @@
     if (!found) {
       next = next.filter(function (item) {
         if (parent && item.slug === parent) return false;
-        if (!parent && item.parent === slug) return false;
+        if (item.parent === slug) return false;
         return true;
       });
       next.push({ slug: slug, parent: parent });
@@ -85,10 +96,19 @@
     });
     return "/?" + parts.join("&");
   }
+  function matchName(names, q, exact) {
+    if (exact ? names === q : names.indexOf(q) === 0) return true;
+    if (names.indexOf("|") < 0) return false;
+    var parts = names.split("|");
+    for (var i = 0; i < parts.length; i++) {
+      if (exact ? parts[i] === q : parts[i].indexOf(q) === 0) return true;
+    }
+    return false;
+  }
   function rank(e, q, toks) {
     var code = e[3], name = e[4], label = e[5], full = e[6];
-    if (name === q || (code && code === q) || label === q) return 0;
-    if (name.indexOf(q) === 0 || label.indexOf(q) === 0) return 1;
+    if (matchName(name, q, true) || (code && code === q) || label === q) return 0;
+    if (matchName(name, q, false) || label.indexOf(q) === 0) return 1;
     var padded = " " + full;
     var allWords = true;
     for (var i = 0; i < toks.length; i++) {
@@ -140,7 +160,7 @@
       return;
     }
     var msg = n === 1 ? "1 place matches."
-      : n > limit ? "Showing " + limit + " of " + n + " matches \u2014 add a state or province to narrow."
+      : n > limit ? "Showing " + limit + " of " + n + " matches \u2014 " + narrowHint + "."
       : n + " places match.";
     p.appendChild(document.createTextNode(msg));
     out.appendChild(p);

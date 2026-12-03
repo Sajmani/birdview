@@ -52,6 +52,9 @@ type Land struct {
 	Region string `json:"region"`
 	// ID is the region's GADM id, for checking coverage.
 	ID string `json:"id"`
+	// Sub marks Stage-1 world regions that have a lazy Stage-2 admin-1 boundary
+	// file at /boundaries/<hash>/<ID>.json (decisions.worldwideRegionsAndBoundaries).
+	Sub bool `json:"sub,omitempty"`
 	// Rings are the region's polygon rings, outer and inner alike, each as
 	// [lon0, lat0, dlon1, dlat1, ...] in thousandths of a degree. A point is
 	// inside when it is inside an odd number of them.

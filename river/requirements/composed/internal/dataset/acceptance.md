@@ -562,3 +562,23 @@ the workbook. The workbook's eBird and BirdLife rows must differ, or the check c
 apart. American Herring Gull is unchanged: `AVONET1_BirdLife` *Larus smithsonianus*, `measured`.
 A sheet named in `taxonomy.OwnRowSheets` that does not hold the species fails the build instead
 of falling back to the eBird sheet.
+
+## worldIngestBuildsAllAviList
+
+**Under `-world`, ingest compiles all 11,131 AviList species across all 46 orders and 252 families, keeping extinct and unmeasured species as `Undrawn`**
+
+Covers: [product.scopeIsRecurringAvifauna](../../../local/product/dataset.md#scopeisrecurringavifauna), [product.namesFromAvilist](../../../local/product/dataset.md#namesfromavilist), [product.joinOnBinomial](../../../local/product/dataset.md#joinonbinomial), [product.unmatchedSpeciesReported](../../../local/product/dataset.md#unmatchedspeciesreported), [product.neckModelPerFamily](../../../local/product/diagram.md#neckmodelperfamily)
+
+**Method:** offline test over `internal/morphology` against the vendored AviList workbook, and ingest build with `world = true`
+
+**Assertions:** every non-Passeriformes family across all 11,131 AviList species appears in `NeckRatios` or `NeckDefaultReviewed`; all 46 orders have `OrderCommonNames` and WCAG 7:1 palette contrast; drawn plus undrawn species equal 11,131 with unique IDs and aliases; drawn species carry positive metrics with segments summing to total length, empty `exotic`, derived `Marine` refinements, and normalized `extinct` status where declared (while reintroduced California Condor carries `""`); confirmed extinct species omitted by AVONET (such as *Raphus cucullatus* and *Ectopistes migratorius*) emit as `Undrawn` (`extinct`, unmeasured); and remaining unmatched non-extinct species emit as `Undrawn` (`unmeasured`) below `maxUnmatchedFraction`.
+
+## worldRegionCatalogAndBoundaries
+
+**Under `-world`, the region catalog partitions global countries by zone with GADM 4.1 codes and `level1` children, two-stage boundaries stay within 200 KB compressed, and global SQL downloads build country and per-country admin-1 presence tables**
+
+Covers: [product.regionAndMonthFilter](../../../local/product/filtering.md#regionandmonthfilter), [product.hereSelectsLocalRegion](../../../local/product/filtering.md#hereselectslocalregion), [tech.regionBoundaries](../../../local/tech/delivery.md#regionboundaries), [tech.stableUrls](../../../local/tech/delivery.md#stableurls)
+
+**Method:** unit tests over `data/world-regions.tsv`, `data/world-region-boundaries.json`, `data/world-admin1-boundaries/*.json.gz`, and synthetic `world-regions.sql` download archives in `cmd/birdview-regions`
+
+**Assertions:** `data/world-regions.tsv` holds `>= 250` GADM `level0` countries/territories (excluding `XCA`, with full fixed display names for `HMD`, `SGS`, `SHN`, and `UMI`), `>= 3,000` `level1` subdivisions, a clean geographic-zone partition over all countries, unique slugs with preserved NA codes/postal abbreviations and retired NA redirects (`NY` -> `USA.33_1`, `MidwayAtoll` -> `UMI.6_1`); Stage-1 `data/world-region-boundaries.json` and every Stage-2 `data/world-admin1-boundaries/<country>.json.gz` is `<= 200 * 1024` bytes gzipped, every Stage-1 `Land` with `Sub: true` has its matching `<country>.json.gz`, and Stage-1 -> Stage-2 point lookups resolve major countries, admin-1 units, overseas territories (`GUF`, `REU`, `SJM`, `BES`, `UMI`), and country-only microstates (`SGP`) cleanly; and `birdview-regions` processes a `world-regions.sql` zip deterministically into country and parent-gated per-country admin-1 tables preserving withheld iNaturalist and below-bar counts.

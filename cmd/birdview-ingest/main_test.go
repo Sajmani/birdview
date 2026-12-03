@@ -30,6 +30,7 @@ import (
 	"birdview/internal/avonet"
 	"birdview/internal/dataset"
 	"birdview/internal/morphology"
+	"birdview/internal/palette"
 	"birdview/internal/region"
 	"birdview/internal/status"
 	"birdview/internal/taxonomy"
@@ -68,7 +69,7 @@ func load(t *testing.T) *dataset.Dataset {
 	if err := loadProportionsReview(proportionsReviewFile); err != nil {
 		t.Fatalf("loadProportionsReview: %v", err)
 	}
-	ds, _, err := build(statusFile, avoFile, foxFile, avlFile)
+	ds, _, err := build(statusFile, avoFile, foxFile, avlFile, false)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -1081,7 +1082,7 @@ func TestReviewFactorsReachTheBuild(t *testing.T) {
 		"Aix":          {Taxon: "Aix", Body: 0.9, Status: "reviewed", Reviewer: "Tester", Date: "2026-11-09"},
 		"Aechmophorus": {Taxon: "Aechmophorus", Neck: 0.8, Wing: 1.1, Status: "reviewed", Reviewer: "Tester", Date: "2026-11-09"},
 	}
-	ds, _, err := build(statusFile, avoFile, foxFile, avlFile)
+	ds, _, err := build(statusFile, avoFile, foxFile, avlFile, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1210,5 +1211,151 @@ func TestPlainCountyTableRefused(t *testing.T) {
 	}
 	if _, err := compileCounties(&dataset.Dataset{}, dir); err == nil || !strings.Contains(err.Error(), "not gzipped") {
 		t.Errorf("a plain USA.33_1.tsv gave %v; want it refused as not gzipped", err)
+	}
+}
+
+// TestWorldBuildCoversAviList asserts dataset.worldIngestBuildsAllAviList: building with world = true
+// compiles all 11,131 AviList species across all 46 orders and 252 families, resolves unique AvibaseID
+// matches cleanly, preserves extinct status on both drawn and undrawn birds, derives Marine
+// refinements, and leaves global wild species unflagged by NA exotic lists.
+//
+// Verifies: dataset.worldIngestBuildsAllAviList.
+func TestWorldBuildCoversAviList(t *testing.T) {
+	if err := loadHabitatReview(habitatReviewFile); err != nil {
+		t.Fatalf("loadHabitatReview: %v", err)
+	}
+	if err := loadProportionsReview(proportionsReviewFile); err != nil {
+		t.Fatalf("loadProportionsReview: %v", err)
+	}
+	ds, _, err := build("", avoFile, foxFile, avlFile, true)
+	if err != nil {
+		t.Fatalf("world build: %v", err)
+	}
+	const wantAviListSpecies = 11131
+	if got := len(ds.Species) + len(ds.Undrawn); got != wantAviListSpecies {
+		t.Errorf("drawn (%d) + undrawn (%d) = %d; want %d AviList species",
+			len(ds.Species), len(ds.Undrawn), got, wantAviListSpecies)
+	}
+	if len(ds.Species) < 10800 {
+		t.Errorf("drawn species = %d; want >= 10800", len(ds.Species))
+	}
+	if len(ds.Families) != 252 {
+		t.Errorf("families = %d; want 252", len(ds.Families))
+	}
+	orders := map[string]bool{}
+	for _, f := range ds.Families {
+		orders[f.Order] = true
+		if strings.TrimSpace(f.OrderCommon) == "" {
+			t.Errorf("family %s (order %s) has empty OrderCommon", f.Name, f.Order)
+		}
+		got, err := palette.Swatch{Hex: f.Color, Text: f.TextColor}.ContrastWith()
+		if err != nil || got < palette.MinContrast {
+			t.Errorf("family %s badge (%s on %s) contrast %.2f err=%v; want >= %.1f",
+				f.Name, f.TextColor, f.Color, got, err, palette.MinContrast)
+		}
+	}
+	if len(orders) != 46 {
+		t.Errorf("orders = %d; want 46", len(orders))
+	}
+
+	seenCodes := map[string]string{}
+	bySci := map[string]*dataset.Species{}
+	for i := range ds.Species {
+		sp := &ds.Species[i]
+		bySci[sp.ScientificName] = sp
+		for _, c := range append([]string{sp.ID}, sp.CodeAliases...) {
+			if prev, dup := seenCodes[c]; dup && prev != sp.ScientificName {
+				t.Errorf("code/alias %q shared by %s and %s", c, prev, sp.ScientificName)
+			}
+			seenCodes[c] = sp.ScientificName
+		}
+		if sp.Exotic != "" {
+			t.Errorf("%s marked exotic = %q in world build; want empty", sp.ScientificName, sp.Exotic)
+		}
+		if sp.Name(dataset.LocaleWorld) == "" || sp.Name(dataset.LocaleNA) == "" {
+			t.Errorf("%s missing fallback name", sp.ScientificName)
+		}
+		if sp.TotalLength.Value <= 0 || sp.Wingspan.Value <= 0 || sp.Mass.Value <= 0 || sp.WingChord.Value <= 0 {
+			t.Errorf("%s has non-positive metric: len=%v wing=%v mass=%v chord=%v",
+				sp.ScientificName, sp.TotalLength.Value, sp.Wingspan.Value, sp.Mass.Value, sp.WingChord.Value)
+		}
+		segSum := sp.Segments.Bill.Value + sp.Segments.Head.Value + sp.Segments.Neck.Value +
+			sp.Segments.Body.Value + sp.Segments.Tail.Value
+		if math.Abs(segSum-sp.TotalLength.Value) > 1e-9 {
+			t.Errorf("%s segment sum %.3f != total %.3f", sp.ScientificName, segSum, sp.TotalLength.Value)
+		}
+		var hasMarine, hasSeaSub bool
+		for _, h := range sp.Habitats {
+			if h.Value == "Marine" {
+				hasMarine = true
+			}
+			if strings.HasPrefix(h.Value, "Marine-") {
+				hasSeaSub = true
+			}
+		}
+		if hasMarine && !hasSeaSub {
+			t.Errorf("%s has Marine habitat without Marine-inshore/Marine-offshore derivation", sp.ScientificName)
+		}
+	}
+	for sci, wantExt := range map[string]string{
+		"Melamprosops phaeosoma":  "extinct",
+		"Numenius tenuirostris":   "extinct",
+		"Campephilus principalis": "possibly-extinct",
+		"Cyanopsitta spixii":      "extinct-in-the-wild",
+		"Gymnogyps californianus": "",
+		"Pavo cristatus":          "",
+	} {
+		sp := bySci[sci]
+		if sp == nil {
+			t.Errorf("%s missing from drawn world species", sci)
+			continue
+		}
+		if sp.Extinct != wantExt {
+			t.Errorf("%s Extinct = %q, want %q", sci, sp.Extinct, wantExt)
+		}
+	}
+
+	undrawnSci := map[string]*dataset.Undrawn{}
+	nonExtinctUndrawn := 0
+	for i := range ds.Undrawn {
+		u := &ds.Undrawn[i]
+		undrawnSci[u.ScientificName] = u
+		for _, c := range append([]string{u.ID}, u.CodeAliases...) {
+			if prev, dup := seenCodes[c]; dup && prev != u.ScientificName {
+				t.Errorf("undrawn code/alias %q shared by %s and %s", c, prev, u.ScientificName)
+			}
+			seenCodes[c] = u.ScientificName
+		}
+		if u.Measured() {
+			t.Errorf("world undrawn %s unexpectedly carries occurrence counts", u.ScientificName)
+		}
+		switch u.Status {
+		case "extinct":
+			if u.Extinct != "extinct" {
+				t.Errorf("%s has Status=extinct but Extinct=%q", u.ScientificName, u.Extinct)
+			}
+		case "unmeasured":
+			nonExtinctUndrawn++
+		default:
+			t.Errorf("world undrawn %s has unexpected Status=%q", u.ScientificName, u.Status)
+		}
+	}
+	for sci, wantID := range map[string]string{
+		"Raphus cucullatus":      "dodo1",
+		"Ectopistes migratorius": "paspig",
+	} {
+		u := undrawnSci[sci]
+		if u == nil {
+			t.Errorf("%s missing from world undrawn list", sci)
+			continue
+		}
+		if u.ID != wantID || u.Status != "extinct" || u.Extinct != "extinct" {
+			t.Errorf("%s undrawn = %+v; want id=%s status=extinct extinct=extinct", sci, *u, wantID)
+		}
+	}
+	extantDenominator := len(ds.Species) + nonExtinctUndrawn
+	if extantDenominator == 0 || float64(nonExtinctUndrawn)/float64(extantDenominator) > maxUnmatchedFraction {
+		t.Errorf("non-extinct unmatched = %d/%d, exceeds maxUnmatchedFraction %.2f",
+			nonExtinctUndrawn, extantDenominator, maxUnmatchedFraction)
 	}
 }

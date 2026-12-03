@@ -43,3 +43,17 @@ by more than simplification would explain is worth a look before it ships.
 **Verified 2026-11-08** by fetching both with `curl` and hashing them; adopted 2026-11-09
 ([tech.seaDistanceTable](../../../local/tech/delivery.md#seadistancetable)).
 
+## Also fetched under `-world`: admin-0 countries
+
+| Item | Value |
+| --- | --- |
+| **Landing page** | https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/ |
+| **Download** | `https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries.zip` |
+| **Version** | 5.1.1, per `ne_10m_admin_0_countries.VERSION.txt` |
+| **Archive** | 4,930,492 bytes · SHA-256 `ce1ac7036499a0edd641fbc093cd209a98f96a49d2eca8480aaacad35138a7f6` |
+| **Read** | `ne_10m_admin_0_countries.shp` and `.dbf`, 258 sovereign/country records worldwide (plus overseas/territory polygons from `ne_10m_admin_1_states_provinces.zip` for Stage-1 territories and Stage-2 per-country admin-1 files) |
+| **Consumer** | `cmd/birdview-boundaries -world`, which refuses either archive with any other hash |
+| **Output** | `data/world-region-boundaries.json` and `data/world-admin1-boundaries/*.json.gz`, committed |
+
+**Verified 2026-12-01** by fetching `ne_10m_admin_0_countries.zip` with `curl`, confirming `VERSION.txt` (`5.1.1`), and recording its SHA-256.
+

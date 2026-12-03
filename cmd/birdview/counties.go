@@ -91,8 +91,12 @@ func (v *countyView) countiesIn(sp *dataset.Species) map[string]string {
 	return out
 }
 
-// register makes every county a region by its GADM code, under its state.
-func (v *countyView) register() error {
+// register makes every subdivision in v a region by its GADM code under its parent.
+func (v *countyView) register(cat *region.Catalog) error {
+	kind := region.County
+	if cat.IsWorld() {
+		kind = region.Admin1
+	}
 	ids := make([]int, len(v.c.Counties))
 	for i := range ids {
 		ids[i] = i
@@ -100,7 +104,7 @@ func (v *countyView) register() error {
 	sort.Slice(ids, func(a, b int) bool { return v.c.Counties[ids[a]].ID < v.c.Counties[ids[b]].ID })
 	for _, i := range ids {
 		ct := v.c.Counties[i]
-		if err := region.AddCounty(ct.ID, ct.Name, ct.State); err != nil {
+		if err := cat.AddSubdivision(ct.ID, ct.Name, ct.State, kind); err != nil {
 			return err
 		}
 	}

@@ -5937,4 +5937,96 @@ Kind: Direct — adds main-list text filtering (`q=`) to the home page's single 
 
 Broad queries such as `plover`, `warbler`, or `sparrow` match more than the 10-bird quick-pin dropdown lists, and readers want to compare all matching species together in the main scaled grid without adding a second text box to the top of the page. Keeping `q=` in an explicit removable chip rather than leaving it inside the search box lets the reader narrow the main list by text and then use the same box right away to find and pin a comparison bird.
 
+---
+
+## worldwideBehindFlag
+
+**Worldwide species, regions, and seas develop behind `-world` while North America remains deployable on `main`**
+
+Date: 2026-11-28
+
+Decided by: Sameer
+
+Status: accepted
+
+Affects: [product.scopeIsRecurringAvifauna](../local/product/dataset.md#scopeisrecurringavifauna), [product.nextView](../local/product/presentation.md#nextview), [product.imperialByDefault](../local/product/presentation.md#imperialbydefault), [product.englishNameChoice](../local/product/diagram.md#englishnamechoice)
+
+Subject: `worldwide.gating`
+
+Kind: Direct — phases worldwide expansion behind a runtime flag, mirroring [countiesBehindFlag](#countiesbehindflag)
+
+### Decided
+
+1. **Gated by `-world`.** Until worldwide regions, seas, and UX scaling are ready to launch together ([#23](https://github.com/Sajmani/birdview/issues/23)), `birdview-ingest` and `birdview` keep North America as the default (`web/data/species.json`, `web/data/counties.gob.gz`). Passing `-world` to `birdview-ingest` defaults `-out` to `web/data/world.json` without overwriting `species.json` or North American `counties.gob.gz`; passing `-world` to `birdview` defaults `-data` to `web/data/world.json` and skips North American `counties.gob.gz` unless `-county-data` is given explicitly.
+2. **Container deploys stay untouched until launch.** `Dockerfile` builds and deploys the North American `species.json` pipeline while worldwide development lands incrementally on `main`.
+3. **Existing defaults preserved.** Even under `-world`, default English names remain eBird/Clements (`na`, falling back to `world` where Clements has no counterpart) and default units remain `imperial`, with `world` names and `metric` one click away.
+
+### Why
+
+Developing global species (`#24`), global regions (`#25`), global subdivisions (`#26`), marine seas (`#27`), server/UX scaling (`#28`), and global habitat/diet audits (`#29`) behind `-world` lets `main` stay continuously deployable for North America while testing real worldwide builds locally, avoiding a long-lived feature branch.
+
+---
+
+## worldwideSpeciesScope
+
+**Under `-world`, BirdView includes all 11,131 AviList species including confirmed extinct species, joins AVONET via unique `AvibaseID` matches, and shows `extinct` and `unmeasured` pages honestly**
+
+Date: 2026-11-28
+
+Decided by: Sameer
+
+Status: accepted
+
+Affects: [product.scopeIsRecurringAvifauna](../local/product/dataset.md#scopeisrecurringavifauna), [product.namesFromAvilist](../local/product/dataset.md#namesfromavilist), [product.joinOnBinomial](../local/product/dataset.md#joinonbinomial), [product.unmatchedSpeciesReported](../local/product/dataset.md#unmatchedspeciesreported), [product.tileContents](../local/product/presentation.md#tilecontents), [product.tileOpensDetail](../local/product/presentation.md#tileopensdetail), [product.undrawnSpeciesAnswer](../local/product/presentation.md#undrawnspeciesanswer), [product.habitatAndDietFilters](../local/product/months.md#habitatanddietfilters)
+
+Subject: `worldwide.species_scope`
+
+Kind: Direct — defines Phase 1a global scope, join coverage, extinction presentation, and temporary defaults before `#25`–`#29`
+
+### Decided
+
+1. **All 11,131 AviList species, extinct included.** Under `-world`, `birdview-ingest` ingests every species in AviList v2025b rather than filtering by `data/status.tsv`, including all 151 confirmed extinct species. No species is flagged `exotic` globally because wild ranges cover the world rather than one region's feral list.
+2. **Extinction status preserved and surfaced.** `internal/avilist` reads `Extinct_or_possibly_extinct` and normalizes it to `extinct` (`Extinct` / `(extinct)`), `possibly-extinct` (`Possibly Extinct` / `(possibly extinct)`), `extinct-in-the-wild` (`Extinct in the Wild`), `possibly-extinct-in-the-wild` (`Possibly Extinct in the Wild`), or `""` for extant and `"Previously Extinct in the Wild, but reintroduced"` (whose wild populations exist today). Any non-empty unrecognized value fails ingest loudly. Drawn species with a non-empty extinction status carry it in the tile's `.notes` (not as a second `.badge`, respecting [product.tileContents](../local/product/presentation.md#tilecontents)) and in a published `Status` row from AviList on `/species/<code>`.
+3. **`AvibaseID` 1:1 concept join under `-world`.** After existing exact binomial and `taxonomy.Renames` resolution, `-world` resolves remaining species by matching normalized `AvibaseID` against unique entries in `AVONET2_eBird` and `AVONET1_BirdLife`, guarded so an AVONET binomial that matches a different AviList species directly is never reused (`0` collisions across all 11,131 AviList species). Matches represent the same avian concept (`kind = measured`, `sourceTaxon` recording AVONET's filed binomial), cutting extant unmatched AviList species from 425 to 156 (~1.42%, inside `maxUnmatchedFraction = 0.02`). Confirmed extinct species omitted from AVONET (138 of 151) do not count against `maxUnmatchedFraction`.
+4. **`extinct` and `unmeasured` on `/species/<code>`.** Every AviList species that lacks AVONET measurements is emitted in `ds.Undrawn` under `-world` with `status = "extinct"` (for confirmed extinct species such as the Dodo and Passenger Pigeon) or `"unmeasured"` (for extant or possibly extinct species missing from AVONET), preserving ID and alias uniqueness across drawn and undrawn species. `/species/<code>` returns 404 explaining the status and why no stick figure is drawn, without inventing any occurrence counts.
+5. **Phased defaults before `#25` and `#29`.** Until global occurrence tables (`#25`) supply `RegionTotals`, `/` defaults its ordering to **Length** when `RegionTotals` is empty and tiles note *"No data for these regions yet"*. Until worldwide habitat audits (`#29`) run, `data/habitat-review.tsv` completeness applies only to the North American build (`TestEveryDrawnBirdHasAHabitatReview` checks `species.json`); global species use AVONET's primary habitat, any existing North American reviewed additions, and both `Marine-inshore` and `Marine-offshore` marked `derived` (*global offshore distance data is not yet ingested*) for global Marine species.
+
+### Why
+
+Sameer requested all 11,131 AviList species worldwide including extinct birds, clearly marked extinct. Because AVONET covers only ~13 of 151 confirmed extinct AviList species (such as Po'o-uli and Slender-billed Curlew) and omits Dodo, Passenger Pigeon, Great Auk, and Carolina Parakeet, drawing those 138 requires a separate openly licensed extinct-bird trait source; answering them cleanly as `Undrawn` (`extinct`) avoids fabricated numbers while keeping every AviList species discoverable by URL. Unique `AvibaseID` resolution bridges 276 taxonomic renamings between AviList v2025b and AVONET v7 automatically without borrowing across split concepts.
+
+---
+
+## worldwideRegionsAndBoundaries
+
+**Under `-world`, BirdView models regions uniformly as Country (`level0`) -> Admin-1 (`level1`), served apart like counties and geolocated in two stages**
+
+Date: 2026-12-01
+
+Decided by: Sameer
+
+Status: accepted
+
+Affects: [product.regionAndMonthFilter](../local/product/filtering.md#regionandmonthfilter), [product.hereSelectsLocalRegion](../local/product/filtering.md#hereselectslocalregion), [product.locationStaysInBrowser](../local/product/filtering.md#locationstaysinbrowser), [tech.regionBoundaries](../local/tech/delivery.md#regionboundaries), [tech.stableUrls](../local/tech/delivery.md#stableurls)
+
+Subject: `worldwide.regions`
+
+Kind: Direct — sets the global region hierarchy, display naming, boundary sources, and storage layout behind `-world`
+
+### Decided
+
+1. **Uniform Country -> Admin-1 hierarchy.** Under `-world` (`#25`), land regions follow a uniform two-level model keyed by GADM 4.1 codes: **countries and territories** (`level0`, excluding `XCA` Caspian Sea) as top-level land regions browsable by global geographic zone, and **admin-1 subdivisions** (`level1`, e.g., states, provinces, constituent countries, prefectures) as children stored apart in `web/data/world-admin1.gob.gz` (mirroring [countiesServedApart](#countiesservedapart)). Every existing North American GADM code (`USA.33_1`, `CAN.2_1`, `UMI.4_1`, …) and retired redirect (`NY` -> `USA.33_1`, `MidwayAtoll` -> `UMI.6_1`, …) remains valid and resolves identically; US/CA admin-1 codes keep their postal abbreviations for search and redirects. On species detail pages, countries show their subdivision counts (e.g., `United States 51/51`), and "Commonest in" is computed over countries.
+2. **Verbatim GBIF GADM names with 4 truncation fixes.** Worldwide country and admin-1 display names come verbatim from GBIF's GADM 4.1 endpoint (`/v1/geocode/gadm/browse` and `/v1/geocode/gadm/{id}/subdivisions`, carrying `variantName` aliases for Place search), except repairing the 4 32-character shapefile DBF truncations in GADM `level0`: `HMD` -> `Heard Island and McDonald Islands`, `SGS` -> `South Georgia and the South Sandwich Islands`, `SHN` -> `Saint Helena, Ascension and Tristan da Cunha`, and `UMI` -> `United States Minor Outlying Islands`.
+3. **Two-stage worldwide `Here` geolocation.** Natural Earth 5.1.1 `ne_10m_admin_0_countries.zip` (public domain, SHA-256 `ce1ac7036499a0edd641fbc093cd209a98f96a49d2eca8480aaacad35138a7f6`, **adopted 2026-12-01**) provides Stage-1 country polygons in `data/world-region-boundaries.json` (`<= 200 KB` gzipped), supplemented for overseas territories not separate in `admin_0` (`GLP`, `GUF`, `MTQ`, `MYT`, `REU`, `CCK`, `CXR`, `BVT`, `SJM`, `BES`, `TKL`, `XPI`, `XCL`, `Z01`, `Z07`, ordered ahead of sovereign multipolygons) from `ne_10m_admin_1_states_provinces.zip`. Already-adopted `ne_10m_admin_1_states_provinces.zip` also provides lazy Stage-2 per-country admin-1 files (`data/world-admin1-boundaries/<country>.json.gz`, each `<= 200 KB` gzipped), served immutable under `/boundaries/<hash>/<country>.json`. `here.js` uses Stage 2 whenever the resolved Stage-1 region sets `sub: true` and falls back to the country when a point lands outside Stage-2 polygons or no Stage-2 file exists, carrying the same accepted Stage-2 privacy trade-off as [herePinpointsCountyTwoStage](#herepinpointscountytwostage).
+4. **Global occurrence calibration (measured 2026-12-02 on GBIF download `0027749-261118162104854`, DOI `10.15468/dl.bzcuut`, 8,583,856 rows / 1.636B eBird records):**
+   - **Listing bars:** Countries and territories (`level0`) keep the 1 record per million bar, retaining all 262 countries and territories and 51 ultra-rare species; admin-1 subdivisions (`level1`) require 1 per million, parent-country listing, and at least 5 records (mirroring [countyListingRule](#countylistingrule), eliminating 262,245 1–4-sighting admin-1 noise entries). Below-bar records remain counted in *1 in N*.
+   - **`eBird` first holds globally ([countEbirdFirst](#countebirdfirst)):** All 262 countries and territories have non-zero eBird records; only Russia (1.26M eBird vs 2.73M iNaturalist) and Algeria (44.9K vs 61.7K) have more iNaturalist than eBird records, both with ample eBird coverage, so no global iNaturalist fallback exception is needed.
+   - **Storage:** `data/world-country-presence.tsv.gz` and `data/world-admin1-presence/<country>.tsv.gz` (omitting zero-record species lines) are committed (~1.7 MB + ~10.5 MB compressed); `web/data/world.json` and `web/data/world-admin1.gob.gz` remain gitignored build artifacts.
+   - **Global name disagreements:** In GBIF download `0027749-261118162104854`, eBird already separates `Setophaga aestiva`/`petechia`, `Trogon ambiguus`/`elegans`, `Numenius hudsonicus`/`phaeopus`, and `Gygis candida`/`alba` (`taxonomy.WorldSharedNames` is empty under `-world`), while global eBird-vs-AviList splits and renames (`taxonomy.WorldOccurrence`) are mapped and disclosed under *Recorded as* on `-world` species pages without altering North America's tables.
+   - Global offshore cells (`0027754-261118162104854`, DOI `10.15468/dl.wr3xvr`, `data/gbif-queries/world-offshore.sql`) are recorded in `data/gbif-downloads.tsv` and held for `#27`. Follow-up interactive map picking is tracked as `#52`.
+
+### Why
+
+A uniform `level0 -> level1` hierarchy avoids an arbitrary cutoff of which countries are "big enough" to split into states, keeps `world.json` compact (countries only in the main file, ~3,600 admin-1 subdivisions loaded apart on startup), and gives every Place search (`United States` vs `New York, United States`, `Brazil` vs `São Paulo, Brazil`, `United Kingdom` vs `Scotland, United Kingdom`) consistent country rollups and drill-downs while preserving every existing North American URL. Using Natural Earth's `admin_0` archive keeps Stage-1 under 200 KB worldwide while reusing `admin_1` for accurate Stage-2 borders and overseas territories.
+
 

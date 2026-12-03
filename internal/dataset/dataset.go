@@ -239,6 +239,12 @@ type Species struct {
 	// for every other species. The detail page is still served.
 	Exotic string `json:"exotic,omitempty"`
 
+	// Extinct carries AviList's normalized extinction status under -world
+	// (decisions.worldwideSpeciesScope): "extinct", "possibly-extinct",
+	// "extinct-in-the-wild", or "possibly-extinct-in-the-wild"; empty for
+	// extant and reintroduced species.
+	Extinct string `json:"extinct,omitempty"`
+
 	// Commonest is where this species makes up the biggest SHARE of the bird
 	// records a region holds, with both halves of the ratio kept (product.shareOfRecords).
 	//
@@ -318,10 +324,12 @@ type Undrawn struct {
 	Names          map[Locale]string `json:"names"`
 	ScientificName string            `json:"scientificName"`
 
-	// Status is the verdict: vagrant, historical, or absent. A string rather
-	// than the status package's own type because that package imports this
-	// one, and the dependency may not run both ways.
-	Status string `json:"status"`
+	// Status is the verdict: vagrant, historical, absent, extinct, or
+	// unmeasured. A string rather than the status package's own type
+	// because that package imports this one, and the dependency may not
+	// run both ways.
+	Status  string `json:"status"`
+	Extinct string `json:"extinct,omitempty"`
 
 	// The evidence behind the verdict, from the region that decided it.
 	//
@@ -350,6 +358,23 @@ func (u *Undrawn) Name(l Locale) string {
 		return n
 	}
 	return u.Names[LocaleWorld]
+}
+
+// ExtinctLabel returns the reader-facing status label for a normalized
+// extinction code, or "" for extant and reintroduced species
+// (decisions.worldwideSpeciesScope).
+func ExtinctLabel(code string) string {
+	switch code {
+	case "extinct":
+		return "Extinct"
+	case "possibly-extinct":
+		return "Possibly extinct"
+	case "extinct-in-the-wild":
+		return "Extinct in the wild"
+	case "possibly-extinct-in-the-wild":
+		return "Possibly extinct in the wild"
+	}
+	return ""
 }
 
 // Family is one taxonomic family, with the colors its badge uses.

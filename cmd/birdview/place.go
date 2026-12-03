@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"unicode"
 
 	"birdview/internal/region"
 )
@@ -38,41 +39,83 @@ import (
 // tests can inspect or adjust it.
 var nextPlaceLimit = 12
 
-// foldLatin folds common accented Latin letters to their ASCII base so
-// "quebec" matches "Québec" and "montreal" matches "Montréal". next-place.js
-// uses Unicode NFD stripping for the same effect.
-func foldLatin(r rune) rune {
-	switch r {
-	case 'à', 'á', 'â', 'ã', 'ä', 'å':
-		return 'a'
-	case 'ç':
-		return 'c'
-	case 'è', 'é', 'ê', 'ë':
-		return 'e'
-	case 'ì', 'í', 'î', 'ï':
-		return 'i'
-	case 'ñ':
-		return 'n'
-	case 'ò', 'ó', 'ô', 'õ', 'ö':
-		return 'o'
-	case 'ù', 'ú', 'û', 'ü':
-		return 'u'
-	case 'ý', 'ÿ':
-		return 'y'
+// foldLatin writes the normalized ASCII replacement of an extended Latin rune
+// (matching next-place.js normalize()), skipping combining diacritic marks.
+func foldLatin(b *strings.Builder, r rune) (written, keep bool) {
+	if unicode.Is(unicode.Mn, r) {
+		return true, false
 	}
-	return r
+	switch r {
+	case 'à', 'á', 'â', 'ã', 'ä', 'å', 'ā', 'ă', 'ą':
+		r = 'a'
+	case 'ç', 'ć', 'č', 'ĉ', 'ċ':
+		r = 'c'
+	case 'ď', 'đ', 'ð':
+		r = 'd'
+	case 'è', 'é', 'ê', 'ë', 'ē', 'ĕ', 'ė', 'ę', 'ě':
+		r = 'e'
+	case 'ĝ', 'ğ', 'ġ', 'ģ':
+		r = 'g'
+	case 'ĥ', 'ħ':
+		r = 'h'
+	case 'ì', 'í', 'î', 'ï', 'ĩ', 'ī', 'ĭ', 'į', 'ı':
+		r = 'i'
+	case 'ĵ':
+		r = 'j'
+	case 'ķ':
+		r = 'k'
+	case 'ĺ', 'ļ', 'ľ', 'ŀ', 'ł':
+		r = 'l'
+	case 'ñ', 'ń', 'ņ', 'ň':
+		r = 'n'
+	case 'ò', 'ó', 'ô', 'õ', 'ö', 'ø', 'ō', 'ŏ', 'ő':
+		r = 'o'
+	case 'ŕ', 'ŗ', 'ř':
+		r = 'r'
+	case 'ś', 'ŝ', 'ş', 'š':
+		r = 's'
+	case 'ţ', 'ť', 'ŧ':
+		r = 't'
+	case 'ù', 'ú', 'û', 'ü', 'ũ', 'ū', 'ŭ', 'ů', 'ű', 'ų':
+		r = 'u'
+	case 'ŵ':
+		r = 'w'
+	case 'ý', 'ÿ', 'ŷ':
+		r = 'y'
+	case 'ź', 'ż', 'ž':
+		r = 'z'
+	case 'ß':
+		b.WriteString("ss")
+		return true, true
+	case 'æ':
+		b.WriteString("ae")
+		return true, true
+	case 'œ':
+		b.WriteString("oe")
+		return true, true
+	case 'þ':
+		b.WriteString("th")
+		return true, true
+	}
+	if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+		b.WriteRune(r)
+		return true, true
+	}
+	return false, false
 }
 
-// normalizePlace folds diacritics, lowercases s, and turns every run of
-// non-alphanumeric characters into one space. next-place.js does the same.
+// normalizePlace folds diacritics and extended Latin characters, lowercases s,
+// and turns every run of non-alphanumeric characters into one space. next-place.js
+// does the same.
 func normalizePlace(s string) string {
 	var b strings.Builder
 	space := true
 	for _, r := range strings.ToLower(s) {
-		r = foldLatin(r)
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-			space = false
+		ok, wrote := foldLatin(&b, r)
+		if ok {
+			if wrote {
+				space = false
+			}
 		} else if !space {
 			b.WriteByte(' ')
 			space = true
@@ -81,12 +124,12 @@ func normalizePlace(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-// placeEntry is one searchable place: a state, province, territory, outlying
-// island, sea, or (under -counties) county or census division.
+// placeEntry is one searchable place: a country, state, province, territory,
+// outlying island, sea, or subdivision (county / census division / admin-1).
 type placeEntry struct {
 	Slug      string
 	Label     string
-	Parent    string // parent state/province slug for counties; empty otherwise
+	Parent    string // parent state/country slug for subdivisions; empty otherwise
 	County    bool
 	CodeNorm  string
 	NameNorm  string
@@ -94,53 +137,81 @@ type placeEntry struct {
 	FullNorm  string
 }
 
-// placeEntries lists every filterable place in deterministic order: states,
-// provinces, islands, and seas in zone order, followed by counties when
-// -counties is enabled.
+func joinPlaceNames(primary string, variants []string) string {
+	out := []string{primary}
+	seen := map[string]bool{primary: true}
+	for _, v := range variants {
+		nv := normalizePlace(v)
+		if nv != "" && !seen[nv] {
+			seen[nv] = true
+			out = append(out, nv)
+		}
+	}
+	return strings.Join(out, "|")
+}
+
+// placeEntries lists every filterable place in deterministic order: top-level
+// regions in zone order, followed by counties or admin-1 subdivisions.
 func (s *server) placeEntries() []placeEntry {
+	cat := s.regions
 	var out []placeEntry
-	for _, z := range region.Zones {
-		for _, rg := range region.InZone(z) {
+	for _, z := range cat.Zones() {
+		for _, rg := range cat.InZone(z) {
 			nameNorm := normalizePlace(rg.Name)
 			codeNorm := normalizePlace(rg.Code)
-			full := nameNorm
+			parts := []string{nameNorm}
 			if codeNorm != "" {
-				full += " " + codeNorm
+				parts = append(parts, codeNorm)
+			}
+			for _, v := range rg.Variants {
+				if nv := normalizePlace(v); nv != "" {
+					parts = append(parts, nv)
+				}
 			}
 			out = append(out, placeEntry{
 				Slug:      rg.Slug(),
 				Label:     rg.Name,
 				CodeNorm:  codeNorm,
-				NameNorm:  nameNorm,
+				NameNorm:  joinPlaceNames(nameNorm, rg.Variants),
 				LabelNorm: nameNorm,
-				FullNorm:  full,
+				FullNorm:  strings.Join(parts, " "),
 			})
 		}
 	}
-	if s.counties != nil {
-		for _, z := range region.Zones {
-			for _, st := range region.InZone(z) {
+	if cat.IsWorld() || s.counties != nil {
+		for _, z := range cat.Zones() {
+			for _, st := range cat.InZone(z) {
 				stName := normalizePlace(st.Name)
 				stCode := normalizePlace(st.Code)
-				for _, ct := range region.CountiesOf(st.ID) {
+				for _, ct := range cat.ChildrenOf(st.ID) {
 					nameNorm := normalizePlace(ct.Name)
-					label := ct.Label()
+					codeNorm := normalizePlace(ct.Code)
+					label := cat.Label(ct)
 					labelNorm := normalizePlace(label)
-					full := nameNorm
+					parts := []string{nameNorm}
 					if stName != "" {
-						full += " " + stName
+						parts = append(parts, stName)
 					}
 					if stCode != "" {
-						full += " " + stCode
+						parts = append(parts, stCode)
+					}
+					if codeNorm != "" {
+						parts = append(parts, codeNorm)
+					}
+					for _, v := range ct.Variants {
+						if nv := normalizePlace(v); nv != "" {
+							parts = append(parts, nv)
+						}
 					}
 					out = append(out, placeEntry{
 						Slug:      ct.Slug(),
 						Label:     label,
 						Parent:    st.Slug(),
 						County:    true,
-						NameNorm:  nameNorm,
+						CodeNorm:  codeNorm,
+						NameNorm:  joinPlaceNames(nameNorm, ct.Variants),
 						LabelNorm: labelNorm,
-						FullNorm:  full,
+						FullNorm:  strings.Join(parts, " "),
 					})
 				}
 			}
@@ -149,14 +220,36 @@ func (s *server) placeEntries() []placeEntry {
 	return out
 }
 
+func matchPlaceName(names, q string, exact bool) bool {
+	if exact {
+		if names == q {
+			return true
+		}
+	} else if strings.HasPrefix(names, q) {
+		return true
+	}
+	if !strings.Contains(names, "|") {
+		return false
+	}
+	for _, part := range strings.Split(names, "|") {
+		if exact && part == q {
+			return true
+		}
+		if !exact && strings.HasPrefix(part, q) {
+			return true
+		}
+	}
+	return false
+}
+
 // placeRank scores how well e matches the normalized query q and its
 // whitespace-split tokens, returning (rank, true) if e matches. Lower rank is
 // better: 0 exact, 1 prefix, 2 all-token word-prefix, 3 substring.
 func placeRank(e placeEntry, q string, toks []string) (int, bool) {
-	if e.NameNorm == q || (e.CodeNorm != "" && e.CodeNorm == q) || e.LabelNorm == q {
+	if matchPlaceName(e.NameNorm, q, true) || (e.CodeNorm != "" && e.CodeNorm == q) || e.LabelNorm == q {
 		return 0, true
 	}
-	if strings.HasPrefix(e.NameNorm, q) || strings.HasPrefix(e.LabelNorm, q) {
+	if matchPlaceName(e.NameNorm, q, false) || strings.HasPrefix(e.LabelNorm, q) {
 		return 1, true
 	}
 	padded := " " + e.FullNorm
@@ -211,16 +304,23 @@ func placeMatches(entries []placeEntry, query string) []placeEntry {
 	return out
 }
 
+func subParent(id string) (string, bool) {
+	if p, ok := region.CountyParent(id); ok {
+		return p, true
+	}
+	return region.Admin1Parent(id)
+}
+
 // placeToggle returns the home page address with target toggled in region=,
-// applying state/county replacement (decisions.placeControlUnifiesRegionsAndCounties):
-// choosing a county whose parent state is selected replaces the state with the
-// county; choosing a state when any of its counties are selected replaces those
-// counties with the state; choosing a selected place removes it, and removing
-// the last returns to All. Any pending place= search query is dropped.
+// applying parent/child replacement (decisions.placeControlUnifiesRegionsAndCounties,
+// decisions.worldwideRegionsAndBoundaries): choosing a county or admin-1 while
+// its parent is selected replaces the parent; choosing a parent while any of
+// its subdivisions are selected replaces them; choosing a selected place removes
+// it, and removing the last returns to All. Any pending place= search query is dropped.
 func placeToggle(q url.Values, target string) template.URL {
 	nq := cloneValues(q)
 	nq.Del("place")
-	targetRg, targetOK := region.BySlug(target)
+	tParent, tIsSub := subParent(target)
 	cur := nextValues(nq, "region")
 	var next []string
 	found := false
@@ -234,15 +334,11 @@ func placeToggle(q url.Values, target string) template.URL {
 	if !found {
 		filtered := next[:0]
 		for _, v := range next {
-			if targetOK {
-				if rg, ok := region.BySlug(v); ok {
-					if targetRg.Kind == region.County && rg.ID == targetRg.Parent {
-						continue
-					}
-					if targetRg.Kind == region.Land && rg.Kind == region.County && rg.Parent == targetRg.ID {
-						continue
-					}
-				}
+			if tIsSub && v == tParent {
+				continue
+			}
+			if vParent, vIsSub := subParent(v); vIsSub && vParent == target {
+				continue
 			}
 			filtered = append(filtered, v)
 		}
@@ -273,6 +369,7 @@ func (s *server) nextPlaces(w http.ResponseWriter, r *http.Request) {
 type placeSearch struct {
 	Query        string
 	Placeholder  string
+	NarrowHint   string
 	Found        int
 	Limit        int
 	Matches      []nextChoice
@@ -286,12 +383,23 @@ type placeSearch struct {
 // placeControl builds the unified Place setting (product.nextView,
 // decisions.placeControlUnifiesRegionsAndCounties).
 func (s *server) placeControl(q url.Values, opt options) nextControl {
+	cat := s.regions
+	browseLabel := "Browse states, provinces, and seas"
+	placeholder := "Find a state, province, or sea"
+	narrowHint := "add a state or province to narrow"
+	if cat.IsWorld() {
+		browseLabel = "Browse countries and territories"
+		placeholder = "Find a country, state, province, or territory"
+		narrowHint = "add a country to narrow"
+	} else if s.counties != nil {
+		placeholder = "Find a state, province, county, or sea"
+	}
 	rc := nextControl{
-		Label:  "Place",
-		Value:  "all",
-		AllURL: nextSet(q, "region", "", "place"),
-		AllOn:  !opt.HasRegions,
-		Browse: true,
+		Label:       "Place",
+		Value:       "all",
+		AllURL:      nextSet(q, "region", "", "place"),
+		AllOn:       !opt.HasRegions,
+		BrowseLabel: browseLabel,
 	}
 	if opt.HasRegions {
 		rc.Value = nextList(s.regionNames(opt.Regions))
@@ -301,31 +409,32 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 	var selData []string
 	seenSel := map[string]bool{}
 	for _, v := range nextValues(q, "region") {
-		rg, ok := region.BySlug(v)
+		rg, ok := cat.BySlug(v)
 		if !ok || seenSel[rg.ID] {
 			continue
 		}
 		seenSel[rg.ID] = true
 		slug := rg.Slug()
 		parent := ""
-		if rg.Kind == region.County {
-			if st, ok := region.Get(rg.Parent); ok {
+		if rg.Kind == region.County || rg.Kind == region.Admin1 {
+			if st, ok := cat.Get(rg.Parent); ok {
 				parent = st.Slug()
 			}
 		}
 		selData = append(selData, slug+":"+parent)
+		lbl := cat.Label(rg)
 		rc.Selected = append(rc.Selected, nextChoice{
-			Label: rg.Label(),
-			Title: "Remove " + rg.Label(),
+			Label: lbl,
+			Title: "Remove " + lbl,
 			On:    true,
 			URL:   placeToggle(q, slug),
 		})
 	}
 
-	// Collapsed browse list: states, provinces, islands, and seas by zone.
-	for _, z := range region.Zones {
+	// Collapsed browse list: top-level regions by zone.
+	for _, z := range cat.Zones() {
 		grp := nextChoiceGroup{Name: z}
-		for _, rg := range region.InZone(z) {
+		for _, rg := range cat.InZone(z) {
 			grp.Choices = append(grp.Choices, nextChoice{
 				Label: rg.Name,
 				Title: rg.Code,
@@ -336,10 +445,6 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 		rc.Groups = append(rc.Groups, grp)
 	}
 
-	placeholder := "Find a state, province, or sea"
-	if s.counties != nil {
-		placeholder = "Find a state, province, county, or sea"
-	}
 	baseQ := cloneValues(q)
 	baseQ.Del("region")
 	baseQ.Del("place")
@@ -351,6 +456,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 	ps := &placeSearch{
 		Query:        strings.TrimSpace(q.Get("place")),
 		Placeholder:  placeholder,
+		NarrowHint:   narrowHint,
 		Limit:        nextPlaceLimit,
 		CloseURL:     nextURL(closeQ),
 		PlacesURL:    "/places.json",
@@ -375,7 +481,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 		}
 		for _, e := range shown {
 			on := false
-			if rg, ok := region.BySlug(e.Slug); ok && opt.HasRegions && opt.Regions[rg.ID] {
+			if rg, ok := cat.BySlug(e.Slug); ok && opt.HasRegions && opt.Regions[rg.ID] {
 				on = true
 			}
 			ps.Matches = append(ps.Matches, nextChoice{

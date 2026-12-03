@@ -33,7 +33,6 @@ import (
 	"bufio"
 	"fmt"
 	"io"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -51,6 +50,8 @@ const (
 	// declared here (decisions.countyListingRule). It sits in no zone, and "every region" does not
 	// include it, since its state already counts its records.
 	County Kind = "county"
+	// Admin1 is a GADM level-1 unit inside a country under -world (decisions.worldwideRegionsAndBoundaries).
+	Admin1 Kind = "admin1"
 )
 
 // Region is one filterable place.
@@ -76,8 +77,11 @@ type Region struct {
 	// enters a URL.
 	Gloss string
 	Kind  Kind
-	// Parent is a county's state, by id; empty for every other region.
+	// Parent is a county's state or an admin-1 subdivision's country, by id; empty otherwise.
 	Parent string
+	// Variants holds optional alternative names from GADM (such as "Alba" for
+	// Scotland) matched by Place search under -world.
+	Variants []string
 	// zone is the region's zone (Zones). Unexported so that every region is built by this package
 	// and the partition invariant has somewhere to hold.
 	zone string
@@ -90,7 +94,7 @@ func (r Region) Zone() string { return r.zone }
 // (decisions.regionCodesFromData). A land region's is its GADM code, "USA.5_1"; a sea box, which no
 // source codes until Marine Regions replaces it, keeps its name in PascalCase, "GulfOfMexico".
 func (r Region) Slug() string {
-	if r.Kind == Land || r.Kind == County {
+	if r.Kind == Land || r.Kind == County || r.Kind == Admin1 {
 		return r.ID
 	}
 	return pascal(r.Name)
@@ -179,19 +183,24 @@ func MarineIDs() []string {
 	return out
 }
 
-// all is every region BirdView offers, keyed by id.
-//
-// The postal abbreviations are USPS and Canada Post standards, not this
-// project's invention. The outlying islands have no postal code and take a
-// short form of their name; the marine regions are named here because nobody
-// else names them.
-var all = map[string]Region{}
+// naCatalog backs the package-level North American catalog helpers used by CLI
+// generators and existing North American tests.
+var naCatalog = NorthAmerica()
 
-func add(id, code, name, gloss string, kind Kind, zone string) {
-	all[id] = Region{ID: id, Code: code, Name: name, Gloss: gloss, Kind: kind, zone: zone}
-}
+// NorthAmerica returns a fresh North American region catalog containing the 69
+// land regions (US states, DC, Canadian provinces/territories, 5 Pacific
+// atolls/islands) and the 5 marine boxes.
+func NorthAmerica() *Catalog {
+	c := &Catalog{
+		all:     map[string]Region{},
+		bySlug:  map[string]Region{},
+		retired: map[string]Region{},
+		zones:   append([]string(nil), Zones...),
+	}
+	add := func(id, code, name, gloss string, kind Kind, zone string) {
+		c.all[id] = Region{ID: id, Code: code, Name: name, Gloss: gloss, Kind: kind, zone: zone}
+	}
 
-func init() {
 	land := []struct{ id, code, name, zone string }{
 		// Alaska & the North
 		{"USA.2_1", "AK", "Alaska", "Alaska & the North"},
@@ -294,86 +303,30 @@ func init() {
 	// Index by slug once, from the same method the links use. Panics on a
 	// collision rather than letting one region quietly shadow another and
 	// become unreachable from every chip.
-	for _, r := range all {
-		if other, dup := bySlug[r.Slug()]; dup {
+	for _, r := range c.all {
+		if other, dup := c.bySlug[r.Slug()]; dup {
 			panic(fmt.Sprintf("region: %s and %s share the slug %q",
 				other.ID, r.ID, r.Slug()))
 		}
-		bySlug[r.Slug()] = r
+		c.bySlug[r.Slug()] = r
 	}
 	// And by the values BirdView wrote before, which redirect. A retired
 	// value that is also current would make the redirect ambiguous.
-	for _, r := range all {
+	for _, r := range c.all {
 		if r.Kind != Land {
 			continue
 		}
 		old := r.retiredSlug()
-		if cur, dup := bySlug[old]; dup {
+		if cur, dup := c.bySlug[old]; dup {
 			panic(fmt.Sprintf("region: the retired value %q of %s is %s's current one", old, r.ID, cur.ID))
 		}
-		retired[old] = r
+		c.retired[old] = r
 	}
+	return c
 }
 
-// BySlug resolves a URL token to a region. The lookup is built once from the
-// same Slug method the links are rendered with, so a slug that renders always
-// resolves.
-func BySlug(slug string) (Region, bool) {
-	r, ok := bySlug[slug]
-	return r, ok
-}
-
-var bySlug = map[string]Region{}
-
-// Retired resolves a URL value BirdView no longer writes to the region it named, so the page
-// can redirect it to the current one (decisions.regionCodesFromData).
-func Retired(v string) (Region, bool) {
-	r, ok := retired[v]
-	return r, ok
-}
-
-var retired = map[string]Region{}
-
-// Get returns a region by id.
-func Get(id string) (Region, bool) {
-	r, ok := all[id]
-	return r, ok
-}
-
-// Len is how many regions exist.
-// Len is how many regions "every region" means: the land and sea regions, not the counties
-// inside them.
-func Len() int {
-	n := 0
-	for _, r := range all {
-		if r.Kind != County {
-			n++
-		}
-	}
-	return n
-}
-
-// AddCounty registers a county region from the dataset, under its state. Registering one twice
-// with the same name and state is a no-op, so several servers in one process can load the same data.
-func AddCounty(id, name, parent string) error {
-	p, ok := all[parent]
-	if !ok || p.Kind != Land {
-		return fmt.Errorf("region: county %s (%s) names %q, which is not a land region", id, name, parent)
-	}
-	if r, ok := all[id]; ok {
-		if r.Kind == County && r.Name == name && r.Parent == parent {
-			return nil
-		}
-		return fmt.Errorf("region: county %s collides with region %s (%s)", id, r.ID, r.Name)
-	}
-	if _, dup := bySlug[id]; dup {
-		return fmt.Errorf("region: county %s collides with a URL value already in use", id)
-	}
-	r := Region{ID: id, Name: name, Kind: County, Parent: parent}
-	all[id] = r
-	bySlug[r.Slug()] = r
-	return nil
-}
+// Get returns a North American region by id.
+func Get(id string) (Region, bool) { return naCatalog.Get(id) }
 
 // CountyParent reads a county's state from its GADM code, which extends the state's by one level:
 // USA.33.24_1 is in USA.33_1. It reports false for any code that is not a county's, so it works
@@ -390,62 +343,8 @@ func CountyParent(id string) (string, bool) {
 	return id[:i] + id[j:], true
 }
 
-// RemoveCounties unregisters every county, so no county's code resolves.
-func RemoveCounties() {
-	for id, r := range all {
-		if r.Kind == County {
-			delete(all, id)
-			delete(bySlug, r.Slug())
-		}
-	}
-}
-
-// CountiesOf lists a land region's counties, by name.
-func CountiesOf(parent string) []Region {
-	var out []Region
-	for _, r := range all {
-		if r.Kind == County && r.Parent == parent {
-			out = append(out, r)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
-}
-
-// Label is how a page names the region: a county with its state's postal code, since county names
-// repeat from state to state ("Kings, NY"); every other region by its name.
-func (r Region) Label() string {
-	if r.Kind == County {
-		if p, ok := all[r.Parent]; ok && p.Code != "" {
-			return r.Name + ", " + p.Code
-		}
-	}
-	return r.Name
-}
-
-// InZone lists the regions of one zone, by name.
-func InZone(zone string) []Region {
-	var out []Region
-	for _, r := range all {
-		if r.zone == zone {
-			out = append(out, r)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
-}
-
-// LandIDs lists every land region id, sorted, for a generator to iterate.
-func LandIDs() []string {
-	var out []string
-	for id, r := range all {
-		if r.Kind == Land {
-			out = append(out, id)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
+// LandIDs lists every North American land region id, sorted, for a generator to iterate.
+func LandIDs() []string { return naCatalog.LandIDs() }
 
 // Presence is the per-species region table built by cmd/birdview-regions:
 // scientific name to the regions that species was reported in, with how many
@@ -490,11 +389,15 @@ type Totals map[string]int64
 // to the annual total exactly.
 type MonthlyTotals map[string][12]int64
 
-// LoadPresence reads the generated table. Comment lines carry the region
-// names for a human reading the file and are not parsed back -- the names
-// live in this package, and reading them from the data would let the two
-// disagree without anything noticing.
+// LoadPresence reads a generated presence table into the North American catalog.
 func LoadPresence(r io.Reader) (Presence, Totals, MonthlyTotals, error) {
+	return naCatalog.LoadPresence(r)
+}
+
+// LoadPresence reads the generated presence table, validating every region ID
+// against this catalog. Comment lines carry the region names for a human
+// reading the file and are not parsed back.
+func (c *Catalog) LoadPresence(r io.Reader) (Presence, Totals, MonthlyTotals, error) {
 	out := Presence{}
 	totals := Totals{}
 	monthly := MonthlyTotals{}
@@ -522,7 +425,7 @@ func LoadPresence(r io.Reader) (Presence, Totals, MonthlyTotals, error) {
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("region presence line %d: %w", line, err)
 			}
-			if _, known := Get(gid); !known {
+			if _, known := c.Get(gid); !known {
 				return nil, nil, nil, fmt.Errorf("region presence line %d: %q is in no region table entry", line, gid)
 			}
 			totals[gid] = sum
@@ -540,7 +443,7 @@ func LoadPresence(r io.Reader) (Presence, Totals, MonthlyTotals, error) {
 				return nil, nil, nil, fmt.Errorf("region presence line %d: %q is not region:records", line, pair)
 			}
 			id, below := strings.CutSuffix(id, BelowMark)
-			if _, known := Get(id); !known {
+			if _, known := c.Get(id); !known {
 				return nil, nil, nil, fmt.Errorf("region presence line %d: %q is in no region table entry", line, id)
 			}
 			counts, flags, _ := strings.Cut(n, "!")
