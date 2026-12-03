@@ -22,8 +22,12 @@ the pinned birds are listed above the box, and they also lead the list of birds,
 **Pinned** group before the first tier, while staying in their tiers. To compare only the birds you
 choose, pin them and click **Pinned** — or click **Overlay** (for 2–8 pinned birds) to draw their
 stick figures on top of one another to one scale. The find box finds birds by English or scientific name, code, family, or order
-as you type, and lists them once there are 10 or fewer. Where a bird has more than one eBird code,
-any of them finds it; the simplest is the one shown.
+as you type, listing them once there are 10 or fewer, or offering **Filter list** whenever one or more
+birds match (pressing **Enter** does the same) to narrow the main list itself. Where a bird has more than one eBird code,
+any of them finds it; the simplest is the one shown. An active text filter combines with every other
+setting, leaves pinned birds drawn, and appears beside the box as a removable `Matching “…” ×` chip
+so the box stays free to quick-pin another bird without losing your filter. **Reset** clears the text
+filter along with the settings while keeping pins; **Clear pins** keeps the text filter.
 
 Under the find box are the settings, then **Reset**. Click a setting to change it. Under them, a
 **histogram** has one bar per tier, each linking to its tier, and a line names the order, how

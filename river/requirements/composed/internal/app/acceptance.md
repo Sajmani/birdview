@@ -149,8 +149,10 @@ from the find list with the family and the box's text kept, so the list stays op
 pinned and its × goes to the page without the text; it is drawn pinned and unpins to the address
 it came from, text kept; a heron already drawn pins in place and unpins
 back. Without JavaScript, five queries give the matcher's count and list the birds only at 10 or
-fewer. In headless Chrome, typing six queries (one in capitals, one over a lowered limit, one
-matching nothing) shows the same count line and lists the same birds, with the same pins, on or
+fewer (with a **Filter list** link whenever 1 or more match, reading "or type more to list here."
+above the limit). In headless Chrome, typing six queries (one in capitals, one over a lowered
+limit, one matching nothing) shows the same count line, **Filter list** link (using sorted query
+parameters), and listed birds, with the same pins, on or
 off, as the server's page for each. The Family setting draws every family in its badge's colors
 with its description. Choosing from all selects
 only that one, choosing again removes it, and changing a filter drops the find box and keeps how many are shown.
@@ -176,8 +178,11 @@ the histogram has a bar per tier linking to its heading, with show=all when the 
 drawn; reversed tiers mirror the forward ones, headings included; frequency tiers read "1 in N". Every length tier holds birds within 10% of its first, the next tier starting past that, and
 each drawn tier's heading has a back to top link to the header. From an address setting every parameter, under Pinned only and under a
 count, every link on the page changes only its own setting (Order by, also rev), none but × and
-Reset drops the find box's text, Reset keeps only the pins, Clear pins drops them (and Pinned
-only), × drops the text, the forms send every parameter but their own, Here replaces only the
+Reset drops the find box's `find=` text, none but the filter chip's ×, **Filter list**, and Reset
+drops `q=`, Reset keeps only the pins, Clear pins drops them (and Pinned
+only), the find list's × drops only `find=`, the filter chip's × drops only `q=`, the forms send
+every parameter but their own (`form.search` sending every parameter except `q` and `find`), Here
+replaces only the
 region, the birds around you now replaces the region and month (and leaves Pinned only), and a
 tile's species page carries only the units and names; in headless Chrome, a species page opened
 from the home page shows Pin or Unpin as the home page pins the bird, and its Pin goes back and
@@ -1107,6 +1112,41 @@ and headless Chrome interaction and phone-width checks
    horizontal row below the canvas floor in **Order by** order without overlapping or leaving the
    canvas, `Reset drags` clears all drags, the Spread controls align vertically with
    `Wings|Bill|Tail|Center`, and at 360px the Overlay page and `.showrow` have no horizontal overflow.
+
+## textFilterNarrowsMainList
+
+**Text filtering (`q=`) narrows the main list using the find box's matching rule, composes with every filter, leaves the box free for quick-pinning, and fits a 360px phone**
+
+Covers: [product.nextView](../../../local/product/presentation.md#nextview), [product.filtersCompose](../../../local/product/months.md#filterscompose), [tech.stableUrls](../../../local/tech/delivery.md#stableurls), [product.fitsAPhone](../../../local/product/presentation.md#fitsaphone), [tech.textSizeFloor](../../../local/tech/accessibility.md#textsizefloor)
+
+**Method:** server filtering and rendering tests (`TestTextFilterNarrowsAndComposes`), stable-URL
+and parameter-preservation tests (`TestStableUrlsKeepWorking`, `TestNextKeepsEveryParameter`), and
+headless Chrome parity, submission, quick-pinning, and 360px layout tests (`TestNextFindInTheBrowser`,
+`TestTextFilterInTheBrowser`)
+
+**Assertions:**
+
+1. **Matching and composition.** `q=` narrows the main list using `searchMatches` / `searchTexts`
+   (matching English names, banding codes, eBird codes, scientific names, families, and orders,
+   ignoring case and punctuation), composes with Place, Month, Family, Habitat, Diet, Reporting
+   frequency, and Birds presets ([product.filtersCompose](../../../local/product/months.md#filterscompose)), and keeps pinned birds drawn regardless of `q`.
+2. **Heading, removable chip, free input, and empty redirect.** When `q=` is active, the heading
+   appends `· Matching “<text>”`, a removable chip (`Matching “<text>” ×`) appears beside the search
+   box whose `×` drops only `q` (keeping `show`, `pin`, `find`, and all other settings), and the
+   search `<input name="q">` stays empty when `find=` is absent so another bird can be quick-pinned.
+   Blank or punctuation-only `q=` redirects `303 See Other` to omit `q`.
+3. **Filter list link, `show=` preservation, Reset/Clear pins, and quick-pinning with `q=`.**
+   `.finds .found` renders a **Filter list** link (`a.btn.findfilter`) whenever 1 or more birds
+   match (including above `FindLimit`, reading `or type more to list here.`) and none at 0 matches;
+   applying or clearing `q=` keeps `show=` as-is (including `show=pinned` and `show=overlay`); Reset
+   drops `q` while keeping pins; Clear pins keeps `q`; and pinning from `.finds` keeps both `q=`
+   and `find=` open until `.finds`'s `×` drops only `find`.
+4. **Browser parity, submission guard, and 360px fit.** In headless Chrome, `next-find.js` matches
+   the server's `.found` text, `Filter list` link (using `URLSearchParams.sort()` to match Go's
+   `url.Values.Encode()`), and quick-pin rows; empty or punctuation-only `form.search` submissions
+   are prevented while valid submissions preserve `show=` and other settings; quick-pinning from
+   `.finds` while `q=` is active preserves both `q=` and `find=`; and at 360px wide the search row,
+   chip, and dropdown have no horizontal overflow and no text below 13px.
 
 ## everydayDefinitionsShown
 

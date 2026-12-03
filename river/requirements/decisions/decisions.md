@@ -5906,5 +5906,35 @@ Kind: Direct — supersedes tracking open work in `todo.md` once the issue track
 
 Keeping parallel open-work trackers in `todo.md` and GitHub Issues caused drift (`#22` had no `todo.md` entry, `#10` stayed marked active after closing, `#11` stayed active after `-counties` shipped, and 45+ open items in a 1,300-line markdown file lacked issue visibility, triage labels, and mobile notifications). Once `Sajmani/birdview` became the canonical repository (`personalRepoIsSourceOfTruth`), GitHub Issues became the single live tracker while `todo-closed.md` preserves historical links offline.
 
+---
+
+## textFilterFromFindBox
+
+**The home page's find box both quick-pins individual birds and filters the main list with `q=`**
+
+Date: 2026-12-02
+
+Decided by: Sameer ([#53](https://github.com/Sajmani/birdview/issues/53))
+
+Status: accepted
+
+Affects: [product.nextView](../local/product/presentation.md#nextview), [tech.stableUrls](../local/tech/delivery.md#stableurls)
+
+Subject: `presentation.next.text_filter`
+
+Kind: Direct — adds main-list text filtering (`q=`) to the home page's single find box without adding a second input
+
+### Decided
+
+1. **Single text box, two actions (`find=` vs. `q=`).** The home page keeps one search input (`<input type="search" name="q">`) serving two actions:
+   - As the reader types, `next-find.js` reads `/birds.json` and shows the live quick-pin dropdown with the global match count and up to `FindLimit` (10) quick-pin rows (each with a pin toggle and a species-page link).
+   - Whenever 1 or more birds match (including above 10 matches, e.g., `43 birds match. Filter list or type more to list here.`), the `.finds .found` status line offers a **Filter list** link (`a.btn.findfilter`), and pressing **Enter** in the box submits `q=<typed>` to filter the main list on the server (with or without JavaScript). JavaScript prevents submitting an empty or punctuation-only query; on the server, a blank or punctuation-only `q=` redirects `303 See Other` to omit `q`.
+   - Both quick-pin matching (`find=`) and main-list filtering (`q=`) share the single `searchMatches` / `searchTexts` rule in `cmd/birdview/search.go`.
+2. **Active filter chip leaves the box free.** When `q=` is active, the page heading appends `· Matching “<text>”` and a removable chip (`Matching “<text>” ×`) appears beside the search box whose `×` drops only `q` (keeping `show`, `pin`, `find`, and all other settings). The `<input name="q">` value uses `{{.Find}}`, staying empty when `find=` is absent so the reader can immediately type and quick-pin another bird without losing `q`. Pinning from `.finds` keeps both `q=` and `find=` open until `.finds`'s `×` closes the dropdown (dropping only `find`, keeping `q`); applying `q=` via **Filter list** or Enter sets `q` and drops any open `find=`.
+3. **Composition, pins, and `show=`.** `q=` composes with Place, Month, Family, Habitat, Diet, Reporting frequency, and Birds presets ([product.filtersCompose](../local/product/months.md#filterscompose)). Pinned birds always stay drawn regardless of `q`. Applying or clearing `q=` keeps `show=` as-is (including `show=pinned` and `show=overlay`), matching how other filters behave. **Reset** drops `q` (keeping only pins); **Clear pins** keeps `q`. `q` is a stable URL parameter ([tech.stableUrls](../local/tech/delivery.md#stableurls)).
+
+### Why
+
+Broad queries such as `plover`, `warbler`, or `sparrow` match more than the 10-bird quick-pin dropdown lists, and readers want to compare all matching species together in the main scaled grid without adding a second text box to the top of the page. Keeping `q=` in an explicit removable chip rather than leaving it inside the search box lets the reader narrow the main list by text and then use the same box right away to find and pin a comparison bird.
 
 
