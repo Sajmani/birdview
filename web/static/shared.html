@@ -92,7 +92,8 @@
       <span class="sn">{{.S.ScientificName}}</span>
     </div>
   </div>
-  {{if or (and .Commonest .Commonest.Seams) .SameAs}}<div class="notes">{{with .Commonest}}{{range .Seams}}<span class="seam"
+  {{if or .ExtinctNote (and .Commonest .Commonest.Seams) .SameAs}}<div class="notes">{{with .ExtinctNote}}<span class="seam"
+    title="{{.Title}}">{{.Text}}</span>{{end}}{{with .Commonest}}{{range .Seams}}<span class="seam"
     title="{{.Title}}">{{.Text}}</span>{{end}}{{end}}{{range .SameAs}}<span class="seam"
     title="{{.Title}}">{{.Text}}</span>{{end}}</div>{{end}}
 {{if .DetailURL}}</a>{{else}}</div>{{end}}

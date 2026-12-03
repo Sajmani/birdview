@@ -494,6 +494,37 @@ func (c *Client) RegionName(ctx context.Context, datasetKey, gadmGid string) (st
 	return body.Results[0].Gadm.Level1.Name, nil
 }
 
+// GADMUnit is one administrative unit returned by GBIF's GADM endpoints,
+// carrying its canonical ID, display name, and alternate spellings.
+type GADMUnit struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	GADMLevel   int      `json:"gadmLevel"`
+	VariantName []string `json:"variantName"`
+	Type        []string `json:"type"`
+	EnglishType []string `json:"englishType"`
+}
+
+// BrowseGADM lists all GADM level-0 countries and areas served by GBIF's
+// geocode API (decisions.worldwideRegionsAndBoundaries).
+func (c *Client) BrowseGADM(ctx context.Context) ([]GADMUnit, error) {
+	var out []GADMUnit
+	if err := c.get(ctx, "/geocode/gadm/browse", &out); err != nil {
+		return nil, fmt.Errorf("browsing GADM level-0 units: %w", err)
+	}
+	return out, nil
+}
+
+// GADMSubdivisions lists the GADM units one level below gadmGid, carrying
+// variant names for Place search.
+func (c *Client) GADMSubdivisions(ctx context.Context, gadmGid string) ([]GADMUnit, error) {
+	var out []GADMUnit
+	if err := c.get(ctx, "/geocode/gadm/"+url.PathEscape(gadmGid)+"/subdivisions", &out); err != nil {
+		return nil, fmt.Errorf("listing the subdivisions of %s: %w", gadmGid, err)
+	}
+	return out, nil
+}
+
 // Subdivision is one GADM unit inside another, as GBIF's GADM endpoint lists it.
 type Subdivision struct {
 	ID   string `json:"id"`
@@ -503,9 +534,13 @@ type Subdivision struct {
 // Subdivisions lists the GADM units one level below gadmGid -- a state's counties -- with the
 // names GBIF attaches to records filed under them (decisions.regionCodesFromData).
 func (c *Client) Subdivisions(ctx context.Context, gadmGid string) ([]Subdivision, error) {
-	var out []Subdivision
-	if err := c.get(ctx, "/geocode/gadm/"+url.PathEscape(gadmGid)+"/subdivisions", &out); err != nil {
-		return nil, fmt.Errorf("listing the subdivisions of %s: %w", gadmGid, err)
+	units, err := c.GADMSubdivisions(ctx, gadmGid)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Subdivision, len(units))
+	for i, u := range units {
+		out[i] = Subdivision{ID: u.ID, Name: u.Name}
 	}
 	return out, nil
 }

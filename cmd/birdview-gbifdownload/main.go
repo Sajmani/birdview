@@ -56,7 +56,7 @@ func main() {
 	}
 	sql := strings.TrimSpace(string(sqlBytes))
 	c := gbif.DownloadClient{
-		BaseURL: gbif.DefaultBaseURL, HTTP: &http.Client{Timeout: 10 * time.Minute},
+		BaseURL: gbif.DefaultBaseURL, HTTP: &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 2 * time.Minute}},
 		User: os.Getenv("GBIF_USER"), Password: os.Getenv("GBIF_PASSWORD"), Poll: *poll,
 	}
 	ctx := context.Background()
@@ -86,7 +86,8 @@ func main() {
 		log.Fatal(err)
 	}
 	path := filepath.Join(*out, k+".zip")
-	f, err := os.Create(path)
+	tmp := path + ".part"
+	f, err := os.Create(tmp)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -95,6 +96,11 @@ func main() {
 		err = cerr
 	}
 	if err != nil {
+		os.Remove(tmp)
+		log.Fatal(err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
 		log.Fatal(err)
 	}
 	rec, err := gbif.RecordFor(d, filepath.ToSlash(*query), []string{sql, formatted}, sum)

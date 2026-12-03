@@ -5079,3 +5079,110 @@ func TestPlaceAndMonthsAreNotJoinedByAComma(t *testing.T) {
 		t.Errorf("three states list as %q; a list without commas in its items keeps them", got)
 	}
 }
+
+// TestExtinctAndUnmeasuredPages asserts app.extinctAndUnmeasuredMarked: drawn extinct,
+// possibly-extinct, and extinct-in-the-wild birds carry their label in tile notes (without adding a
+// second badge) and in the detail view's Status row; undrawn extinct and unmeasured species answer
+// 404 without occurrence counts; and an unregioned dataset defaults / to Length order.
+//
+// Verifies: app.extinctAndUnmeasuredMarked.
+func TestExtinctAndUnmeasuredPages(t *testing.T) {
+	ds := testDataset()
+	ds.RegionTotals = nil
+	ds.RegionMonthlyTotals = nil
+	for i := range ds.Species {
+		ds.Species[i].Regions = nil
+		ds.Species[i].RegionCounts = nil
+		ds.Species[i].RegionMonths = nil
+		ds.Species[i].Commonest = nil
+	}
+	ds.Species[0].Extinct = "extinct"
+	ds.Species[1].Extinct = "possibly-extinct"
+	ds.Species[2].Extinct = "extinct-in-the-wild"
+	ds.Undrawn = append(ds.Undrawn,
+		dataset.Undrawn{
+			ID:             "dodo1",
+			Names:          map[dataset.Locale]string{dataset.LocaleNA: "Dodo", dataset.LocaleWorld: "Dodo"},
+			ScientificName: "Raphus cucullatus",
+			Status:         "extinct",
+			Extinct:        "extinct",
+		},
+		dataset.Undrawn{
+			ID:             "unmeas1",
+			Names:          map[dataset.Locale]string{dataset.LocaleNA: "Unmeasured Bird", dataset.LocaleWorld: "Unmeasured Bird"},
+			ScientificName: "Avis ignota",
+			Status:         "unmeasured",
+			Extinct:        "possibly-extinct",
+		},
+	)
+	s, err := newServer(ds, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Empty RegionTotals defaults Order by to Length and orders tiles shortest first.
+	p := nextAt(s, "/")
+	for i := 1; i < len(p.Tiles); i++ {
+		if p.Tiles[i-1].S.TotalLength.Value > p.Tiles[i].S.TotalLength.Value {
+			t.Fatalf("unregioned default tiles not sorted ascending by length: tile %d (%s %.1f) > tile %d (%s %.1f)",
+				i-1, p.Tiles[i-1].S.ID, p.Tiles[i-1].S.TotalLength.Value, i, p.Tiles[i].S.ID, p.Tiles[i].S.TotalLength.Value)
+		}
+	}
+	_, home := get(t, s, "/")
+	if !strings.Contains(home, "<b>Order by</b> length ↑") {
+		t.Errorf("unregioned home page summary does not default to \"Order by length ↑\"")
+	}
+	if !strings.Contains(home, "No data for these regions yet") {
+		t.Errorf("unregioned home page tiles do not show \"No data for these regions yet\"")
+	}
+	// Drawn extinct, possibly-extinct, and extinct-in-the-wild marks in tile notes, with only one badge.
+	for i, want := range []string{"Extinct", "Possibly extinct", "Extinct in the wild"} {
+		tileHTML := tileOf(t, home, ds.Species[i].ID)
+		if !strings.Contains(tileHTML, `class="seam"`) || !strings.Contains(tileHTML, want) {
+			t.Errorf("tile %s missing %q in .notes: %s", ds.Species[i].ID, want, tileHTML)
+		}
+		if n := strings.Count(tileHTML, `class="badge"`); n != 1 {
+			t.Errorf("tile %s has %d .badge elements; product.tileContents allows 1", ds.Species[i].ID, n)
+		}
+	}
+	// Drawn detail page includes Status row alongside Category table.
+	_, det := get(t, s, "/species/"+ds.Species[0].ID)
+	if !strings.Contains(det, "<th>Status</th>") || !strings.Contains(det, "Extinct") || !strings.Contains(det, "AviList v2025b") {
+		t.Errorf("detail page for drawn extinct bird lacks Status row: %s", det)
+	}
+
+	// Undrawn extinct and unmeasured pages at 404 with zero fabricated counts.
+	for _, tc := range []struct {
+		id     string
+		want   []string
+		absent []string
+	}{
+		{
+			id:     "dodo1",
+			want:   []string{"Dodo", "Raphus cucullatus", `class="badge st-extinct">extinct`, "AVONET"},
+			absent: []string{"0 episodes", "Recorded in", "diagram"},
+		},
+		{
+			id:     "unmeas1",
+			want:   []string{"Unmeasured Bird", "Avis ignota", `class="badge st-unmeasured">unmeasured`, "possibly extinct", "AVONET"},
+			absent: []string{"0 episodes", "Recorded in", "diagram"},
+		},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			code, body := get(t, s, "/species/"+tc.id)
+			if code != http.StatusNotFound {
+				t.Errorf("GET /species/%s = %d, want 404", tc.id, code)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(body, w) {
+					t.Errorf("missing %q on /species/%s:\n%s", w, tc.id, body)
+				}
+			}
+			for _, a := range tc.absent {
+				if strings.Contains(strings.ToLower(body), strings.ToLower(a)) {
+					t.Errorf("unexpected %q on /species/%s", a, tc.id)
+				}
+			}
+		})
+	}
+}

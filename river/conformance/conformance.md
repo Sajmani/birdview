@@ -1267,11 +1267,14 @@ Watched failing: 2026-10-04, by choosing the unit from the largest mass instead 
 
 Criterion: [dataset.neckRatiosReviewed](../requirements/composed/internal/dataset/acceptance.md#neckratiosreviewed)
 
-Guardrails: `internal/morphology/morphology_test.go:TestEveryFamilyHasBeenReviewed`
+Guardrails: `internal/morphology/morphology_test.go:TestEveryFamilyHasBeenReviewed`;
+  `internal/morphology/morphology_test.go:TestEveryAviListNonPasserineFamilyHasBeenReviewed`
 
 Gates: yes, in `go test ./...` (CI and image build)
 
 Watched failing: 2026-10-04, by removing Stercorariidae from `NeckRatios`, by removing Procellariidae from `NeckDefaultReviewed`, and by listing Alcidae in both.
+
+Watched failing: 2026-11-28, against AviList v2025b before global neck entries (`TestEveryAviListNonPasserineFamilyHasBeenReviewed`: "54 AviList non-Passeriformes families have neither a neck ratio nor a recorded review").
 
 ## app.commonestShareIsShare
 
@@ -1659,3 +1662,51 @@ Watched failing: 2026-12-02, across 6 mutations:
 - removing `u.searchParams.sort();` in `web/static/next-find.js` failed `TestNextFindInTheBrowser` on all 5 matching queries (`typing "crow": the script's Filter list goes to "/?month=all&pin=annhum&units=metric&q=crow", the server's "/?month=all&pin=annhum&q=crow&units=metric"`);
 - removing `e.preventDefault();` from the `form.search` submit handler in `web/static/next-find.js` failed `TestTextFilterInTheBrowser` (`emptyPrevented=false punctPrevented=false; blank/punctuation submits must be prevented`);
 - setting `.qchip` to `min-width: 420px; font-size: 11px;` in `web/static/styles.css` failed `TestTextFilterInTheBrowser` on both 360px overflow and the 13px text-size floor (`scrollWidth=432 > clientWidth=360 at 360px`, `element right=432.0 > 360 at 360px`, `.qchip fontSize = 11.0px, want >= 13px`).
+
+## dataset.worldIngestBuildsAllAviList
+
+Criterion: [dataset.worldIngestBuildsAllAviList](../requirements/composed/internal/dataset/acceptance.md#worldingestbuildsallavilist)
+
+Guardrails: `internal/morphology/morphology_test.go:TestEveryAviListNonPasserineFamilyHasBeenReviewed`;
+  `cmd/birdview-ingest/main_test.go:TestWorldBuildCoversAviList`
+
+Gates: yes, in `go test ./...` (CI and image build)
+
+Watched failing: 2026-11-28, across the pre-implementation suite:
+- `TestEveryAviListNonPasserineFamilyHasBeenReviewed` failed with `"54 AviList non-Passeriformes families have neither a neck ratio nor a recorded review"`;
+- `TestWorldBuildCoversAviList` failed before `-world` ingest support (`"world build: reading the status table: open : no such file or directory"`).
+
+## app.extinctAndUnmeasuredMarked
+
+Criterion: [app.extinctAndUnmeasuredMarked](../requirements/composed/internal/app/acceptance.md#extinctandunmeasuredmarked)
+
+Guardrails: `cmd/birdview/main_test.go:TestExtinctAndUnmeasuredPages`
+
+Gates: yes, in `go test ./...` (CI and image build)
+
+Watched failing: 2026-11-28, before server `-world` and UI support (`TestExtinctAndUnmeasuredPages`: `"unregioned home page summary does not default to \"Order by length ↑\""`, `"tile annhum missing \"Extinct\" in .notes"`, missing `Status` row on `/species/annhum`, and generic absent wording lacking `extinct`/`unmeasured`/`AVONET` explanations on `/species/dodo1` and `/species/unmeas1`).
+
+## dataset.worldRegionCatalogAndBoundaries
+
+Criterion: [dataset.worldRegionCatalogAndBoundaries](../requirements/composed/internal/dataset/acceptance.md#worldregioncatalogandboundaries)
+
+Guardrails: `internal/region/world_test.go:TestWorldCatalogInvariants`;
+  `cmd/birdview-boundaries/world_test.go:TestWorldBoundariesMeetSizeAndLookup`;
+  `cmd/birdview-regions/world_test.go:TestWorldDownloadBuildsCountryAndAdmin1Tables`
+
+Gates: yes, in `go test ./...` (CI and image build)
+
+Watched failing: 2026-12-01, before world region catalog, two-stage boundary generator, and world download handler existed:
+- `TestWorldCatalogInvariants` failed (`undefined: region.LoadWorld`, `region.Admin1`, `region.Admin1Parent`, `region.NorthAmerica`);
+- `TestWorldBoundariesMeetSizeAndLookup` failed (`undefined: region.LoadWorld`, `l.Sub undefined`, `undefined: region.Admin1`);
+- `TestWorldDownloadBuildsCountryAndAdmin1Tables` failed (`undefined: region.LoadWorld`, `undefined: processWorldDownload`).
+
+## app.worldPlaceSearchAndHere
+
+Criterion: [app.worldPlaceSearchAndHere](../requirements/composed/internal/app/acceptance.md#worldplacesearchandhere)
+
+Guardrails: `cmd/birdview/world_regions_test.go:TestWorldPlaceSearchRedirectsAndHere`
+
+Gates: yes, in `go test ./...` (CI and image build; browser checks skip without Chrome)
+
+Watched failing: 2026-12-01, before `-world` catalog serving, extended Latin folding, and two-stage boundary lookup existed (`TestWorldPlaceSearchRedirectsAndHere` failed with `undefined: newWorldServer`).

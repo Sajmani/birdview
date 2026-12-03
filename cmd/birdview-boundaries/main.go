@@ -76,8 +76,19 @@ func main() {
 	canArchive := flag.String("can-archive", "", "the Statistics Canada 2021 census division archive (lcd_000b21a_e.zip)")
 	countyPresence := flag.String("county-presence", "data/county-presence", "directory of per-state GADM county presence tables")
 	outDir := flag.String("out-dir", "data/county-boundaries", "directory to write per-state county boundary files")
+	world := flag.Bool("world", false, "generate worldwide Stage-1 country and Stage-2 admin-1 boundary files")
+	admin0 := flag.String("admin0", "", "with -world: optional path to ne_10m_admin_0_countries.zip; downloaded if empty")
+	worldCatalog := flag.String("world-catalog", "data/world-regions.tsv", "with -world: path to the worldwide region catalog")
+	worldOut := flag.String("world-out", "data/world-region-boundaries.json", "with -world: Stage-1 country boundary file")
+	worldAdmin1Dir := flag.String("world-admin1-dir", "data/world-admin1-boundaries", "with -world: directory for per-country Stage-2 admin-1 files")
 	flag.Parse()
 
+	if *world {
+		if err := runWorld(*admin0, *archive, *worldCatalog, *worldOut, *worldAdmin1Dir); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if *counties {
 		if err := runCounties(*usArchive, *canArchive, *countyPresence, *outDir, int32(*tolerance)); err != nil {
 			log.Fatal(err)

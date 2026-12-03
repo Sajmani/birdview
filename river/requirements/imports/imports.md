@@ -559,8 +559,8 @@ it are in [bindings.md](../../bindings/bindings.md).
 | **Tier** | mandatory (copyright), though a public-domain source imposes nothing |
 | **Import style** | By reference, **pinned by hash, not vendored**: `cmd/birdview-boundaries` fetches the archive, checks its hash, and writes `data/region-boundaries.json` ([tech.regionBoundaries](../local/tech/delivery.md#regionboundaries)) |
 | **Scope** | Region boundaries for the Here button ([product.hereSelectsLocalRegion](../local/product/filtering.md#hereselectslocalregion)); land and shore for distance from shore ([tech.seaDistanceTable](../local/tech/delivery.md#seadistancetable)) |
-| **Adopted parts** | Admin-1 polygons for the 51 US units (50 states and DC), the 13 Canadian provinces and territories, and five US Minor Outlying Islands: Johnston, Midway, Navassa, Palmyra, and Wake |
-| **Exclusions** | Every other country, and Jarvis, Baker, and Howland, which are not BirdView regions |
+| **Adopted parts** | Admin-1 polygons for the 51 US units (50 states and DC), the 13 Canadian provinces and territories, and five US Minor Outlying Islands: Johnston, Midway, Navassa, Palmyra, and Wake; under `-world`, all global admin-1 subdivisions and overseas territories (`ne_10m_admin_1_states_provinces.zip`), plus country/territory polygons from 1:10m Admin 0 Countries (`https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries.zip`, v5.1.1, `4,930,492` bytes, SHA-256 `ce1ac7036499a0edd641fbc093cd209a98f96a49d2eca8480aaacad35138a7f6`, **adopted 2026-12-01**) |
+| **Exclusions** | Without `-world`: every other country, and Jarvis, Baker, and Howland, which are not North American BirdView regions |
 | **Owner** | Natural Earth (Tom Patterson, Nathaniel Vaughn Kelso, and contributors) |
 | **Status** | **Adopted 2026-10-18.** Retrieved, hashed, and the five atolls confirmed present. Credited in the index footer though no credit is required. |
 

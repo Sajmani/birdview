@@ -64,8 +64,23 @@ func main() {
 		bblPath         = flag.String("bbl", "third_party/bbl/speclist.html", "USGS Bird Banding Laboratory species list (banding codes)")
 		outPath         = flag.String("out", "web/data/species.json", "output path (a build artifact)")
 		countiesOut     = flag.String("counties-out", "", "where the counties are written, held apart from the species (default counties.gob.gz beside -out)")
+		world           = flag.Bool("world", false, "build all 11,131 AviList species worldwide into web/data/world.json (decisions.worldwideBehindFlag)")
+		worldCatalog    = flag.String("world-catalog", "data/world-regions.tsv", "with -world: global region catalog")
+		worldRegPath    = flag.String("world-regions", "data/world-country-presence.tsv.gz", "with -world: global country presence table (when present)")
+		worldAdmin1Dir  = flag.String("world-admin1", "data/world-admin1-presence", "with -world: directory of per-country admin-1 presence tables")
+		worldAdmin1Out  = flag.String("world-admin1-out", "", "with -world: where admin-1 presence is written apart (default world-admin1.gob.gz beside -out)")
 	)
 	flag.Parse()
+
+	var outSet bool
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "out" {
+			outSet = true
+		}
+	})
+	if *world && !outSet {
+		*outPath = "web/data/world.json"
+	}
 
 	if err := loadHabitatReview(*reviewPath); err != nil {
 		log.Fatalf("birdview-ingest: %v", err)
@@ -73,36 +88,63 @@ func main() {
 	if err := loadProportionsReview(*proportionsPath); err != nil {
 		log.Fatalf("birdview-ingest: %v", err)
 	}
-	ds, report, err := build(*statusPath, *avoPath, *foxPath, *avlPath)
+	ds, report, err := build(*statusPath, *avoPath, *foxPath, *avlPath, *world)
 	if err != nil {
 		log.Fatalf("birdview-ingest: %v", err)
 	}
 	fmt.Print(report)
 
-	placed, err := applyRegions(ds, *regPath)
-	if err == nil {
-		// The sea refinements need each species' land records, so they follow the regions
-		// (product.seaDistanceDerived); before the counties, which are not counted as land.
-		var table seaTable
-		if table, err = loadSeaTable(*seaPath); err == nil {
-			refined, missing := applySea(ds, table)
-			fmt.Printf("  sea refinements  : %d birds with Marine refined; %d not in %s, so unmeasured (decisions.openOceanSplit)\n",
-				refined, missing, *seaPath)
-		}
-	}
 	var counties *dataset.Counties
-	if err == nil {
-		if counties, err = compileCounties(ds, *countyDir); err == nil {
-			fmt.Printf("  counties         : %d, from %s, held apart (decisions.countiesServedApart)\n", len(counties.Counties), *countyDir)
+	if *world {
+		if _, statErr := os.Stat(*worldRegPath); statErr == nil {
+			cf, err := os.Open(*worldCatalog)
+			if err != nil {
+				log.Fatalf("birdview-ingest: %v", err)
+			}
+			worldCat, err := region.LoadWorld(cf)
+			cf.Close()
+			if err != nil {
+				log.Fatalf("birdview-ingest: %v", err)
+			}
+			placed, err := applyRegionsWith(ds, worldCat, *worldRegPath)
+			if err != nil {
+				log.Fatalf("birdview-ingest: %v", err)
+			}
+			fmt.Printf("  world regions    : %d of %d species placed (decisions.worldwideRegionsAndBoundaries)\n", placed, len(ds.Species))
+			if subs, _ := filepath.Glob(filepath.Join(*worldAdmin1Dir, "*.tsv.gz")); len(subs) > 0 {
+				if counties, err = compileSubdivisions(ds, worldCat, *worldAdmin1Dir, region.Admin1); err != nil {
+					log.Fatalf("birdview-ingest: %v", err)
+				}
+				fmt.Printf("  world admin-1    : %d, from %s, held apart\n", len(counties.Counties), *worldAdmin1Dir)
+			}
+		} else {
+			log.Printf("birdview-ingest: world regions skipped (%s not present yet)", *worldRegPath)
 		}
-	}
-	if err != nil {
-		// An enhancement, loud when absent rather than fatal, because the
-		// dataset is correct without it and silently shipping an unregioned
-		// build is how nobody notices.
-		log.Printf("birdview-ingest: WARNING: no region data (%v)", err)
 	} else {
-		fmt.Printf("  regions          : %d of %d species placed (product.regionAndMonthFilter)\n", placed, len(ds.Species))
+		placed, err := applyRegions(ds, *regPath)
+		if err == nil {
+			// The sea refinements need each species' land records, so they follow the regions
+			// (product.seaDistanceDerived); before the counties, which are not counted as land.
+			var table seaTable
+			if table, err = loadSeaTable(*seaPath); err == nil {
+				refined, missing := applySea(ds, table)
+				fmt.Printf("  sea refinements  : %d birds with Marine refined; %d not in %s, so unmeasured (decisions.openOceanSplit)\n",
+					refined, missing, *seaPath)
+			}
+		}
+		if err == nil {
+			if counties, err = compileCounties(ds, *countyDir); err == nil {
+				fmt.Printf("  counties         : %d, from %s, held apart (decisions.countiesServedApart)\n", len(counties.Counties), *countyDir)
+			}
+		}
+		if err != nil {
+			// An enhancement, loud when absent rather than fatal, because the
+			// dataset is correct without it and silently shipping an unregioned
+			// build is how nobody notices.
+			log.Printf("birdview-ingest: WARNING: no region data (%v)", err)
+		} else {
+			fmt.Printf("  regions          : %d of %d species placed (product.regionAndMonthFilter)\n", placed, len(ds.Species))
+		}
 	}
 
 	coded, err := applyBanding(ds, *bblPath)
@@ -128,11 +170,19 @@ func main() {
 	}
 	fmt.Printf("wrote %d species to %s\n", len(ds.Species), *outPath)
 
-	// Beside species.json, as the server looks for it (decisions.countiesServedApart). Without county
-	// data an old file is removed, so a server never pairs this dataset with another build's counties.
+	// Beside species.json / world.json, as the server looks for it (decisions.countiesServedApart,
+	// decisions.worldwideRegionsAndBoundaries). Without subdivision data an old file is removed,
+	// so a server never pairs this dataset with another build's subdivisions.
 	cpath := *countiesOut
+	if *world && *worldAdmin1Out != "" {
+		cpath = *worldAdmin1Out
+	}
 	if cpath == "" {
-		cpath = filepath.Join(filepath.Dir(*outPath), "counties.gob.gz")
+		name := "counties.gob.gz"
+		if *world {
+			name = "world-admin1.gob.gz"
+		}
+		cpath = filepath.Join(filepath.Dir(*outPath), name)
 	}
 	if counties == nil {
 		if err := os.Remove(cpath); err != nil && !os.IsNotExist(err) {
@@ -164,7 +214,9 @@ type resolution struct {
 
 // resolve finds trait data for one species, preferring an exact taxon match in
 // any AVONET taxonomy over borrowing a relative's measurements (decisions.abaSpeciesWithoutAvonet).
-func resolve(sci string, wb *avonet.Workbook) (resolution, bool) {
+// Under -world, unique 1:1 AvibaseID matches in AVONET2_eBird and AVONET1_BirdLife are also tried
+// before NearMatches (decisions.worldwideSpeciesScope).
+func resolve(sci, avibaseID string, wb *avonet.Workbook, avl avilist.Table, useAvibase bool) (resolution, bool) {
 	try := func(name, sheet string, tbl map[string]avonet.Traits, kind dataset.Kind) (resolution, bool) {
 		if t, ok := tbl[name]; ok && t.Culmen > 0 {
 			return resolution{t, sheet, name, kind}, true
@@ -201,6 +253,28 @@ func resolve(sci string, wb *avonet.Workbook) (resolution, bool) {
 			if r, ok := try(name, sh.name, sh.m, dataset.Measured); ok {
 				return r, true
 			}
+		}
+	}
+	// 2.5. Under -world, a unique 1:1 AvibaseID concept match in AVONET2_eBird or
+	// AVONET1_BirdLife, provided AVONET's binomial is not directly claimed by another
+	// AviList species (decisions.worldwideSpeciesScope).
+	if useAvibase && avibaseID != "" {
+		tryAvibase := func(sheet string, byAv map[string][]string, tbl map[string]avonet.Traits) (resolution, bool) {
+			candidates := byAv[avibaseID]
+			if len(candidates) != 1 {
+				return resolution{}, false
+			}
+			donor := candidates[0]
+			if _, usedElsewhere := avl[donor]; usedElsewhere && donor != sci {
+				return resolution{}, false
+			}
+			return try(donor, sheet, tbl, dataset.Measured)
+		}
+		if r, ok := tryAvibase(avonet.SheetEBird, wb.EBirdByAvibase, wb.EBird); ok {
+			return r, true
+		}
+		if r, ok := tryAvibase(avonet.SheetBirdLife, wb.BirdLifeByAvibase, wb.BirdLife); ok {
+			return r, true
 		}
 	}
 	// 3. A pre-split parent: real data, different bird. Where a sheet holds a
@@ -265,21 +339,7 @@ func checkOwnRowSheets(wb *avonet.Workbook, sheets map[string]string) error {
 	return nil
 }
 
-func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, string, error) {
-	// Scope comes from BirdView's own status table now, not from the ABA
-	// checklist (product.scopeIsRecurringAvifauna, decisions.scopeFromRecurrence). That is what unblocks deployment: nothing
-	// all-rights-reserved is read at build time, so nothing of anyone else's
-	// is reproduced by serving the result.
-	sf, err := os.Open(statusPath)
-	if err != nil {
-		return nil, "", fmt.Errorf("reading the status table: %w (generate it with birdview-status)", err)
-	}
-	rows, err := status.Read(sf)
-	sf.Close()
-	if err != nil {
-		return nil, "", err
-	}
-	species := status.Scope(rows)
+func build(statusPath, avoPath, foxPath, avlPath string, world bool) (*dataset.Dataset, string, error) {
 	wb, err := avonet.Open(avoPath)
 	if err != nil {
 		return nil, "", err
@@ -299,44 +359,78 @@ func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, stri
 		return nil, "", err
 	}
 
-	// Every name now comes from AviList, so the ABA checklist supplies only
-	// SCOPE -- which species are in -- and nothing that reaches a page
-	// (decisions.avilistReplacesAba). Resolve each in-scope species to its AviList row first; what
-	// cannot be resolved is dropped, because a bird AviList does not recognize
-	// could only be named from the one source that may not be served.
+	var rows []status.Row
+	var species []string
 	avlOf := map[string]avilist.Species{}
 	var dropped []string
-	for _, sci := range species {
-		rec, ok := avl[sci]
-		if !ok {
-			dropped = append(dropped, sci)
-			continue
+
+	if world {
+		// Under -world, scope is all 11,131 AviList species sorted in AviList's linear sequence
+		// (decisions.worldwideSpeciesScope).
+		species = make([]string, 0, len(avl))
+		for sci, rec := range avl {
+			species = append(species, sci)
+			avlOf[sci] = rec
 		}
-		avlOf[sci] = rec
-	}
-	sort.Strings(dropped)
-	// Expected: every species AviList does not carry THAT IS IN SCOPE. One
-	// that has left scope has nothing to drop: Vireo swainsoni left when
-	// scope began to be measured on eBird (decisions.countEbirdFirst), because eBird files
-	// every Warbling Vireo under Vireo gilvus and its records under
-	// swainsoni were iNaturalist's alone. Requiring it to be dropped anyway
-	// made the check fail on a species that was correctly never reached.
-	inScope := map[string]bool{}
-	for _, sci := range species {
-		inScope[sci] = true
-	}
-	var wantDropped []string
-	for k := range taxonomy.NotInAviList {
-		if inScope[k] {
-			wantDropped = append(wantDropped, k)
+		sort.Slice(species, func(i, j int) bool {
+			if avl[species[i]].Seq != avl[species[j]].Seq {
+				return avl[species[i]].Seq < avl[species[j]].Seq
+			}
+			return species[i] < species[j]
+		})
+	} else {
+		// Scope comes from BirdView's own status table now, not from the ABA
+		// checklist (product.scopeIsRecurringAvifauna, decisions.scopeFromRecurrence). That is what unblocks deployment: nothing
+		// all-rights-reserved is read at build time, so nothing of anyone else's
+		// is reproduced by serving the result.
+		sf, err := os.Open(statusPath)
+		if err != nil {
+			return nil, "", fmt.Errorf("reading the status table: %w (generate it with birdview-status)", err)
 		}
-	}
-	sort.Strings(wantDropped)
-	if strings.Join(dropped, "|") != strings.Join(wantDropped, "|") {
-		return nil, "", fmt.Errorf(
-			"AviList join dropped %v, but taxonomy.NotInAviList expects %v; "+
-				"a species losing its name source silently is how a URL changes under a reader",
-			dropped, wantDropped)
+		rows, err = status.Read(sf)
+		sf.Close()
+		if err != nil {
+			return nil, "", err
+		}
+		species = status.Scope(rows)
+
+		// Every name now comes from AviList, so the ABA checklist supplies only
+		// SCOPE -- which species are in -- and nothing that reaches a page
+		// (decisions.avilistReplacesAba). Resolve each in-scope species to its AviList row first; what
+		// cannot be resolved is dropped, because a bird AviList does not recognize
+		// could only be named from the one source that may not be served.
+		for _, sci := range species {
+			rec, ok := avl[sci]
+			if !ok {
+				dropped = append(dropped, sci)
+				continue
+			}
+			avlOf[sci] = rec
+		}
+		sort.Strings(dropped)
+		// Expected: every species AviList does not carry THAT IS IN SCOPE. One
+		// that has left scope has nothing to drop: Vireo swainsoni left when
+		// scope began to be measured on eBird (decisions.countEbirdFirst), because eBird files
+		// every Warbling Vireo under Vireo gilvus and its records under
+		// swainsoni were iNaturalist's alone. Requiring it to be dropped anyway
+		// made the check fail on a species that was correctly never reached.
+		inScope := map[string]bool{}
+		for _, sci := range species {
+			inScope[sci] = true
+		}
+		var wantDropped []string
+		for k := range taxonomy.NotInAviList {
+			if inScope[k] {
+				wantDropped = append(wantDropped, k)
+			}
+		}
+		sort.Strings(wantDropped)
+		if strings.Join(dropped, "|") != strings.Join(wantDropped, "|") {
+			return nil, "", fmt.Errorf(
+				"AviList join dropped %v, but taxonomy.NotInAviList expects %v; "+
+					"a species losing its name source silently is how a URL changes under a reader",
+				dropped, wantDropped)
+		}
 	}
 
 	// Families in AviList's linear sequence, which is phylogenetic. The order
@@ -391,9 +485,11 @@ func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, stri
 	}
 
 	var (
-		out       []dataset.Species
-		unmatched []string
-		counts    = map[string]int{}
+		out            []dataset.Species
+		unmatched      []string
+		unmatchedSci   []string
+		extinctMissing []string
+		counts         = map[string]int{}
 	)
 
 	for _, sci := range species {
@@ -401,14 +497,22 @@ func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, stri
 		if !inAviList {
 			continue // dropped above, with the reason asserted
 		}
-		res, ok := resolve(sci, wb)
+		res, ok := resolve(sci, avr.AvibaseID, wb, avl, world)
 		if !ok {
-			unmatched = append(unmatched, fmt.Sprintf("%s (%s)", avr.NameWorld, sci))
+			if world && avr.Extinct == "extinct" {
+				extinctMissing = append(extinctMissing, sci)
+			} else {
+				unmatched = append(unmatched, fmt.Sprintf("%s (%s)", avr.NameWorld, sci))
+				unmatchedSci = append(unmatchedSci, sci)
+			}
 			continue
 		}
 		counts[string(res.kind)]++
 		if avr.Code != "" {
 			counts["coded"]++
+		}
+		if avr.Extinct != "" {
+			counts["extinct:"+avr.Extinct]++
 		}
 
 		traitProv := func() dataset.Provenance {
@@ -445,6 +549,7 @@ func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, stri
 			SpeciesCode:    code,
 			CodeAliases:    aliases,
 			ScientificName: sci,
+			Extinct:        avr.Extinct,
 			Family:         avr.Family,
 			FamilyCommon:   famCommon[avr.Family],
 			FamilyColor:    famColors[avr.Family].Hex,
@@ -522,33 +627,60 @@ func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, stri
 
 	sort.Slice(out, func(i, j int) bool { return out[i].ScientificName < out[j].ScientificName })
 
-	// The birds the derivation rejected, so /species/<id> can say why rather
-	// than 404 into silence (product.undrawnSpeciesAnswer, decisions.speciesUrlOutlivesSpecies). They get names and ids by the
-	// same route a drawn species does, because the point is that a URL which
-	// worked yesterday still resolves.
-	undrawn, err := rejected(status.OutOfScope(rows), avl, out)
-	if err != nil {
-		return nil, "", err
-	}
+	var undrawn []dataset.Undrawn
+	if world {
+		undrawn, err = worldRejected(extinctMissing, unmatchedSci, avl, out)
+		if err != nil {
+			return nil, "", err
+		}
+		denom := len(species) - len(extinctMissing)
+		if denom > 0 {
+			if frac := float64(len(unmatched)) / float64(denom); frac > maxUnmatchedFraction {
+				return nil, "", fmt.Errorf(
+					"%d of %d non-extinct species (%.1f%%) could not be joined to trait data, above the %.0f%% threshold.\n"+
+						"A taxonomy has probably moved; review internal/taxonomy/mapping.go.\nUnmatched:\n  %s",
+					len(unmatched), denom, frac*100, maxUnmatchedFraction*100,
+					strings.Join(unmatched, "\n  "))
+			}
+		}
+	} else {
+		// The birds the derivation rejected, so /species/<id> can say why rather
+		// than 404 into silence (product.undrawnSpeciesAnswer, decisions.speciesUrlOutlivesSpecies). They get names and ids by the
+		// same route a drawn species does, because the point is that a URL which
+		// worked yesterday still resolves.
+		undrawn, err = rejected(status.OutOfScope(rows), avl, out)
+		if err != nil {
+			return nil, "", err
+		}
 
-	if frac := float64(len(unmatched)) / float64(len(species)); frac > maxUnmatchedFraction {
-		return nil, "", fmt.Errorf(
-			"%d of %d species (%.1f%%) could not be joined to trait data, above the %.0f%% threshold.\n"+
-				"A taxonomy has probably moved; review internal/taxonomy/mapping.go.\nUnmatched:\n  %s",
-			len(unmatched), len(species), frac*100, maxUnmatchedFraction*100,
-			strings.Join(unmatched, "\n  "))
-	}
+		if frac := float64(len(unmatched)) / float64(len(species)); frac > maxUnmatchedFraction {
+			return nil, "", fmt.Errorf(
+				"%d of %d species (%.1f%%) could not be joined to trait data, above the %.0f%% threshold.\n"+
+					"A taxonomy has probably moved; review internal/taxonomy/mapping.go.\nUnmatched:\n  %s",
+				len(unmatched), len(species), frac*100, maxUnmatchedFraction*100,
+				strings.Join(unmatched, "\n  "))
+		}
 
-	if err := flagExotic(out, status.Exotic); err != nil {
-		return nil, "", err
+		if err := flagExotic(out, status.Exotic); err != nil {
+			return nil, "", err
+		}
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "recurring in BirdView's regions: %d species in %d families across %d orders\n",
-		len(out), len(famSeq), len(orderSeq))
-	fmt.Fprintf(&b, "  scope             : %s\n", status.Source)
-	fmt.Fprintf(&b, "  declared by hand  : %d (product.declaredExceptions)\n", len(status.Declared))
-	fmt.Fprintf(&b, "  exotic, off index : %d (product.escapedBirdsListed)\n", len(status.Exotic))
+	if world {
+		fmt.Fprintf(&b, "worldwide AviList scope: %d drawn species in %d families across %d orders\n",
+			len(out), len(famSeq), len(orderSeq))
+		fmt.Fprintf(&b, "  scope             : AviList v2025b (%d species, -world)\n", len(species))
+		fmt.Fprintf(&b, "  extinct drawn     : %d extinct, %d possibly extinct, %d extinct in wild, %d possibly EW\n",
+			counts["extinct:extinct"], counts["extinct:possibly-extinct"],
+			counts["extinct:extinct-in-the-wild"], counts["extinct:possibly-extinct-in-the-wild"])
+	} else {
+		fmt.Fprintf(&b, "recurring in BirdView's regions: %d species in %d families across %d orders\n",
+			len(out), len(famSeq), len(orderSeq))
+		fmt.Fprintf(&b, "  scope             : %s\n", status.Source)
+		fmt.Fprintf(&b, "  declared by hand  : %d (product.declaredExceptions)\n", len(status.Declared))
+		fmt.Fprintf(&b, "  exotic, off index : %d (product.escapedBirdsListed)\n", len(status.Exotic))
+	}
 	fmt.Fprintf(&b, "  names + code      : AviList v2025b, %d of %d with an eBird code\n",
 		counts["coded"], len(out))
 	if len(dropped) > 0 {
@@ -560,18 +692,23 @@ func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, stri
 	fmt.Fprintf(&b, "  wingspan near-match: %d\n", counts["wingspan near-match"])
 	fmt.Fprintf(&b, "  wingspan modeled  : %d\n", counts["wingspan modeled"])
 	fmt.Fprintf(&b, "  length            : %d modeled (no usable measured source -- decisions.ricklefsProhibited)\n", len(out))
-	if len(unmatched) > 0 {
-		fmt.Fprintf(&b, "  unmatched (%d, below threshold):\n    %s\n",
-			len(unmatched), strings.Join(unmatched, "\n    "))
+	if world {
+		fmt.Fprintf(&b, "  undrawn           : %d (%d extinct without AVONET, %d unmeasured extant/PE)\n",
+			len(undrawn), len(extinctMissing), len(unmatched))
+	} else {
+		if len(unmatched) > 0 {
+			fmt.Fprintf(&b, "  unmatched (%d, below threshold):\n    %s\n",
+				len(unmatched), strings.Join(unmatched, "\n    "))
+		}
+		fmt.Fprintf(&b, "  awaiting taxonomic check (decisions.abaSpeciesWithoutAvonet): %s\n",
+			strings.Join(taxonomy.AwaitingTaxonomicCheck, ", "))
+		byVerdict := map[string]int{}
+		for _, u := range undrawn {
+			byVerdict[u.Status]++
+		}
+		fmt.Fprintf(&b, "  classified, not drawn: %d (%d vagrant, %d historical, %d absent) -- product.undrawnSpeciesAnswer\n",
+			len(undrawn), byVerdict["vagrant"], byVerdict["historical"], byVerdict["absent"])
 	}
-	fmt.Fprintf(&b, "  awaiting taxonomic check (decisions.abaSpeciesWithoutAvonet): %s\n",
-		strings.Join(taxonomy.AwaitingTaxonomicCheck, ", "))
-	byVerdict := map[string]int{}
-	for _, u := range undrawn {
-		byVerdict[u.Status]++
-	}
-	fmt.Fprintf(&b, "  classified, not drawn: %d (%d vagrant, %d historical, %d absent) -- product.undrawnSpeciesAnswer\n",
-		len(undrawn), byVerdict["vagrant"], byVerdict["historical"], byVerdict["absent"])
 
 	fams := make([]dataset.Family, 0, len(famSeq))
 	for _, f := range famSeq {
@@ -588,22 +725,33 @@ func build(statusPath, avoPath, foxPath, avlPath string) (*dataset.Dataset, stri
 		})
 	}
 
-	return &dataset.Dataset{
+	versions := map[string]string{
+		"avonet":       "AVONET v7, doi:10.6084/m9.figshare.16586228",
+		"fox-wingspan": "Fox et al. 2026 v1, doi:10.6084/m9.figshare.32089083",
+		"avilist":      "AviList v2025b (10 June 2026), extended release",
+		"status":       status.Source,
+	}
+	if world {
+		delete(versions, "status")
+		versions["scope"] = "AviList v2025b (all 11,131 species, -world)"
+	}
+
+	ds := &dataset.Dataset{
 		Families: fams,
 		// What this build actually read. The "aba" line that stood here
 		// outlived the thing it pinned: decisions.scopeFromRecurrence removed the checklist from the
 		// build, and this provenance record went on naming it for a release
 		// in which nothing read it. A pin to an input you do not consume is
 		// worse than no pin, because it is checkable and wrong (goals.goodDataCitizen).
-		SourceVersions: map[string]string{
-			"avonet":       "AVONET v7, doi:10.6084/m9.figshare.16586228",
-			"fox-wingspan": "Fox et al. 2026 v1, doi:10.6084/m9.figshare.32089083",
-			"avilist":      "AviList v2025b (10 June 2026), extended release",
-			"status":       status.Source,
-		},
-		Species: out,
-		Undrawn: undrawn,
-	}, b.String(), nil
+		SourceVersions: versions,
+		Species:        out,
+		Undrawn:        undrawn,
+	}
+	if world {
+		refined := applySeaWorld(ds)
+		fmt.Fprintf(&b, "  sea refinements  : %d birds with Marine listed under both inshore and offshore pending global offshore data\n", refined)
+	}
+	return ds, b.String(), nil
 }
 
 // flagExotic marks each declared escape with its reason (product.statusIsPublished, product.escapedBirdsListed). A
@@ -649,11 +797,9 @@ func flagExotic(out []dataset.Species, exotic map[string]string) error {
 // today; it is fatal because the lookup order is an implementation detail and
 // the invariant is not. A build that quietly ships two meanings for one URL
 // has already lost the property the ids exist for (app.stableSpeciesId).
-func rejected(rows map[string]status.Row, avl avilist.Table,
-	drawn []dataset.Species) ([]dataset.Undrawn, error) {
-
-	// Every code a species answers to, its id and its aliases, names it
-	// alone (product.ebirdLink), drawn or not.
+// newUndrawnClaims seeds an id/alias uniqueness checker from every drawn species and returns a
+// builder helper that claims every code for an undrawn AviList record before returning it.
+func newUndrawnClaims(drawn []dataset.Species, avl avilist.Table) (func(sci, verdict string) (dataset.Undrawn, bool, error), error) {
 	taken := make(map[string]string, len(drawn))
 	claim := func(code, sci string) error {
 		if other, clash := taken[code]; clash && other != sci {
@@ -669,21 +815,18 @@ func rejected(rows map[string]status.Row, avl avilist.Table,
 			}
 		}
 	}
-
-	out := make([]dataset.Undrawn, 0, len(rows))
-	for sci, r := range rows {
+	makeUndrawn := func(sci, verdict string) (dataset.Undrawn, bool, error) {
 		avr, ok := avl[sci]
 		if !ok {
-			continue
+			return dataset.Undrawn{}, false, nil
 		}
 		uid, _, aliases := codes(sci, avr.Code)
 		for _, c := range append([]string{uid}, aliases...) {
 			if err := claim(c, sci); err != nil {
-				return nil, err
+				return dataset.Undrawn{}, false, err
 			}
 		}
-
-		u := dataset.Undrawn{
+		return dataset.Undrawn{
 			ID:          uid,
 			CodeAliases: aliases,
 			Names: map[dataset.Locale]string{
@@ -691,7 +834,27 @@ func rejected(rows map[string]status.Row, avl avilist.Table,
 				dataset.LocaleWorld: avr.NameWorld,
 			},
 			ScientificName: sci,
-			Status:         string(r.Status),
+			Status:         verdict,
+			Extinct:        avr.Extinct,
+		}, true, nil
+	}
+	return makeUndrawn, nil
+}
+
+func rejected(rows map[string]status.Row, avl avilist.Table,
+	drawn []dataset.Species) ([]dataset.Undrawn, error) {
+	makeUndrawn, err := newUndrawnClaims(drawn, avl)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dataset.Undrawn, 0, len(rows))
+	for sci, r := range rows {
+		u, ok, err := makeUndrawn(sci, string(r.Status))
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
 		}
 		// Evidence only where there is some. `absent` means the derivation
 		// never ran a date query for this bird, so its episode, year and
@@ -706,6 +869,38 @@ func rejected(rows map[string]status.Row, avl avilist.Table,
 			}
 		}
 		out = append(out, u)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ScientificName < out[j].ScientificName })
+	return out, nil
+}
+
+// worldRejected builds Undrawn records for AviList species that lack AVONET measurements under
+// -world (decisions.worldwideSpeciesScope), separated into "extinct" (confirmed extinct) and
+// "unmeasured" (extant or possibly extinct).
+func worldRejected(extinctMissing, unmeasured []string, avl avilist.Table,
+	drawn []dataset.Species) ([]dataset.Undrawn, error) {
+	makeUndrawn, err := newUndrawnClaims(drawn, avl)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dataset.Undrawn, 0, len(extinctMissing)+len(unmeasured))
+	addList := func(list []string, verdict string) error {
+		for _, sci := range list {
+			u, ok, err := makeUndrawn(sci, verdict)
+			if err != nil {
+				return err
+			}
+			if ok {
+				out = append(out, u)
+			}
+		}
+		return nil
+	}
+	if err := addList(extinctMissing, "extinct"); err != nil {
+		return nil, err
+	}
+	if err := addList(unmeasured, "unmeasured"); err != nil {
+		return nil, err
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ScientificName < out[j].ScientificName })
 	return out, nil
@@ -732,14 +927,27 @@ func id(sci string) string {
 	return strings.ToLower(strings.ReplaceAll(sci, " ", "_"))
 }
 
-// applyRegions joins the generated presence table onto the dataset (product.regionAndMonthFilter).
+// applyRegions joins the generated North American presence table onto the dataset.
 func applyRegions(ds *dataset.Dataset, path string) (int, error) {
+	return applyRegionsWith(ds, region.NorthAmerica(), path)
+}
+
+func applyRegionsWith(ds *dataset.Dataset, cat *region.Catalog, path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return 0, err
 	}
 	defer f.Close()
-	table, totals, monthlyTotals, err := region.LoadPresence(f)
+	var r io.Reader = f
+	if strings.HasSuffix(path, ".gz") {
+		gr, err := gzip.NewReader(f)
+		if err != nil {
+			return 0, err
+		}
+		defer gr.Close()
+		r = gr
+	}
+	table, totals, monthlyTotals, err := cat.LoadPresence(r)
 	if err != nil {
 		return 0, err
 	}
@@ -840,15 +1048,19 @@ func loadProportionsReview(path string) error {
 	return nil
 }
 
-// compileCounties reads every county table in dir into the counties the server holds apart from
-// the species (decisions.countiesServedApart, decisions.countyListingRule): each county with its name, its state, its
-// totals, and the listed and under-the-bar records of each drawn species there. Nothing is joined
-// into the species, so the peak share and every state's figures are what they are without counties.
+// compileCounties compiles North American county tables into counties.gob.gz.
 func compileCounties(ds *dataset.Dataset, dir string) (*dataset.Counties, error) {
+	return compileSubdivisions(ds, region.NorthAmerica(), dir, region.County)
+}
+
+// compileSubdivisions reads every subdivision table (<parent>.tsv.gz) in dir
+// into the compact structure the server holds apart from the species
+// (decisions.countiesServedApart, decisions.worldwideRegionsAndBoundaries).
+func compileSubdivisions(ds *dataset.Dataset, cat *region.Catalog, dir string, kind region.Kind) (*dataset.Counties, error) {
 	// Committed gzipped (decisions.countyTablesCompressed); a plain table left beside them would be
 	// skipped without a word, so it is refused.
 	if plain, _ := filepath.Glob(filepath.Join(dir, "*.tsv")); len(plain) > 0 {
-		return nil, fmt.Errorf("%s is not gzipped; county tables are read as <state>.tsv.gz", plain[0])
+		return nil, fmt.Errorf("%s is not gzipped; subdivision tables are read as <parent>.tsv.gz", plain[0])
 	}
 	paths, err := filepath.Glob(filepath.Join(dir, "*.tsv.gz"))
 	if err != nil {
@@ -866,20 +1078,26 @@ func compileCounties(ds *dataset.Dataset, dir string) (*dataset.Counties, error)
 		if err != nil {
 			return nil, err
 		}
-		state := strings.TrimSuffix(filepath.Base(path), ".tsv.gz")
-		prefix := state[:strings.LastIndex(state, "_")] + "."
+		parent := strings.TrimSuffix(filepath.Base(path), ".tsv.gz")
 		first := len(out.Counties)
 		for _, line := range strings.Split(string(b), "\n") {
 			f := strings.Split(line, "\t")
 			if len(f) == 3 && f[0] == "#region" {
-				if !strings.HasPrefix(f[1], prefix) {
-					return nil, fmt.Errorf("%s names %s, which is not a county of %s", path, f[1], state)
+				var p string
+				var ok bool
+				if kind == region.County {
+					p, ok = region.CountyParent(f[1])
+				} else {
+					p, ok = region.Admin1Parent(f[1])
+				}
+				if !ok || p != parent {
+					return nil, fmt.Errorf("%s names %s, which is not a subdivision of %s", path, f[1], parent)
 				}
 				// Registered before the table is read, whose loader accepts only known regions.
-				if err := region.AddCounty(f[1], f[2], state); err != nil {
+				if err := cat.AddSubdivision(f[1], f[2], parent, kind); err != nil {
 					return nil, fmt.Errorf("%s: %w", path, err)
 				}
-				out.Counties = append(out.Counties, dataset.County{ID: f[1], Name: f[2], State: state})
+				out.Counties = append(out.Counties, dataset.County{ID: f[1], Name: f[2], State: parent})
 				out.Entries = append(out.Entries, nil)
 			}
 		}
@@ -887,7 +1105,7 @@ func compileCounties(ds *dataset.Dataset, dir string) (*dataset.Counties, error)
 		for k := first; k < len(out.Counties); k++ {
 			at[out.Counties[k].ID] = k
 		}
-		table, totals, monthly, err := region.LoadPresence(strings.NewReader(string(b)))
+		table, totals, monthly, err := cat.LoadPresence(strings.NewReader(string(b)))
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
@@ -1066,6 +1284,50 @@ func loadSeaTable(path string) (seaTable, error) {
 	return t, nil
 }
 
+// prepareMarineHabitats drops any previously derived Marine-* refinements while leaving
+// habitat-review refinements in place, and reports whether sp has Marine and a reviewed
+// refinement.
+func prepareMarineHabitats(sp *dataset.Species) (marine, reviewed bool) {
+	var kept []dataset.Assignment
+	for _, a := range sp.Habitats {
+		if a.Value == "Marine" {
+			marine = true
+		}
+		if strings.HasPrefix(a.Value, "Marine-") {
+			if a.Origin != dataset.BirdView {
+				continue
+			}
+			reviewed = true
+		}
+		kept = append(kept, a)
+	}
+	sp.Habitats = kept
+	return marine, reviewed
+}
+
+// applySeaWorld lists Marine birds under both Marine-inshore and Marine-offshore under -world
+// until global offshore distance tables are ingested (decisions.worldwideSpeciesScope), leaving any
+// habitat-review refinement in place.
+func applySeaWorld(ds *dataset.Dataset) int {
+	const why = "global offshore distance data is not yet ingested, so listed under both"
+	refined := 0
+	for i := range ds.Species {
+		sp := &ds.Species[i]
+		marine, reviewed := prepareMarineHabitats(sp)
+		if !marine {
+			continue
+		}
+		if !reviewed {
+			sp.Habitats = append(sp.Habitats,
+				dataset.Assignment{Value: "Marine-inshore", Origin: dataset.Derived, Why: why, Doc: "data#open-ocean-or-near-shore"},
+				dataset.Assignment{Value: "Marine-offshore", Origin: dataset.Derived, Why: why, Doc: "data#open-ocean-or-near-shore"},
+			)
+		}
+		refined++
+	}
+	return refined
+}
+
 // applySea refines every bird with Marine (deriveSea) and reports how many were refined and how many
 // of those had no row in the table.
 func applySea(ds *dataset.Dataset, table seaTable) (refined, missing int) {
@@ -1085,21 +1347,7 @@ func applySea(ds *dataset.Dataset, table seaTable) (refined, missing int) {
 // derived with its evidence (product.seaDistanceDerived, decisions.openOceanSplit). Refinements the
 // review set stand instead. It reports whether the bird has Marine, and whether it had no row.
 func deriveSea(sp *dataset.Species, table seaTable) (marine, absent bool) {
-	var kept []dataset.Assignment
-	reviewed := false
-	for _, a := range sp.Habitats {
-		if a.Value == "Marine" {
-			marine = true
-		}
-		if strings.HasPrefix(a.Value, "Marine-") {
-			if a.Origin != dataset.BirdView {
-				continue // an earlier derivation, rederived below
-			}
-			reviewed = true
-		}
-		kept = append(kept, a)
-	}
-	sp.Habitats = kept
+	marine, reviewed := prepareMarineHabitats(sp)
 	if !marine || reviewed {
 		return marine, false
 	}

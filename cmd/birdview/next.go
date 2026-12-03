@@ -28,7 +28,6 @@ import (
 
 	"birdview/internal/dataset"
 	"birdview/internal/month"
-	"birdview/internal/region"
 	"birdview/internal/trait"
 	"birdview/internal/view"
 )
@@ -115,9 +114,8 @@ type nextControl struct {
 	Selected []nextChoice
 	// Place holds the Place popover's search box state and server-rendered matches.
 	Place *placeSearch
-	// Browse places Groups inside a collapsed "Browse states, provinces, and seas"
-	// disclosure below the search box.
-	Browse bool
+	// BrowseLabel places Groups inside a collapsed disclosure below the search box.
+	BrowseLabel string
 }
 
 // nextPinned is one pinned bird in the list under the find box.
@@ -370,7 +368,7 @@ func (s *server) next(w http.ResponseWriter, r *http.Request) {
 	// A region named by a value BirdView no longer writes is addressed by its
 	// current code (decisions.regionCodesFromData, tech.stableUrls).
 	pins := s.canonicalPins(q)
-	regions := canonicalRegions(q)
+	regions := s.canonicalRegions(q)
 	if (pins || regions || canonicalFreq(q) || canonicalHabitats(q)) && !q.Has("bird") {
 		http.Redirect(w, r, string(nextURL(q)), http.StatusMovedPermanently)
 		return
@@ -467,10 +465,10 @@ func canonicalHabitats(q url.Values) bool {
 
 // canonicalRegions rewrites, in place, any region= value BirdView no longer writes to the region's
 // current one, and reports whether it rewrote one.
-func canonicalRegions(q url.Values) bool {
+func (s *server) canonicalRegions(q url.Values) bool {
 	changed := false
 	for i, v := range q["region"] {
-		if r, ok := region.Retired(v); ok {
+		if r, ok := s.regions.Retired(v); ok {
 			q["region"][i], changed = r.Slug(), true
 		}
 	}
@@ -605,8 +603,10 @@ func nextPin(q url.Values, id string) template.URL {
 // nextPage builds the home page for the address r carries.
 func (s *server) nextPage(r *http.Request) nextData {
 	q := r.URL.Query()
-	opt := nextOptions(r)
-	opt.Counties = s.counties
+	opt := s.nextOptions(r)
+	if q.Get("by") == "" {
+		opt.Metric = s.defaultOrder()
+	}
 	// Every month unless the address names some (month=now has already
 	// been redirected to a month by next).
 
@@ -1058,16 +1058,17 @@ func nextList(names []string) string {
 }
 
 func (s *server) regionNames(sel map[string]bool) []string {
+	cat := s.regions
 	var out []string
-	for _, z := range region.Zones {
-		for _, rg := range region.InZone(z) {
+	for _, z := range cat.Zones() {
+		for _, rg := range cat.InZone(z) {
 			if sel[rg.ID] {
 				out = append(out, rg.Name)
 			}
-			// A chosen county follows its state, named with the state's code.
-			for _, c := range region.CountiesOf(rg.ID) {
+			// A chosen county or admin-1 subdivision follows its parent.
+			for _, c := range cat.ChildrenOf(rg.ID) {
 				if sel[c.ID] {
-					out = append(out, c.Label())
+					out = append(out, cat.Label(c))
 				}
 			}
 		}
@@ -1078,7 +1079,7 @@ func (s *server) regionNames(sel map[string]bool) []string {
 // nextControls builds the count line: one control per setting.
 func (s *server) nextControls(q url.Values, opt options) []nextControl {
 	var out []nextControl
-	out = append(out, birdsControl(q, opt), nextOrderControl(q, opt))
+	out = append(out, birdsControl(q, opt), nextOrderControl(q, opt, s.defaultOrder()))
 
 	// Months. With none named, every month is chosen; month=all, which
 	// older addresses carry, is every month too.
@@ -1336,15 +1337,23 @@ var nextOrderLabels = func() map[view.Metric]string {
 	return out
 }()
 
-// nextOrderControl is the Order by setting: frequency, the default, and the
-// five sizes.
-func nextOrderControl(q url.Values, opt options) nextControl {
+// defaultOrder returns the home page's default ordering: frequency when the dataset carries region
+// totals, or length when unregioned under Phase 1a -world (decisions.worldwideSpeciesScope).
+func (s *server) defaultOrder() view.Metric {
+	if len(s.ds.RegionTotals) > 0 {
+		return view.ByFrequency
+	}
+	return view.ByLength
+}
+
+// nextOrderControl is the Order by setting: defOrder, the default (parameter omitted), and the other orderings.
+func nextOrderControl(q url.Values, opt options, defOrder view.Metric) nextControl {
 	oc := nextControl{Label: "Order by", One: true}
 	rev := nextReversed(q)
 	var och []nextChoice
 	for _, m := range nextOrders {
 		v := string(m.m)
-		if m.m == view.ByFrequency {
+		if m.m == defOrder {
 			v = ""
 		}
 		c := nextChoice{Label: m.label, URL: nextSet(q, "by", v, "rev"),

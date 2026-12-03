@@ -175,6 +175,13 @@ and Statistics Canada 2021 census-division boundaries
 ([imports.md](../../imports/imports.md#us-census-boundaries), [imports.md](../../imports/imports.md#statcan-boundaries),
 [decisions.herePinpointsCountyTwoStage](../../decisions/decisions.md#herepinpointscountytwostage)) and served immutable at `/boundaries/<hash>/<state>.json`.
 
+Under `-world` ([decisions.worldwideRegionsAndBoundaries](../../decisions/decisions.md#worldwideregionsandboundaries)), `cmd/birdview-boundaries -world`
+builds Stage-1 country/territory polygons (`data/world-region-boundaries.json`, at most **200 KB
+compressed**, from hash-pinned Natural Earth 1:10m `ne_10m_admin_0_countries.zip` plus overseas
+territories from `ne_10m_admin_1_states_provinces.zip`) and Stage-2 per-country admin-1 boundary
+files (`data/world-admin1-boundaries/<country>.json.gz`, each at most **200 KB compressed**, from
+`ne_10m_admin_1_states_provinces.zip`), served immutable at `/boundaries/<hash>/<country>.json`.
+
 The sea boxes are written from the same Go table as the region filter's, so the two cannot drift.
 The source is fetched and checked against its hash when the file is regenerated, not committed: it
 is 14 MB worldwide, and BirdView needs the United States, Canada, and five atolls. See

@@ -33,6 +33,7 @@ Status is derived by [`birdview-status`](../../../../cmd/birdview-status) and co
 [`data/status.tsv`](../../../../data/status.tsv); `established` and `rare` are in scope, `vagrant`,
 `historical`, and `absent` are not. A species the table classifies but leaves out still has a
 page saying so ([undrawnSpeciesAnswer](presentation.md#undrawnspeciesanswer)). See [decisions.scopeFromRecurrence](../../decisions/decisions.md#scopefromrecurrence).
+Under the `-world` flag ([decisions.worldwideBehindFlag](../../decisions/decisions.md#worldwidebehindflag)), scope expands to all 11,131 AviList v2025b species including confirmed extinct species ([decisions.worldwideSpeciesScope](../../decisions/decisions.md#worldwidespeciesscope)).
 
 Rationale: a bird a reader will actually meet is one that keeps turning up, and **recurrence
 measures that where a record count cannot**. Record counts measure observer effort: they
@@ -159,9 +160,9 @@ Value: `AviList v2025b`
 Goals: [goals.goodDataCitizen](../../../goals/goals.md#gooddatacitizen), [goals.flexibleComparison](../../../goals/goals.md#flexiblecomparison)
 
 English common names in **both locales** ([englishNameChoice](diagram.md#englishnamechoice)), the **eBird species code**, family
-scientific and English names, the order, and the family **sequence** all come from
+scientific and English names, the order, extinction status (`Extinct_or_possibly_extinct`), `AvibaseID`, and the family **sequence** all come from
 [AviList](../../imports/imports.md#avilist); [ebirdLink](presentation.md#ebirdlink) adds eBird codes AviList lacks and chooses among a species'
-codes. Scientific names come from the scope list, and are the join key.
+codes. Scientific names come from the scope list, and are the join key (with unique 1:1 `AvibaseID` concept matching under `-world`; [decisions.worldwideSpeciesScope](../../decisions/decisions.md#worldwidespeciesscope)).
 
 Rationale: **licensing.** The ABA checklist supplied all of this but is all rights reserved, so
 it blocked public deployment ([decisions.avilistReplacesAba](../../decisions/decisions.md#avilistreplacesaba)). AviList is CC BY 4.0 and carries
@@ -244,7 +245,7 @@ Goals: [goals.honestData](../../../goals/goals.md#honestdata)
 Species are joined across sources on scientific binomial, after stripping `(...)` parentheticals
 and collapsing internal whitespace, with a committed mapping table covering the taxonomic
 divergence between AOS/NACC (which ABA follows) and the 2022-era eBird/Clements taxonomy AVONET
-carries.
+carries. Under `-world` ([decisions.worldwideSpeciesScope](../../decisions/decisions.md#worldwidespeciesscope)), species not matched by binomial or `Renames` are also resolved via unique 1:1 `AvibaseID` matches against `AVONET2_eBird` and `AVONET1_BirdLife`, kept `measured` with `sourceTaxon` recording AVONET's filed binomial.
 
 Rationale: binomial alone joins **97.38%** of the scopeIsRecurringAvifauna scope — 819 of 841 — leaving 22
 species needing a mapping entry. English name is the worse key: hyphenation and Eastern/Western

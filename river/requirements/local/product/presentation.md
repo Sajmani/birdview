@@ -40,8 +40,8 @@ Each species is one **tile**, laid out top to bottom, **the numbers first**
    corner ([decisions.massCubeOnTiles](../../decisions/decisions.md#masscubeontiles)) with the **mass** named beside it, and no other label;
 3. below a rule, the **short family badge**, the family's scientific name alone, then the
    **scientific name**, with the **eBird link** at the line's right end, in the tile's
-   lower-right corner ([ebirdLink](#ebirdlink)); and last, any notes on the
-   measurements or the count ([borrowedMeasurementsSaySo](measurements.md#borrowedmeasurementssayso)).
+   lower-right corner ([ebirdLink](#ebirdlink)); and last, any notes on the extinction status
+   ([decisions.worldwideSpeciesScope](../../decisions/decisions.md#worldwidespeciesscope)), the measurements, or the count ([borrowedMeasurementsSaySo](measurements.md#borrowedmeasurementssayso)).
 
 The short badge carries the family's common name as its tooltip; the full badge, with both names,
 is on the species page and in the Family setting.
@@ -396,6 +396,7 @@ status rests on:
 - **absent** — no counts at all. The derivation never measured this bird's dates, so printing its
   zeros as a result would be the error [provenancePerMetric](measurements.md#provenancepermetric)
   exists to prevent. The page says the open record held nothing it could measure, and stops.
+- **extinct** and **unmeasured** (under `-world`; [decisions.worldwideSpeciesScope](../../decisions/decisions.md#worldwidespeciesscope)) — AviList recognizes the species, but AVONET holds no measurements for it (138 of 151 confirmed extinct species and the remaining unmatched extant species). The page names the bird and explains why no stick figure is drawn, with no occurrence counts.
 
 **404, not 410.** Scope is regenerated from live occurrence data, so a bird out today can be in
 after the next run; 404 says the server has nothing at this address now, which is exactly true.

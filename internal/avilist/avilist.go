@@ -73,6 +73,16 @@ type Species struct {
 	// alphabetical. BirdView orders families by the lowest Seq of any species
 	// in them, so the family list reads the way a field guide does.
 	Seq int
+
+	// AvibaseID is the normalized AviList Avibase concept identifier (sans
+	// "AVIBASE-" prefix, uppercase), used under -world for 1:1 concept matching
+	// against AVONET (decisions.worldwideSpeciesScope).
+	AvibaseID string
+
+	// Extinct carries AviList's normalized Extinct_or_possibly_extinct status:
+	// "extinct", "possibly-extinct", "extinct-in-the-wild",
+	// "possibly-extinct-in-the-wild", or "" for extant and reintroduced species.
+	Extinct string
 }
 
 // Table is keyed on scientific name, which is how the ingest joins AviList to
@@ -145,6 +155,10 @@ func Open(path string) (Table, error) {
 			continue
 		}
 		seq, _ := strconv.Atoi(at(cells, idx["Sequence"]))
+		ext, err := normalizeExtinct(opt(cells, idx, "Extinct_or_possibly_extinct"))
+		if err != nil {
+			return nil, fmt.Errorf("avilist: %s (%s): %w", path, sci, err)
+		}
 		out[sci] = Species{
 			Scientific:    sci,
 			Seq:           seq,
@@ -154,12 +168,44 @@ func Open(path string) (Table, error) {
 			Family:        at(cells, idx["Family"]),
 			FamilyEnglish: at(cells, idx["Family_English_name"]),
 			Order:         at(cells, idx["Order"]),
+			AvibaseID:     normalizeAvibaseID(opt(cells, idx, "AvibaseID")),
+			Extinct:       ext,
 		}
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("avilist: %s yielded no species rows", path)
 	}
 	return out, nil
+}
+
+func opt(cells []string, idx map[string]int, col string) string {
+	i, ok := idx[col]
+	if !ok {
+		return ""
+	}
+	return at(cells, i)
+}
+
+func normalizeAvibaseID(s string) string {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	return strings.TrimPrefix(s, "AVIBASE-")
+}
+
+func normalizeExtinct(s string) (string, error) {
+	switch strings.TrimSpace(s) {
+	case "", "Previously Extinct in the Wild, but reintroduced":
+		return "", nil
+	case "Extinct", "(extinct)":
+		return "extinct", nil
+	case "Possibly Extinct", "(possibly extinct)":
+		return "possibly-extinct", nil
+	case "Extinct in the Wild":
+		return "extinct-in-the-wild", nil
+	case "Possibly Extinct in the Wild":
+		return "possibly-extinct-in-the-wild", nil
+	default:
+		return "", fmt.Errorf("unrecognized Extinct_or_possibly_extinct value %q", s)
+	}
 }
 
 func at(cells []string, i int) string {

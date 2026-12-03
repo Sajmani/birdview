@@ -117,6 +117,41 @@ var NeckRatios = map[string]float64{
 	// Jacanas are built like rails on long toes; the neck reads as a
 	// shorebird's rather than a heron's.
 	"Jacanidae": 0.30,
+
+	// Worldwide non-Passeriformes families added under -world (dataset.worldIngestBuildsAllAviList).
+	// Ratites, long-necked waders, screamers, bustards, and allies.
+	"Struthionidae":    0.90,
+	"Rheidae":          0.70,
+	"Anseranatidae":    0.70,
+	"Otididae":         0.65,
+	"Cariamidae":       0.55,
+	"Sagittariidae":    0.55,
+	"Eurypygidae":      0.55,
+	"Balaenicipitidae": 0.50,
+	"Anhimidae":        0.45,
+	"Psophiidae":       0.45,
+	"Heliornithidae":   0.45,
+	"Ibidorhynchidae":  0.40,
+	"Opisthocomidae":   0.40,
+	// Shorebirds, crakes, tinamous, and penguins: moderate neck extension.
+	"Dromadidae":     0.35,
+	"Scopidae":       0.30,
+	"Rostratulidae":  0.30,
+	"Sarothruridae":  0.30,
+	"Tinamidae":      0.30,
+	"Pluvianidae":    0.28,
+	"Glareolidae":    0.25,
+	"Pluvianellidae": 0.25,
+	"Spheniscidae":   0.25,
+	// Compact landbirds, swifts, nightbirds, puffbirds, todies, and kiwis.
+	"Apterygidae":     0.12,
+	"Steatornithidae": 0.12,
+	"Hemiprocnidae":   0.12,
+	"Podargidae":      0.10,
+	"Nyctibiidae":     0.10,
+	"Aegothelidae":    0.10,
+	"Bucconidae":      0.10,
+	"Todidae":         0.10,
 }
 
 // NeckDefaultReviewed names the families looked at and left on
@@ -162,6 +197,32 @@ var NeckDefaultReviewed = map[string]string{
 	"Numididae":    "gamebird; short neck, as Phasianidae",
 	"Ramphastidae": "compact; the bill carries the silhouette, not the neck",
 	"Oceanitidae":  "too small for a neck to read at any scale this project draws",
+
+	// Worldwide non-Passeriformes families added under -world (dataset.worldIngestBuildsAllAviList).
+	"Megapodiidae":      "gamebird; short neck, as Phasianidae",
+	"Mesitornithidae":   "compact forest-floor bird; default short neck fits",
+	"Musophagidae":      "short neck; crest and long tail carry the silhouette",
+	"Rhynochetidae":     "moderate neck; distinct crest, less extended than sunbittern or cranes",
+	"Turnicidae":        "compact buttonquail; short neck like small gamebirds",
+	"Chionidae":         "stocky sheathbill; compact gull-like neck",
+	"Thinocoridae":      "compact seedsnipe; short neck like sandgrouse",
+	"Pedionomidae":      "short neck on the slender-billed Plains-wanderer",
+	"Coliidae":          "compact body; long graduated tail defines the outline",
+	"Leptosomidae":      "stocky cuckoo-roller; default neck fits",
+	"Upupidae":          "compact body; decurved bill and crest carry the silhouette",
+	"Phoeniculidae":     "slender body with long tail; moderate default neck fits",
+	"Bucerotidae":       "hornbills fly with a moderate extended neck (~0.18); bill and casque carry the silhouette",
+	"Coraciidae":        "stocky roller; compact neck in flight",
+	"Brachypteraciidae": "stocky ground roller; compact neck",
+	"Meropidae":         "slender bee-eater; compact neck, bill and tail define flight silhouette",
+	"Momotidae":         "compact motmot; tail racquets carry the outline",
+	"Galbulidae":        "compact jacamar; needle bill and long tail carry the outline",
+	"Capitonidae":       "compact New World barbet; large head and bill",
+	"Semnornithidae":    "compact toucan-barbet; stout bill and compact neck",
+	"Lybiidae":          "compact African barbet; stout bill and compact neck",
+	"Megalaimidae":      "compact Asian barbet; stout bill and compact neck",
+	"Indicatoridae":     "compact honeyguide; unremarkable neck",
+	"Strigopidae":       "stocky New Zealand parrot; compact neck as Psittacidae",
 }
 
 // NeckRatio returns the ratio for a family and whether it was explicitly

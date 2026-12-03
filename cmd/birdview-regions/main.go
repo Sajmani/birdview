@@ -124,10 +124,51 @@ func main() {
 			"resumable cache of the raw land facets; delete to refetch")
 		counties = flag.String("counties", "",
 			"build one state's county table from this recorded GBIF download, instead of querying GBIF")
-		state     = flag.String("state", "USA.33_1", "with -counties: the state's GADM code, or all for every state the download covers")
-		countyOut = flag.String("county-out", filepath.Join("data", "county-presence"), "with -counties: the directory each <state>.tsv.gz is written to")
+		state           = flag.String("state", "USA.33_1", "with -counties: the state's GADM code, or all for every state the download covers")
+		countyOut       = flag.String("county-out", filepath.Join("data", "county-presence"), "with -counties: the directory each <state>.tsv.gz is written to")
+		worldCatalog    = flag.Bool("world-catalog", false, "generate data/world-regions.tsv from GBIF's GADM API and Natural Earth admin-0 zones")
+		neAdmin0        = flag.String("ne-admin0", "", "optional local path to hash-checked ne_10m_admin_0_countries.zip")
+		worldCatalogOut = flag.String("world-catalog-out", "data/world-regions.tsv", "where -world-catalog writes the catalog")
+		worldDownload   = flag.String("world-download", "", "build global country and admin-1 presence tables from a world-regions.sql download zip")
+		worldOut        = flag.String("world-out", "data/world-country-presence.tsv.gz", "with -world-download: output country presence file")
+		worldAdmin1Out  = flag.String("world-admin1-out", filepath.Join("data", "world-admin1-presence"), "with -world-download: directory of per-country <country>.tsv.gz files")
 	)
 	flag.Parse()
+
+	if *worldCatalog {
+		if err := generateWorldCatalog(context.Background(), *neAdmin0, *worldCatalogOut); err != nil {
+			log.Fatalf("birdview-regions: %v", err)
+		}
+		return
+	}
+	if *worldDownload != "" {
+		dataOverride := false
+		flag.Visit(func(f *flag.Flag) {
+			if f.Name == "data" {
+				dataOverride = true
+			}
+		})
+		if !dataOverride {
+			*dataPath = "web/data/world.json"
+		}
+		ds, err := loadSpecies(*dataPath)
+		if err != nil {
+			log.Fatalf("birdview-regions: %v", err)
+		}
+		cf, err := os.Open(*worldCatalogOut)
+		if err != nil {
+			log.Fatalf("birdview-regions: %v", err)
+		}
+		cat, err := region.LoadWorld(cf)
+		cf.Close()
+		if err != nil {
+			log.Fatalf("birdview-regions: %v", err)
+		}
+		if _, err := processWorldDownload(*worldDownload, cat, ds, *worldOut, *worldAdmin1Out); err != nil {
+			log.Fatalf("birdview-regions: %v", err)
+		}
+		return
+	}
 
 	ds, err := loadSpecies(*dataPath)
 	if err != nil {
@@ -577,6 +618,11 @@ type measured struct {
 // aviName maps a lowercased name to the AviList spelling the Sensitive
 // Species table is keyed on.
 func measure(raw map[string]map[int]map[string]int64, gid string, aviName map[string]string) (measured, error) {
+	return measureWith(raw, gid, aviName, taxonomy.Occurrence, taxonomy.SharedNames)
+}
+
+func measureWith(raw map[string]map[int]map[string]int64, gid string, aviName map[string]string,
+	norm func(string) string, shared []taxonomy.SharedName) (measured, error) {
 	m := measured{counts: map[string]int64{}, monthly: map[string]*[12]int64{},
 		present: map[string]bool{}, withheld: map[string][12]bool{}}
 	by := map[string]map[string]*[12]int64{}
@@ -593,7 +639,7 @@ func measure(raw map[string]map[int]map[string]int64, gid string, aviName map[st
 		for mo := 1; mo <= 12; mo++ {
 			for name, n := range byMonth[mo] {
 				summed += n
-				k := taxonomy.Occurrence(name)
+				k := norm(name)
 				if by[key][k] == nil {
 					by[key][k] = &[12]int64{}
 				}
@@ -665,7 +711,7 @@ func measure(raw map[string]map[int]map[string]int64, gid string, aviName map[st
 			m.present[k] = true
 		}
 	}
-	for _, sn := range taxonomy.SharedNames {
+	for _, sn := range shared {
 		src := strings.ToLower(sn.Source)
 		for _, cover := range sn.Covers {
 			c := strings.ToLower(cover)
@@ -727,6 +773,11 @@ func loadSpecies(path string) ([]string, error) {
 
 func write(path string, species []string, regionsOf map[string][]region.Reported,
 	names map[string]string, totals map[string]int64, monthly map[string][12]int64, rule string) error {
+	return writeWith(path, species, regionsOf, names, totals, monthly, rule, false)
+}
+
+func writeWith(path string, species []string, regionsOf map[string][]region.Reported,
+	names map[string]string, totals map[string]int64, monthly map[string][12]int64, rule string, skipEmpty bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -764,6 +815,9 @@ func write(path string, species []string, regionsOf map[string][]region.Reported
 	fmt.Fprintf(&b, "#\n# scientific name\tregion[%s]:jan|feb|...|dec[!flags], comma separated\n", region.BelowMark)
 	for _, sp := range species {
 		rs := regionsOf[sp]
+		if skipEmpty && len(rs) == 0 {
+			continue
+		}
 		sort.Slice(rs, func(i, j int) bool { return rs[i].ID < rs[j].ID })
 		parts := make([]string, len(rs))
 		for i, r := range rs {

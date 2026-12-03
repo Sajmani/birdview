@@ -66,7 +66,7 @@
         }
         rings.push(pts);
       });
-      return { region: l.region, rings: rings, box: box };
+      return { region: l.region, sub: l.sub, rings: rings, box: box };
     });
   }
 
@@ -86,7 +86,7 @@
     return inside;
   }
 
-  function lookupLand(list, lat, lon) {
+  function lookupLandObj(list, lat, lon) {
     for (var k = 0; k < list.length; k++) {
       var l = list[k], b = l.box;
       if (lat < b[0] || lat > b[1] || lon < b[2] || lon > b[3]) continue;
@@ -94,9 +94,14 @@
       for (var r = 0; r < l.rings.length; r++) {
         if (inRing(l.rings[r], lat, lon)) inside = !inside;
       }
-      if (inside) return l.region;
+      if (inside) return l;
     }
-    return "";
+    return null;
+  }
+
+  function lookupLand(list, lat, lon) {
+    var hit = lookupLandObj(list, lat, lon);
+    return hit ? hit.region : "";
   }
 
   function lookup(lat, lon) {
@@ -124,13 +129,15 @@
 
   function resolve(lat, lon) {
     return ready.then(function () {
-      var landSlug = lookupLand(land, lat, lon);
-      if (landSlug) {
-        if (!countyTemplate || !(landSlug.indexOf("USA.") === 0 || landSlug.indexOf("CAN.") === 0)) {
-          return landSlug;
+      var hit = lookupLandObj(land, lat, lon);
+      if (hit) {
+        var canDrill = (hit.sub !== undefined) ? !!hit.sub
+          : (hit.region.indexOf("USA.") === 0 || hit.region.indexOf("CAN.") === 0);
+        if (!countyTemplate || !canDrill) {
+          return hit.region;
         }
-        return loadCounties(landSlug).then(function (counties) {
-          return (counties && lookupLand(counties, lat, lon)) || landSlug;
+        return loadCounties(hit.region).then(function (counties) {
+          return (counties && lookupLand(counties, lat, lon)) || hit.region;
         });
       }
       for (var s = 0; s < sea.length; s++) {

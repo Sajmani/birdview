@@ -26,9 +26,10 @@ import (
 //
 // Verifies: app.regionFilterBehaves.
 func TestZonesPartitionTheRegions(t *testing.T) {
+	na := NorthAmerica()
 	seen := map[string]int{}
 	for _, z := range Zones {
-		got := InZone(z)
+		got := na.InZone(z)
 		if len(got) == 0 {
 			t.Errorf("zone %q holds no regions", z)
 		}
@@ -36,8 +37,8 @@ func TestZonesPartitionTheRegions(t *testing.T) {
 			seen[r.ID]++
 		}
 	}
-	if len(seen) != Len() {
-		t.Errorf("zones cover %d regions, the table has %d", len(seen), Len())
+	if len(seen) != na.Len() {
+		t.Errorf("zones cover %d regions, the table has %d", len(seen), na.Len())
 	}
 	for id, n := range seen {
 		if n != 1 {
@@ -91,7 +92,7 @@ func TestCodesAreStandardOrAbsent(t *testing.T) {
 	}
 	// The ten islands and oceans have no standard abbreviation, so exactly
 	// the 64 states and provinces may carry a code.
-	if want := Len() - 10; coded != want {
+	if want := NorthAmerica().Len() - 10; coded != want {
 		t.Errorf("%d regions carry a code, want %d; only the states and provinces "+
 			"have a postal standard to cite", coded, want)
 	}
@@ -175,13 +176,14 @@ func TestPelagicIsTheLastZone(t *testing.T) {
 	if n := len(Zones); n == 0 || Zones[n-1] != "Pelagic" {
 		t.Fatalf("zones end with %q, want Pelagic last; order is %v", Zones[len(Zones)-1], Zones)
 	}
+	na := NorthAmerica()
 	// And it is exactly the marine regions, so no land region hides in it.
-	for _, r := range InZone("Pelagic") {
+	for _, r := range na.InZone("Pelagic") {
 		if r.Kind != Marine {
 			t.Errorf("%s is in the Pelagic zone but is a %s region", r.ID, r.Kind)
 		}
 	}
-	if n := len(InZone("Pelagic")); n != len(MarineIDs()) {
+	if n := len(na.InZone("Pelagic")); n != len(MarineIDs()) {
 		t.Errorf("the Pelagic zone holds %d regions, there are %d marine ones", n, len(MarineIDs()))
 	}
 }
@@ -192,6 +194,7 @@ func TestPelagicIsTheLastZone(t *testing.T) {
 //
 // Verifies: app.regionUrlRoundTrips
 func TestSlugsAreUniqueAndResolve(t *testing.T) {
+	na := NorthAmerica()
 	seen := map[string]string{}
 	for _, id := range append(LandIDs(), MarineIDs()...) {
 		r, _ := Get(id)
@@ -212,7 +215,7 @@ func TestSlugsAreUniqueAndResolve(t *testing.T) {
 		}
 
 		// Round-trip: what is rendered must resolve, and to the same region.
-		back, ok := BySlug(slug)
+		back, ok := na.BySlug(slug)
 		if !ok {
 			t.Errorf("%s renders the URL value %q, which resolves to nothing", id, slug)
 			continue
@@ -221,8 +224,8 @@ func TestSlugsAreUniqueAndResolve(t *testing.T) {
 			t.Errorf("URL value %q round-trips to %s, not %s", slug, back.ID, id)
 		}
 	}
-	if len(seen) != Len() {
-		t.Errorf("%d distinct URL values for %d regions", len(seen), Len())
+	if len(seen) != na.Len() {
+		t.Errorf("%d distinct URL values for %d regions", len(seen), na.Len())
 	}
 }
 
@@ -247,8 +250,9 @@ func TestSlugIsDataCode(t *testing.T) {
 			t.Errorf("%s (%s) has the URL value %q, want %q", tc.id, r.Name, got, tc.want)
 		}
 	}
+	na := NorthAmerica()
 	for _, id := range MarineIDs() {
-		if _, ok := BySlug(id); ok {
+		if _, ok := na.BySlug(id); ok {
 			t.Errorf("the internal sea id %q resolves in a URL; it is BirdView's key, not a code any source assigns", id)
 		}
 	}
@@ -260,15 +264,16 @@ func TestSlugIsDataCode(t *testing.T) {
 //
 // Verifies: app.regionUrlRoundTrips
 func TestRetiredValuesResolve(t *testing.T) {
+	na := NorthAmerica()
 	for old, id := range map[string]string{
 		"CA": "USA.5_1", "NY": "USA.33_1", "BC": "CAN.2_1", "ON": "CAN.9_1", "DC": "USA.9_1",
 		"JohnstonAtoll": "UMI.4_1", "WakeIsland": "UMI.9_1",
 	} {
-		r, ok := Retired(old)
+		r, ok := na.Retired(old)
 		if !ok || r.ID != id {
 			t.Errorf("the retired value %q resolves to %v (%v), want %s", old, r.ID, ok, id)
 		}
-		if _, current := BySlug(old); current {
+		if _, current := na.BySlug(old); current {
 			t.Errorf("%q is both retired and current", old)
 		}
 	}
@@ -276,7 +281,7 @@ func TestRetiredValuesResolve(t *testing.T) {
 	for _, id := range LandIDs() {
 		r, _ := Get(id)
 		if r.Code != "" {
-			if back, ok := Retired(r.Code); !ok || back.ID != id {
+			if back, ok := na.Retired(r.Code); !ok || back.ID != id {
 				t.Errorf("%s's postal code %q does not resolve as retired", id, r.Code)
 			}
 			n++
@@ -285,7 +290,7 @@ func TestRetiredValuesResolve(t *testing.T) {
 	if n < 60 {
 		t.Errorf("only %d land regions have postal codes; the check cannot see the old URLs", n)
 	}
-	if _, ok := Retired("GulfOfMexico"); ok {
+	if _, ok := na.Retired("GulfOfMexico"); ok {
 		t.Error("GulfOfMexico resolves as retired, but the sea boxes keep their names until Marine Regions replaces them")
 	}
 }
