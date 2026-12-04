@@ -30,8 +30,8 @@ var KnownPoints = []struct {
 	{"the White House", 38.8977, -77.0365, "USA.9_1"},
 	{"Tampa", 27.9506, -82.4572, "USA.10_1"},
 	{"Sand Island, Midway", 28.2085, -177.3780, "UMI.6_1"},
-	{"the Gulf off Louisiana", 28.0, -90.0, "GulfOfMexico"},
-	{"the open North Atlantic", 40.0, -60.0, "NorthAtlantic"},
+	{"the Gulf off Louisiana", 28.0, -90.0, ""},
+	{"the open North Atlantic", 40.0, -60.0, ""},
 	{"Mexico City", 19.4326, -99.1332, ""},
 	{"London", 51.5074, -0.1278, ""},
 }

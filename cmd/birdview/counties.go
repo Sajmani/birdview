@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"birdview/internal/dataset"
 	"birdview/internal/region"
@@ -104,7 +105,11 @@ func (v *countyView) register(cat *region.Catalog) error {
 	sort.Slice(ids, func(a, b int) bool { return v.c.Counties[ids[a]].ID < v.c.Counties[ids[b]].ID })
 	for _, i := range ids {
 		ct := v.c.Counties[i]
-		if err := cat.AddSubdivision(ct.ID, ct.Name, ct.State, kind); err != nil {
+		ctKind := kind
+		if strings.HasPrefix(ct.ID, "MRGID:") {
+			ctKind = region.SeaSub
+		}
+		if err := cat.AddSubdivision(ct.ID, ct.Name, ct.State, ctKind); err != nil {
 			return err
 		}
 	}

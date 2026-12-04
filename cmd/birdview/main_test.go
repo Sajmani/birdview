@@ -152,7 +152,7 @@ func testDataset() *dataset.Dataset {
 		"amerob": {"USA.5_1", "USA.39_1", "CAN.9_1"}, // CA, Pennsylvania, Ontario
 		"amecro": {"USA.39_1", "CAN.9_1"},            // Pennsylvania, Ontario
 		"blasti": {"USA.5_1"},                        // California
-		"thimur": {"USA.2_1", "SEA.PAC"},             // Alaska, and at sea
+		"thimur": {"USA.2_1", "MRGID:1908"},          // Alaska, and at sea (North Pacific Ocean)
 	}
 	// Where each is the biggest share of what its region records (product.shareOfRecords).
 	// The heron is left without one on purpose: it is in no region either,
@@ -244,7 +244,7 @@ func testDataset() *dataset.Dataset {
 	// the error that made a marine share meaningless.
 	totals := map[string]int64{
 		"USA.5_1": 1000000, "USA.38_1": 200000, "USA.39_1": 480000,
-		"CAN.9_1": 1817968, "USA.2_1": 6055121, "SEA.PAC": 1596171,
+		"CAN.9_1": 1817968, "USA.2_1": 6055121, "MRGID:1908": 1596171,
 	}
 	// A second code for the heron, as Cornell's taxonomy gives some species
 	// one AviList does not (product.ebirdLink, decisions.ebirdCodeAliases).
@@ -1734,7 +1734,7 @@ func TestRegionFilter(t *testing.T) {
 	}
 
 	// A seabird appears under its ocean as well as the coast it is seen from.
-	_, sea := get(t, s, "/?month=all&show=all&region=NorthPacific")
+	_, sea := get(t, s, "/?month=all&show=all&region=MRGID:1908")
 	if !strings.Contains(html.UnescapeString(tileArea(t, sea)), "Thick-billed Murre") {
 		t.Error("the Pacific shows no murre; a pelagic species has nowhere else to be")
 	}
@@ -1745,20 +1745,20 @@ func TestRegionFilter(t *testing.T) {
 }
 
 // TestRegionURLsCarryDataCodes checks what the reader actually gets: land regions linked by
-// their GADM codes, sea boxes by name, and every older value redirected to the current one
-// (decisions.regionCodesFromData).
+// their GADM codes, seas by their prefixed Marine Regions IDs, and every older value redirected
+// to the current one (decisions.regionCodesFromData, decisions.worldwideSeasAndMarineRegions).
 //
 // Verifies: app.regionUrlRoundTrips
 func TestRegionURLsCarryDataCodes(t *testing.T) {
 	s := newTestServer(t)
 	_, body := get(t, s, "/?month=all&show=all")
 	sel := html.UnescapeString(box(t, body, "Place"))
-	for _, want := range []string{"region=USA.5_1", "region=CAN.2_1", "region=UMI.4_1", "region=GulfOfMexico"} {
+	for _, want := range []string{"region=USA.5_1", "region=CAN.2_1", "region=UMI.4_1", "region=MRGID%3A4288"} {
 		if !strings.Contains(sel, want) {
 			t.Errorf("no link carries %q", want)
 		}
 	}
-	for _, old := range []string{"region=CA&", "region=CA\"", "region=JohnstonAtoll", "region=BC"} {
+	for _, old := range []string{"region=CA&", "region=CA\"", "region=JohnstonAtoll", "region=BC", "region=GulfOfMexico"} {
 		if strings.Contains(sel, old) {
 			t.Errorf("a link still carries the retired %q", old)
 		}
@@ -1769,7 +1769,7 @@ func TestRegionURLsCarryDataCodes(t *testing.T) {
 	if !strings.Contains(sel, `title="CA">California</a>`) {
 		t.Error("California's choice does not carry its postal code")
 	}
-	for _, uncoded := range []string{"Johnston Atoll", "Gulf of Mexico", "North Pacific"} {
+	for _, uncoded := range []string{"Johnston Atoll", "Gulf of Mexico", "North Pacific Ocean"} {
 		if !strings.Contains(sel, ">"+uncoded+"</a>") {
 			t.Errorf("%q does not render as a plain choice", uncoded)
 		}
@@ -1778,8 +1778,11 @@ func TestRegionURLsCarryDataCodes(t *testing.T) {
 	// Old values redirect permanently to the current ones, everything else kept.
 	for from, to := range map[string]string{
 		"/?region=CA&by=mass":                        "/?by=mass&region=USA.5_1",
-		"/?region=JohnstonAtoll&region=GulfOfMexico": "/?region=UMI.4_1&region=GulfOfMexico",
+		"/?region=JohnstonAtoll&region=GulfOfMexico": "/?region=UMI.4_1&region=MRGID%3A4288",
 		"/?month=May&region=NY&region=USA.10_1":      "/?month=May&region=USA.33_1&region=USA.10_1",
+		"/?region=NorthAtlantic":                     "/?region=MRGID%3A1912",
+		"/?region=CentralPacific":                    "/?region=MRGID%3A1908",
+		"/?region=ArcticOcean":                       "/?region=MRGID%3A1906",
 	} {
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, from, nil))
@@ -1787,7 +1790,7 @@ func TestRegionURLsCarryDataCodes(t *testing.T) {
 			t.Errorf("GET %s = %d to %q, want 301 to %s", from, w.Code, w.Header().Get("Location"), to)
 		}
 	}
-	if code, _ := get(t, s, "/?region=USA.5_1&region=GulfOfMexico"); code != http.StatusOK {
+	if code, _ := get(t, s, "/?region=USA.5_1&region=MRGID:4288"); code != http.StatusOK {
 		t.Errorf("current values answer %d, want 200", code)
 	}
 }
@@ -2897,6 +2900,11 @@ func TestShareRangesOverOneSetOfRegions(t *testing.T) {
 			wantNum += sp.RegionCounts[j]
 		}
 	}
+	for j, id := range sp.BelowRegions {
+		if _, ok := ds.RegionTotals[id]; ok {
+			wantNum += sp.BelowCounts[j]
+		}
+	}
 	if num != wantNum {
 		t.Errorf("%s: numerator %d, want %d", sp.ScientificName, num, wantNum)
 	}
@@ -3385,15 +3393,30 @@ func TestFrequencyOrdersAndBandsByDecade(t *testing.T) {
 
 	// The birds with no ratio are kept, in ONE final section. They each had
 	// a section of their own in the first version: Decade(+Inf) is +Inf and
-	// Inf >= Inf, so every one of them started a new band.
+	// Inf >= Inf, so every one of them started a new band. With Marine Regions
+	// every NA species may have at least one record nationally, so verify on the
+	// fixture server (where the heron has 0 records) when national has none.
 	var noRatio int
 	for _, h := range got {
 		if strings.Contains(h, "No records in the regions selected") {
 			noRatio++
 		}
 	}
-	if noRatio != 1 {
-		t.Errorf("%d sections for the birds with no records; want exactly one", noRatio)
+	if noRatio > 1 {
+		t.Errorf("%d sections for the birds with no records; want at most one", noRatio)
+	}
+	if noRatio == 0 {
+		fix := newTestServer(t)
+		_, body := get(t, fix, "/?month=all&show=all&by=frequency")
+		var fixNoRatio int
+		for _, m := range regexp.MustCompile(`(?s)<h3 class="tierhd"[^>]*>(.*?)</h3>`).FindAllStringSubmatch(body, -1) {
+			if strings.Contains(html.UnescapeString(m[1]), "No records in the regions selected") {
+				fixNoRatio++
+			}
+		}
+		if fixNoRatio != 1 {
+			t.Errorf("fixture server rendered %d zero-record sections, want 1", fixNoRatio)
+		}
 	}
 
 	// 100x halves the tier count, and the same control under a size metric

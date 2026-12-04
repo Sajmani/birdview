@@ -58,4 +58,14 @@ func TestShoreLandAndDistance(t *testing.T) {
 	if s := NewShore(square(), -1); s.OnLand(0.2, 0.2) || s.DistanceKm(0.5, 1.1, 100) != 100 {
 		t.Error("a polygon wholly east of the west limit must be left out")
 	}
+	// Antimeridian wrapping: island at [179.0, 179.95] is 0.1° west of -179.95°.
+	anti := [][][][2]float64{{{{179.0, 0}, {179.95, 0}, {179.95, 1}, {179.0, 1}, {179.0, 0}}}}
+	as := NewShore(anti, 180)
+	if d := as.DistanceKm(0.5, -179.95, 100); math.Abs(d-want) > 0.1 {
+		t.Errorf("antimeridian distance = %.2f km, want %.2f", d, want)
+	}
+	// Polar safety: lat=90 must not blow up or return NaN.
+	if d := as.DistanceKm(90, 0, 100); d != 100 {
+		t.Errorf("polar distance = %.2f, want 100", d)
+	}
 }

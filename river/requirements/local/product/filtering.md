@@ -100,7 +100,13 @@ sees what the link now means.
 **Under `-world`**, land regions expand uniformly to GADM 4.1 countries/territories (`level0`)
 and their admin-1 subdivisions (`level1`), with admin-1 presence served apart from species and
 countries summarized with subdivision counts on species pages
-([decisions.worldwideRegionsAndBoundaries](../../decisions/decisions.md#worldwideregionsandboundaries)).
+([decisions.worldwideRegionsAndBoundaries](../../decisions/decisions.md#worldwideregionsandboundaries)),
+and sea regions expand to all 101 Marine Regions IHO Sea Areas (`MRGID:`) in the `Seas & Oceans`
+zone with their 572 EEZ-by-IHO and High Seas parts stored apart as subdivisions
+([decisions.worldwideSeasAndMarineRegions](../../decisions/decisions.md#worldwideseasandmarineregions)).
+In both North America and `-world` modes, the five legacy PascalCase sea box slugs
+(`GulfOfMexico`, `NorthAtlantic`, `NorthPacific`, `CentralPacific`, `ArcticOcean`) redirect
+permanently to their `MRGID:` sea regions.
 
 ## reportingFrequencyFilter
 
@@ -147,8 +153,8 @@ admin-1 subdivision locally ([decisions.worldwideRegionsAndBoundaries](../../dec
 be found, or it falls in no region BirdView covers, the page says which of the three happened and
 leaves the region selection unchanged.
 
-The reader's position is tested against the land regions first and the sea regions second, so a
-reader on a ferry in the Gulf gets the Gulf and a reader in Tampa gets Florida. The boundaries come
+Because Marine Regions is adopted generator-only ([decisions.worldwideSeasAndMarineRegions](../../decisions/decisions.md#worldwideseasandmarineregions)),
+no sea polygons are served to browsers, so Here resolves land regions only. The boundaries come
 from a different source than the occurrence records ([tech.regionBoundaries](../tech/delivery.md#regionboundaries)), so within a few
 hundred meters of a border or coast, Here may pick the neighbor.
 

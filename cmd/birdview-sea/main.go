@@ -38,8 +38,8 @@ import (
 
 	"birdview/internal/gbif"
 	"birdview/internal/geo"
-	"birdview/internal/region"
 	"birdview/internal/shapefile"
+	"birdview/internal/taxonomy"
 )
 
 // The pinned sources. See river/requirements/imports/imports.md#natural-earth.
@@ -64,13 +64,36 @@ const (
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("birdview-sea: ")
-	download := flag.String("download", "fetched/gbif/0025653-261023074918325.zip", "the offshore-cells GBIF download (data/gbif-queries/offshore-cells.sql)")
+	world := flag.Bool("world", false, "global mode: read world-offshore.sql, all global land polygons, and write data/world-sea-distance.tsv")
+	download := flag.String("download", "", "the offshore-cells GBIF download (defaults to NA or world-offshore download)")
 	downloads := flag.String("downloads", "data/gbif-downloads.tsv", "the record of GBIF downloads, for the download's DOI")
 	taxa := flag.String("taxa", "data/gbif-taxa.tsv", "GBIF species key to AviList name")
-	data := flag.String("data", "web/data/species.json", "the built dataset, for the species BirdView draws")
+	data := flag.String("data", "", "the built dataset, for the species BirdView draws (defaults to species.json or world.json)")
 	cache := flag.String("cache", filepath.Join(os.TempDir(), "birdview-sea"), "where the Natural Earth archives are kept once fetched")
-	out := flag.String("out", "data/sea-distance.tsv", "where to write the table")
+	out := flag.String("out", "", "where to write the table (defaults to data/sea-distance.tsv or data/world-sea-distance.tsv)")
 	flag.Parse()
+
+	if *download == "" {
+		if *world {
+			*download = "fetched/gbif/0027754-261118162104854.zip"
+		} else {
+			*download = "fetched/gbif/0025653-261023074918325.zip"
+		}
+	}
+	if *data == "" {
+		if *world {
+			*data = "web/data/world.json"
+		} else {
+			*data = "web/data/species.json"
+		}
+	}
+	if *out == "" {
+		if *world {
+			*out = "data/world-sea-distance.tsv"
+		} else {
+			*out = "data/sea-distance.tsv"
+		}
+	}
 
 	var polygons [][][][2]float64
 	for _, a := range archives {
@@ -80,14 +103,18 @@ func main() {
 		}
 		polygons = append(polygons, p...)
 	}
-	shore := geo.NewShore(polygons, west)
+	westLimit := float64(west)
+	if *world {
+		westLimit = 180
+	}
+	shore := geo.NewShore(polygons, westLimit)
 
 	key := strings.TrimSuffix(filepath.Base(*download), ".zip")
 	doi, err := doiOf(*downloads, key)
 	if err != nil {
 		log.Fatal(err)
 	}
-	names, err := drawnNames(*data, *taxa)
+	names, err := drawnNames(*data, *taxa, *world)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -95,12 +122,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	bands, unmatched := measure(rows, shore, names)
+	bands, unmatched := measure(rows, shore, names, *world)
 	f, err := os.Create(*out)
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := write(f, bands, key, doi); err != nil {
+	if err := write(f, bands, key, doi, *world); err != nil {
 		log.Fatal(err)
 	}
 	if err := f.Close(); err != nil {
@@ -169,28 +196,54 @@ func parseCells(r io.Reader) ([]cellRow, error) {
 type names struct {
 	byKey  map[string]string
 	byName map[string]string
+	world  bool
 }
 
 func (n names) of(r cellRow) (string, bool) {
 	if sci, ok := n.byKey[r.key]; ok {
 		return sci, true
 	}
+	if n.world {
+		if sci, ok := n.byName[taxonomy.WorldOccurrence(r.name)]; ok {
+			return sci, true
+		}
+	}
 	sci, ok := n.byName[strings.ToLower(r.name)]
 	return sci, ok
 }
 
-// measure bands every eBird row inside a sea box by its cell center's distance to shore, per drawn
-// species, dropping cells whose center lies on land. It returns the bands by AviList name and the
-// records under names no drawn species has.
-func measure(rows []cellRow, shore *geo.Shore, n names) (map[string][3]int64, int64) {
+// measure bands every eBird row on water by its cell center's distance to shore, per drawn
+// species, dropping cells whose center lies on land. Under !world it restricts to BirdView's sea
+// boxes; under world it covers all water cells globally. It returns the bands by AviList name and
+// the records under names no drawn species has.
+func measure(rows []cellRow, shore *geo.Shore, n names, world bool) (map[string][3]int64, int64) {
 	bands := map[string][3]int64{}
 	var unmatched int64
+	type cellKey struct{ lat10, lon10 int }
+	cellBand := map[cellKey]int8{} // -1 = on land or outside box, 0 = near, 1 = mid, 2 = far
 	for _, r := range rows {
 		if r.dataset != gbif.EBirdDatasetKey {
 			continue
 		}
-		lat, lon := (float64(r.lat10)+0.5)/10, (float64(r.lon10)+0.5)/10
-		if !inSeaBox(lat, lon) {
+		ck := cellKey{r.lat10, r.lon10}
+		band, seen := cellBand[ck]
+		if !seen {
+			lat, lon := (float64(r.lat10)+0.5)/10, (float64(r.lon10)+0.5)/10
+			if (!world && !inSeaBox(lat, lon)) || shore.OnLand(lat, lon) {
+				band = -1
+			} else {
+				switch d := shore.DistanceKm(lat, lon, 100); {
+				case d < nearKm:
+					band = 0
+				case d < farKm:
+					band = 1
+				default:
+					band = 2
+				}
+			}
+			cellBand[ck] = band
+		}
+		if band < 0 {
 			continue
 		}
 		sci, ok := n.of(r)
@@ -198,38 +251,41 @@ func measure(rows []cellRow, shore *geo.Shore, n names) (map[string][3]int64, in
 			unmatched += r.n
 			continue
 		}
-		if shore.OnLand(lat, lon) {
-			continue
-		}
 		b := bands[sci]
-		switch d := shore.DistanceKm(lat, lon, 100); {
-		case d < nearKm:
-			b[0] += r.n
-		case d < farKm:
-			b[1] += r.n
-		default:
-			b[2] += r.n
-		}
+		b[band] += r.n
 		bands[sci] = b
 	}
 	return bands, unmatched
 }
 
+var legacyNASeaBoxes = [][4]float64{
+	{66, 90, -180, -40},
+	{-10, 40, -180, -150},
+	{10, 66, -150, -115},
+	{18, 31, -98, -80},
+	{10, 66, -80, -40},
+}
+
 func inSeaBox(lat, lon float64) bool {
-	for _, id := range region.MarineIDs() {
-		if minLat, maxLat, minLon, maxLon, _ := region.MarineBox(id); lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon {
+	for _, b := range legacyNASeaBoxes {
+		if lat >= b[0] && lat <= b[1] && lon >= b[2] && lon <= b[3] {
 			return true
 		}
 	}
 	return false
 }
 
-func write(w io.Writer, bands map[string][3]int64, key, doi string) error {
+func write(w io.Writer, bands map[string][3]int64, key, doi string, world bool) error {
 	bw := bufio.NewWriter(w)
 	fmt.Fprintf(bw, "# Where each drawn species' eBird records on water lie relative to shore (tech.seaDistanceTable).\n")
 	fmt.Fprintf(bw, "# Written by cmd/birdview-sea from GBIF download %s (doi:%s) and Natural Earth 5.1.1\n", key, doi)
-	fmt.Fprintf(bw, "# 1:10m land and minor islands. eBird records only, in BirdView's sea boxes; a 0.1-degree cell\n")
-	fmt.Fprintf(bw, "# whose center lies on land is dropped, and the rest are banded by their center's distance to shore.\n")
+	if world {
+		fmt.Fprintf(bw, "# 1:10m land and minor islands globally. eBird records only; a 0.1-degree cell whose center lies\n")
+		fmt.Fprintf(bw, "# on land is dropped, and the rest are banded by their center's distance to shore.\n")
+	} else {
+		fmt.Fprintf(bw, "# 1:10m land and minor islands. eBird records only, in BirdView's sea boxes; a 0.1-degree cell\n")
+		fmt.Fprintf(bw, "# whose center lies on land is dropped, and the rest are banded by their center's distance to shore.\n")
+	}
 	fmt.Fprintf(bw, "#\n")
 	fmt.Fprintf(bw, "scientific name\tunder %d km\t%d to %d km\t%d km or more\n", nearKm, nearKm, farKm, farKm)
 	sci := make([]string, 0, len(bands))
@@ -245,7 +301,7 @@ func write(w io.Writer, bands map[string][3]int64, key, doi string) error {
 }
 
 // drawnNames reads the species BirdView draws and the GBIF bridge to their AviList names.
-func drawnNames(dataPath, taxaPath string) (names, error) {
+func drawnNames(dataPath, taxaPath string, world bool) (names, error) {
 	b, err := os.ReadFile(dataPath)
 	if err != nil {
 		return names{}, fmt.Errorf("%v; run birdview-ingest first", err)
@@ -258,7 +314,7 @@ func drawnNames(dataPath, taxaPath string) (names, error) {
 	if err := json.Unmarshal(b, &ds); err != nil {
 		return names{}, err
 	}
-	n := names{byKey: map[string]string{}, byName: map[string]string{}}
+	n := names{byKey: map[string]string{}, byName: map[string]string{}, world: world}
 	for _, sp := range ds.Species {
 		n.byName[strings.ToLower(sp.ScientificName)] = sp.ScientificName
 	}

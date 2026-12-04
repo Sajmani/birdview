@@ -6029,4 +6029,34 @@ Kind: Direct — sets the global region hierarchy, display naming, boundary sour
 
 A uniform `level0 -> level1` hierarchy avoids an arbitrary cutoff of which countries are "big enough" to split into states, keeps `world.json` compact (countries only in the main file, ~3,600 admin-1 subdivisions loaded apart on startup), and gives every Place search (`United States` vs `New York, United States`, `Brazil` vs `São Paulo, Brazil`, `United Kingdom` vs `Scotland, United Kingdom`) consistent country rollups and drill-downs while preserving every existing North American URL. Using Natural Earth's `admin_0` archive keeps Stage-1 under 200 KB worldwide while reusing `admin_1` for accurate Stage-2 borders and overseas territories.
 
+---
+
+## worldwideSeasAndMarineRegions
+
+**Sea regions come from Marine Regions (`MRGID:`) in a two-level IHO -> EEZ/High Seas hierarchy, adopted generator-only without redistributing boundary polygons, and `cmd/birdview-sea` runs globally**
+
+Date: 2026-12-02
+
+Decided by: Sameer
+
+Status: accepted
+
+Affects: [product.regionAndMonthFilter](../local/product/filtering.md#regionandmonthfilter), [product.hereSelectsLocalRegion](../local/product/filtering.md#hereselectslocalregion), [product.seaDistanceDerived](../local/product/dataset.md#seadistancederived), [tech.seaDistanceTable](../local/tech/delivery.md#seadistancetable), [tech.regionBoundaries](../local/tech/delivery.md#regionboundaries), [tech.stableUrls](../local/tech/delivery.md#stableurls)
+
+Subject: `worldwide.seas`
+
+Kind: Direct — adopts `imports.marine-regions` generator-only, replaces the five hardcoded North American sea boxes with `MRGID:` sea regions and permanent redirects, and globalizes distance-to-shore banding
+
+### Decided
+
+1. **Generator-only adoption of `imports.marine-regions`.** BirdView adopts Flanders Marine Institute's *Intersect of the Exclusive Economic Zones and IHO sea areas, version 5* (`Intersect_EEZ_IHO_v5_20241010.zip`, DOI `10.14284/699`, CC BY 4.0; [imports.marine-regions](../imports/imports.md#marine-regions)) strictly as a local generator input in gitignored `fetched/marine-regions/`. Zero VLIZ polygon geometry is committed to the repository or served to browsers for `Here`, respecting VLIZ's request not to make its products available for download elsewhere. VLIZ is credited in the footer under CC BY 4.0.
+2. **Two-level `IHO Sea Area -> EEZ part / High Seas` hierarchy.** The 572 polygons of `Intersect_EEZ_IHO_v5_20241010.zip` partition all 101 IHO Sea Areas into 546 national EEZ-by-IHO intersections and 26 "High Seas of" parts with zero gaps. Top-level seas are the 101 IHO Sea Areas (`MRGID:4288` Gulf of Mexico, `MRGID:1912` North Atlantic Ocean, …) in the `Seas & Oceans` zone (last zone in the Place menu, mirroring `Pelagic`). Their 572 EEZ and High Seas parts (`MRGID:25281` United States part of the Gulf of Mexico, `MRGID:26559` High Seas of the Gulf of Mexico, …) are children stored apart alongside admin-1/county subdivisions, using the same parent-listing + `>= 5` records + `1 ppm` bar.
+3. **Replacement of the five hardcoded North American sea boxes and permanent redirects.** The five hardcoded North American boxes (`SEA.ATL`, `SEA.PAC`, `SEA.GULF`, `SEA.CPA`, `SEA.ARC`) are replaced with Marine Regions `MRGID:` sea regions derived from `Intersect_EEZ_IHO_v5_20241010.zip` and GBIF offshore cells (`0027754-261118162104854`, DOI `10.15468/dl.wr3xvr`), dropping cells whose center lies on Natural Earth land so inland lakes and rivers (such as the Great Lakes and St. Lawrence) are not assigned to seas. Legacy PascalCase sea slugs redirect permanently and silently (`GulfOfMexico` -> `MRGID:4288`, `NorthAtlantic` -> `MRGID:1912`, `NorthPacific` -> `MRGID:1908`, `CentralPacific` -> `MRGID:1908`, `ArcticOcean` -> `MRGID:1906`) under both North America and `-world` modes ([regionCodesFromData](#regioncodesfromdata)). Because no VLIZ sea geometry is served to browsers, `Here` resolves land regions only.
+4. **Globalized distance-to-shore (`cmd/birdview-sea -world`).** `cmd/birdview-sea -world` indexes all Natural Earth 5.1.1 1:10m land and minor island polygons globally (removing the 30° W cutoff, with antimeridian and polar safety) and bands all eBird water cells in `world-offshore.sql` (`0027754-261118162104854`) into `< 10 km`, `10–30 km`, and `>= 30 km`, writing `data/world-sea-distance.tsv` so [openOceanSplit](#openoceansplit) (`Open ocean` / `Sea near shore`) works for all marine species worldwide.
+
+### Why
+
+Using `Intersect_EEZ_IHO_v5_20241010.zip` alone gives a complete CC BY 4.0 partition of all 101 IHO Sea Areas into 572 EEZ/High Seas units without touching `World_Seas_IHO_v3.zip` (CC BY-NC-SA 4.0). Keeping VLIZ geometry generator-only satisfies VLIZ's redistribution request completely and avoids exceeding the 200 KB gzipped `Here` boundary budget (`world-region-boundaries.json` is already 192 KB gzipped). Mirroring the `Country -> Admin-1` two-level split keeps `world.json` compact while giving pelagic birders both basin-level (`Gulf of Mexico`) and national/high-seas (`United States part of the Gulf of Mexico`, `High Seas of the Gulf of Mexico`) filtering.
+
+
 

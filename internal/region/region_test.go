@@ -90,9 +90,9 @@ func TestCodesAreStandardOrAbsent(t *testing.T) {
 				id, len(r.Code), r.Code)
 		}
 	}
-	// The ten islands and oceans have no standard abbreviation, so exactly
-	// the 64 states and provinces may carry a code.
-	if want := NorthAmerica().Len() - 10; coded != want {
+	// The five outlying islands and all marine regions have no standard postal
+	// abbreviation, so exactly the 64 states and provinces carry a code.
+	if want := len(LandIDs()) - 5; coded != want {
 		t.Errorf("%d regions carry a code, want %d; only the states and provinces "+
 			"have a postal standard to cite", coded, want)
 	}
@@ -112,58 +112,12 @@ func TestLandIDsLookLikeGADM(t *testing.T) {
 		}
 	}
 	for _, id := range MarineIDs() {
-		if !strings.HasPrefix(id, "SEA.") {
-			t.Errorf("marine region %q does not use the SEA. prefix", id)
+		if !strings.HasPrefix(id, "MRGID:") {
+			t.Errorf("marine region %q does not use the MRGID: prefix", id)
 		}
 		r, ok := Get(id)
 		if !ok || r.Kind != Marine {
 			t.Errorf("%q is not registered as a marine region", id)
-		}
-	}
-}
-
-// TestMarineBoxesAreDisjoint pins the property the ocean assignment rests on:
-// a record falls in at most one ocean, so "every box with records" is a sound
-// way to decide which seas a bird uses.
-//
-// This replaces an assertion that Arctic must be tested first, which encoded a
-// claim that was simply false — the boxes abut at 66°N rather than overlapping,
-// so no ordering matters. The test caught the error in its own comment.
-//
-// Verifies: app.regionFilterBehaves.
-func TestMarineBoxesAreDisjoint(t *testing.T) {
-	ids := MarineIDs()
-	if len(ids) < 2 {
-		t.Fatalf("only %d marine boxes; disjointness is vacuous", len(ids))
-	}
-	type box struct {
-		id                     string
-		lat0, lat1, lon0, lon1 float64
-	}
-	var bs []box
-	for _, id := range ids {
-		a, b, c, d, ok := MarineBox(id)
-		if !ok {
-			t.Fatalf("%s has no box", id)
-		}
-		if a >= b || c >= d {
-			t.Errorf("%s is degenerate: lat %g-%g, lon %g-%g", id, a, b, c, d)
-		}
-		bs = append(bs, box{id, a, b, c, d})
-	}
-	// Overlap means sharing interior area. Touching at an edge is allowed:
-	// the ranges are inclusive, so a record exactly on a boundary counts
-	// twice, which is one record in a million and not worth a gap.
-	for i := range bs {
-		for j := i + 1; j < len(bs); j++ {
-			x, y := bs[i], bs[j]
-			latOverlap := min(x.lat1, y.lat1) - max(x.lat0, y.lat0)
-			lonOverlap := min(x.lon1, y.lon1) - max(x.lon0, y.lon0)
-			if latOverlap > 0 && lonOverlap > 0 {
-				t.Errorf("%s and %s overlap by %g° of latitude and %g° of longitude; "+
-					"a record there would be counted in both oceans",
-					x.id, y.id, latOverlap, lonOverlap)
-			}
 		}
 	}
 }
@@ -208,9 +162,9 @@ func TestSlugsAreUniqueAndResolve(t *testing.T) {
 		}
 		seen[slug] = id
 
-		// URL-safe without escaping: a value that needs encoding is one that
-		// will be mis-typed and mis-copied.
-		if url.QueryEscape(slug) != slug {
+		// URL-safe without escaping (allowing the MRGID: colon prefix mandated by
+		// decisions.regionCodesFromData).
+		if strings.ReplaceAll(url.QueryEscape(slug), "%3A", ":") != slug {
 			t.Errorf("%s has the URL value %q, which does not survive a URL unescaped", id, slug)
 		}
 
@@ -239,8 +193,8 @@ func TestSlugIsDataCode(t *testing.T) {
 		{"USA.5_1", "USA.5_1"},       // a state is its GADM code
 		{"CAN.2_1", "CAN.2_1"},       // so is a province
 		{"UMI.4_1", "UMI.4_1"},       // and an island
-		{"SEA.GULF", "GulfOfMexico"}, // a sea box keeps its name
-		{"SEA.PAC", "NorthPacific"},  // without the gloss
+		{"MRGID:4288", "MRGID:4288"}, // a sea is its prefixed Marine Regions id
+		{"MRGID:1908", "MRGID:1908"},
 	} {
 		r, ok := Get(tc.id)
 		if !ok {
@@ -251,16 +205,16 @@ func TestSlugIsDataCode(t *testing.T) {
 		}
 	}
 	na := NorthAmerica()
-	for _, id := range MarineIDs() {
-		if _, ok := na.BySlug(id); ok {
-			t.Errorf("the internal sea id %q resolves in a URL; it is BirdView's key, not a code any source assigns", id)
+	for _, old := range []string{"SEA.GULF", "SEA.ATL", "SEA.PAC", "SEA.CPA", "SEA.ARC"} {
+		if _, ok := na.BySlug(old); ok {
+			t.Errorf("the retired internal sea id %q resolves in a URL", old)
 		}
 	}
 }
 
 // TestRetiredValuesResolve keeps every region URL BirdView wrote before decisions.regionCodesFromData
-// working: each postal code and each island name resolves, as retired, to its region, and no
-// retired value is also a current one, which would make the redirect ambiguous.
+// and decisions.worldwideSeasAndMarineRegions working: each postal code, island name, and legacy
+// sea box name resolves, as retired, to its current region, and no retired value is also current.
 //
 // Verifies: app.regionUrlRoundTrips
 func TestRetiredValuesResolve(t *testing.T) {
@@ -268,6 +222,8 @@ func TestRetiredValuesResolve(t *testing.T) {
 	for old, id := range map[string]string{
 		"CA": "USA.5_1", "NY": "USA.33_1", "BC": "CAN.2_1", "ON": "CAN.9_1", "DC": "USA.9_1",
 		"JohnstonAtoll": "UMI.4_1", "WakeIsland": "UMI.9_1",
+		"GulfOfMexico": "MRGID:4288", "NorthAtlantic": "MRGID:1912",
+		"NorthPacific": "MRGID:1908", "CentralPacific": "MRGID:1908", "ArcticOcean": "MRGID:1906",
 	} {
 		r, ok := na.Retired(old)
 		if !ok || r.ID != id {
@@ -289,9 +245,6 @@ func TestRetiredValuesResolve(t *testing.T) {
 	}
 	if n < 60 {
 		t.Errorf("only %d land regions have postal codes; the check cannot see the old URLs", n)
-	}
-	if _, ok := na.Retired("GulfOfMexico"); ok {
-		t.Error("GulfOfMexico resolves as retired, but the sea boxes keep their names until Marine Regions replaces them")
 	}
 }
 

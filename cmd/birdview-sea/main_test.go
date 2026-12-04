@@ -45,15 +45,20 @@ func TestMeasureBandsWaterRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := names{byKey: map[string]string{"1": "Calonectris borealis"}, byName: map[string]string{}}
-	bands, unmatched := measure(rows, shore, n)
+	bands, unmatched := measure(rows, shore, n, false)
 	if got := bands["Calonectris borealis"]; got != [3]int64{3, 5, 7} {
 		t.Errorf("Cory's Shearwater's bands are %v, want [3 5 7]", got)
 	}
 	if unmatched != 19 {
 		t.Errorf("%d records went unmatched, want 19", unmatched)
 	}
+	// Under -world, the cell outside the NA sea boxes (5.05 N, -57.05 W) is included too.
+	worldBands, _ := measure(rows, shore, n, true)
+	if got := worldBands["Calonectris borealis"]; got != [3]int64{3, 5, 24} {
+		t.Errorf("world Cory's Shearwater's bands are %v, want [3 5 24]", got)
+	}
 	var out bytes.Buffer
-	if err := write(&out, bands, "0025653-261023074918325", "10.15468/dl.4jngjn"); err != nil {
+	if err := write(&out, bands, "0025653-261023074918325", "10.15468/dl.4jngjn", false); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"doi:10.15468/dl.4jngjn", "scientific name\tunder 10 km\t10 to 30 km\t30 km or more\n",

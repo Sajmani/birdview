@@ -61,11 +61,11 @@ func (c *Catalog) Retired(v string) (Region, bool) {
 }
 
 // Len is how many top-level regions "every region" means: countries, states,
-// territories, and seas, excluding counties and admin-1 subdivisions inside them.
+// territories, and seas, excluding counties, admin-1, and EEZ/High Seas subdivisions inside them.
 func (c *Catalog) Len() int {
 	n := 0
 	for _, r := range c.all {
-		if r.Kind != County && r.Kind != Admin1 {
+		if r.Kind != County && r.Kind != Admin1 && r.Kind != SeaSub {
 			n++
 		}
 	}
@@ -96,12 +96,13 @@ func (c *Catalog) LandIDs() []string {
 	return out
 }
 
-// ChildrenOf lists a land region's subdivisions (counties in North America, or
-// admin-1 units worldwide), sorted by name then ID.
+// ChildrenOf lists a region's subdivisions (counties in North America, admin-1
+// units under countries worldwide, or EEZ/High Seas parts under IHO sea areas),
+// sorted by name then ID.
 func (c *Catalog) ChildrenOf(parent string) []Region {
 	var out []Region
 	for _, r := range c.all {
-		if (r.Kind == County || r.Kind == Admin1) && r.Parent == parent {
+		if (r.Kind == County || r.Kind == Admin1 || r.Kind == SeaSub) && r.Parent == parent {
 			out = append(out, r)
 		}
 	}
@@ -131,15 +132,19 @@ func (c *Catalog) Label(r Region) string {
 	return r.Name
 }
 
-// AddSubdivision registers a county or admin-1 subdivision under its parent
-// land region. Registering an identical entry twice is a no-op.
+// AddSubdivision registers a county, admin-1, or EEZ/High Seas subdivision under
+// its parent region. Registering an identical entry twice is a no-op.
 func (c *Catalog) AddSubdivision(id, name, parent string, kind Kind) error {
 	p, ok := c.all[parent]
-	if !ok || p.Kind != Land {
-		return fmt.Errorf("region: subdivision %s (%s) names %q, which is not a land region", id, name, parent)
+	wantParent := Land
+	if kind == SeaSub {
+		wantParent = Marine
+	}
+	if !ok || p.Kind != wantParent {
+		return fmt.Errorf("region: subdivision %s (%s) names %q, which is not a %s region", id, name, parent, wantParent)
 	}
 	if r, ok := c.all[id]; ok {
-		if r.Kind == kind && r.Parent == parent && (r.Name == name || kind == Admin1) {
+		if r.Kind == kind && r.Parent == parent && (r.Name == name || kind == Admin1 || kind == SeaSub) {
 			return nil
 		}
 		return fmt.Errorf("region: subdivision %s collides with region %s (%s)", id, r.ID, r.Name)
@@ -283,4 +288,77 @@ func LoadWorld(r io.Reader) (*Catalog, error) {
 		c.retired[old] = wR
 	}
 	return c, nil
+}
+
+// LoadWorldSeas extends a loaded worldwide Catalog with the Marine Regions IHO
+// Sea Areas and their EEZ/High Seas subdivisions from world-seas.tsv, and wires
+// permanent redirects from the five legacy North American sea box slugs
+// (decisions.worldwideSeasAndMarineRegions).
+func (c *Catalog) LoadWorldSeas(r io.Reader) error {
+	zoneSet := map[string]bool{}
+	for _, z := range c.zones {
+		zoneSet[z] = true
+	}
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	line := 0
+	for sc.Scan() {
+		line++
+		t := sc.Text()
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		f := strings.Split(t, "\t")
+		switch f[0] {
+		case "Z":
+			if len(f) < 2 || f[1] == "" {
+				return fmt.Errorf("world seas line %d: Z needs zone name", line)
+			}
+			if !zoneSet[f[1]] {
+				zoneSet[f[1]] = true
+				c.zones = append(c.zones, f[1])
+			}
+		case "M":
+			if len(f) < 4 {
+				return fmt.Errorf("world seas line %d: M needs 4 columns, got %d", line, len(f))
+			}
+			id, name, zone := f[1], f[2], f[3]
+			if id == "" || name == "" || !zoneSet[zone] {
+				return fmt.Errorf("world seas line %d: invalid M entry %q (%q)", line, id, zone)
+			}
+			if _, dup := c.all[id]; dup {
+				return fmt.Errorf("world seas line %d: duplicate ID %q", line, id)
+			}
+			rg := Region{ID: id, Name: name, Kind: Marine, zone: zone}
+			if other, dup := c.bySlug[rg.Slug()]; dup {
+				return fmt.Errorf("world seas line %d: %s and %s share slug %q", line, other.ID, rg.ID, rg.Slug())
+			}
+			c.all[id] = rg
+			c.bySlug[rg.Slug()] = rg
+		case "E":
+			if len(f) < 4 {
+				return fmt.Errorf("world seas line %d: E needs 4 columns, got %d", line, len(f))
+			}
+			parent, id, name := f[1], f[2], f[3]
+			if err := c.AddSubdivision(id, name, parent, SeaSub); err != nil {
+				return fmt.Errorf("world seas line %d: %w", line, err)
+			}
+		default:
+			return fmt.Errorf("world seas line %d: unknown record kind %q", line, f[0])
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return err
+	}
+	for old, targetID := range retiredSeaSlugs {
+		target, ok := c.all[targetID]
+		if !ok {
+			continue
+		}
+		if cur, dup := c.bySlug[old]; dup {
+			return fmt.Errorf("world seas: retired sea slug %q collides with current %s", old, cur.ID)
+		}
+		c.retired[old] = target
+	}
+	return nil
 }

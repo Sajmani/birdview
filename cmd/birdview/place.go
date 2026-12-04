@@ -304,7 +304,12 @@ func placeMatches(entries []placeEntry, query string) []placeEntry {
 	return out
 }
 
-func subParent(id string) (string, bool) {
+func subParent(cat *region.Catalog, id string) (string, bool) {
+	if cat != nil {
+		if rg, ok := cat.Get(id); ok && rg.Parent != "" {
+			return rg.Parent, true
+		}
+	}
 	if p, ok := region.CountyParent(id); ok {
 		return p, true
 	}
@@ -313,14 +318,14 @@ func subParent(id string) (string, bool) {
 
 // placeToggle returns the home page address with target toggled in region=,
 // applying parent/child replacement (decisions.placeControlUnifiesRegionsAndCounties,
-// decisions.worldwideRegionsAndBoundaries): choosing a county or admin-1 while
+// decisions.worldwideRegionsAndBoundaries): choosing a county, admin-1, or sea part while
 // its parent is selected replaces the parent; choosing a parent while any of
 // its subdivisions are selected replaces them; choosing a selected place removes
 // it, and removing the last returns to All. Any pending place= search query is dropped.
-func placeToggle(q url.Values, target string) template.URL {
+func placeToggle(cat *region.Catalog, q url.Values, target string) template.URL {
 	nq := cloneValues(q)
 	nq.Del("place")
-	tParent, tIsSub := subParent(target)
+	tParent, tIsSub := subParent(cat, target)
 	cur := nextValues(nq, "region")
 	var next []string
 	found := false
@@ -337,7 +342,7 @@ func placeToggle(q url.Values, target string) template.URL {
 			if tIsSub && v == tParent {
 				continue
 			}
-			if vParent, vIsSub := subParent(v); vIsSub && vParent == target {
+			if vParent, vIsSub := subParent(cat, v); vIsSub && vParent == target {
 				continue
 			}
 			filtered = append(filtered, v)
@@ -416,7 +421,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 		seenSel[rg.ID] = true
 		slug := rg.Slug()
 		parent := ""
-		if rg.Kind == region.County || rg.Kind == region.Admin1 {
+		if rg.Kind == region.County || rg.Kind == region.Admin1 || rg.Kind == region.SeaSub {
 			if st, ok := cat.Get(rg.Parent); ok {
 				parent = st.Slug()
 			}
@@ -427,7 +432,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 			Label: lbl,
 			Title: "Remove " + lbl,
 			On:    true,
-			URL:   placeToggle(q, slug),
+			URL:   placeToggle(cat, q, slug),
 		})
 	}
 
@@ -439,7 +444,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 				Label: rg.Name,
 				Title: rg.Code,
 				On:    opt.HasRegions && opt.Regions[rg.ID],
-				URL:   placeToggle(q, rg.Slug()),
+				URL:   placeToggle(cat, q, rg.Slug()),
 			})
 		}
 		rc.Groups = append(rc.Groups, grp)
@@ -487,7 +492,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 			ps.Matches = append(ps.Matches, nextChoice{
 				Label: e.Label,
 				On:    on,
-				URL:   placeToggle(q, e.Slug),
+				URL:   placeToggle(cat, q, e.Slug),
 			})
 		}
 	}

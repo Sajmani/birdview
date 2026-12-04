@@ -116,18 +116,25 @@ flowchart LR
     v_scientificname · *the name as published*
     n · *records*`"]
     OFFDL["`GBIF SQL download: offshore cells
-    *records with no GADM code; kept in fetched/*
+    *offshore-cells.sql (NA) and world-offshore.sql (global); kept in fetched/*
     ─────────────
-    datasetkey · *eBird only is read*
+    datasetkey · *eBird + iNaturalist (seas); eBird only (sea-distance)*
     lat10 · *the cell's latitude, in tenths*
     lon10 · *its longitude, in tenths*
+    month ·
     v_scientificname · *the name as published*
     specieskey · *GBIF's key for it*
     n · *records*`"]
+    MR["`Marine Regions EEZ × IHO v5
+    *VLIZ, doi:10.14284/699, CC BY 4.0; generator-only in fetched/*
+    ─────────────
+    MRGID, MarRegion ★ *572 EEZ/High Seas parts*
+    IHO_MRGID, IHO_Sea ★ *101 IHO Sea Areas*
+    polygons · *local cell assignment only; never served*`"]
     NE["`Natural Earth 1:10m land and minor islands
     *public domain; pinned by hash, fetched*
     ─────────────
-    polygons · *every one reaching west of 30° W*`"]
+    polygons · *global under -world / -seas; west of 30° W for NA*`"]
     BACK["`GBIF backbone API
     *live*
     ─────────────
@@ -231,13 +238,19 @@ flowchart LR
     body factor ★ *empty is 1*
     wingspan factor ★ *modeled wingspans only*
     status · *proposed or reviewed, with reviewer and date*`"]
-    SEADIST["`sea-distance.tsv
+    SEADIST["`sea-distance.tsv *(world-sea-distance.tsv under -world)*
     *eBird records on water, by distance from shore*
     ─────────────
     scientific name · *join key*
     under 10 km ★ *records*
     10 to 30 km ★ *records*
     30 km or more ★ *records*`"]
+    WSEAS["`world-seas.tsv + world-sea-presence.tsv.gz + world-seasub-presence.tsv.gz
+    *-seas: 101 IHO Sea Areas + 572 EEZ/High Seas parts*
+    ─────────────
+    MRGID id, name ★ *IHO Sea Area or EEZ/High Seas part*
+    parent IHO id · *two-level hierarchy*
+    sea:jan|…|dec ★ *counts by month*`"]
     COUNTIES["`county-presence/USA.33_1.tsv.gz *(world-admin1-presence/BRA.tsv.gz)*
     *one table per state or country, as region-presence.tsv*
     ─────────────
@@ -405,8 +418,13 @@ flowchart LR
   WREG -->|"-world: catalog"| S8
   HREV -->|"reviewed additions"| S5
   NREV -->|"neck ratios; head and body factors"| S4
-  OFFDL -->|"cells off land, in the sea boxes"| SEACMD
+  OFFDL -->|"cells off land (world-offshore.sql)"| SEACMD
+  OFFDL -->|"offshore cells (-seas)"| REGIONSCMD
+  MR -->|"IHO Sea Areas & EEZ/High Seas polygons (-seas)"| REGIONSCMD
   NE -->|"on land? distance to shore"| SEACMD
+  NE -->|"drop inland/shoreline cells (-seas)"| REGIONSCMD
+  REGIONSCMD --> WSEAS
+  WSEAS -->|"101 IHO seas into world.json; 572 EEZ/High Seas parts apart"| S8
   GT -->|"species key to AviList name"| SEACMD
   SEACMD --> SEADIST
   SEADIST -->|"with land counts: 25% beyond 10 km,
