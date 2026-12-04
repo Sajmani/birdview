@@ -337,10 +337,27 @@ func TestWorldAdmin2OnDemandAndThreeLevelToggle(t *testing.T) {
 	if got := string(placeToggle(s.regions, url.Values{"region": {"USA.33.24_1", "BRA.25_1"}}, "USA")); got != "/?region=BRA.25_1&region=USA" {
 		t.Errorf("Kings+SP -> USA = %q, want /?region=BRA.25_1&region=USA", got)
 	}
-	// 3. On-demand county request returns 200 with Kings, NY heading and bounded LRU cache.
+	// 3. On-demand county request returns 200 with Kings, NY in both the page heading
+	// and the Place control summary, and respects the bounded LRU cache.
 	code, body := get(t, s, "/?region=USA.33.24_1")
-	if code != http.StatusOK || !strings.Contains(body, "Kings, NY") {
-		t.Fatalf("GET /?region=USA.33.24_1 = %d, missing Kings, NY", code)
+	if code != http.StatusOK {
+		t.Fatalf("GET /?region=USA.33.24_1 = %d, want 200", code)
+	}
+	if !strings.Contains(body, "Showing birds in Kings, NY") {
+		t.Errorf("GET /?region=USA.33.24_1 heading missing 'Showing birds in Kings, NY'")
+	}
+	pbox := html.UnescapeString(box(t, body, "Place"))
+	if !strings.Contains(pbox, `<summary><b>Place</b> Kings, NY</summary>`) {
+		t.Errorf("GET /?region=USA.33.24_1 Place control label missing Kings, NY")
+	}
+	// Mixing an admin-2 county with admin-1 states includes all three in heading and Place label.
+	_, mixed := get(t, s, "/?region=USA.33.24_1&region=USA.2_1&region=USA.3_1")
+	wantMixed := "Alaska, United States; Arizona, United States; or Kings, NY"
+	if !strings.Contains(mixed, "Showing birds in "+wantMixed) {
+		t.Errorf("mixed admin-1 + admin-2 heading missing %q", wantMixed)
+	}
+	if !strings.Contains(html.UnescapeString(box(t, mixed, "Place")), `<summary><b>Place</b> `+wantMixed+`</summary>`) {
+		t.Errorf("mixed admin-1 + admin-2 Place label missing %q", wantMixed)
 	}
 	// Trigger > admin2CacheMax distinct states to verify LRU eviction bounds cache size.
 	for _, cid := range []string{

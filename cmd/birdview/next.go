@@ -1213,17 +1213,21 @@ func nextList(names []string) string {
 func (s *server) regionNames(sel map[string]bool) []string {
 	cat := s.regions
 	var out []string
+	var visit func(parentID string)
+	visit = func(parentID string) {
+		for _, c := range cat.ChildrenOf(parentID) {
+			if sel[c.ID] {
+				out = append(out, cat.Label(c))
+			}
+			visit(c.ID)
+		}
+	}
 	for _, z := range cat.Zones() {
 		for _, rg := range cat.InZone(z) {
 			if sel[rg.ID] {
 				out = append(out, rg.Name)
 			}
-			// A chosen county or admin-1 subdivision follows its parent.
-			for _, c := range cat.ChildrenOf(rg.ID) {
-				if sel[c.ID] {
-					out = append(out, cat.Label(c))
-				}
-			}
+			visit(rg.ID)
 		}
 	}
 	return out
