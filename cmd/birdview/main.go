@@ -334,7 +334,7 @@ func (s *server) revalidated(h http.Handler) http.Handler {
 			h.ServeHTTP(w, r)
 			return
 		}
-		sum := sha256.Sum256([]byte(s.build + "\x00" + r.Method + "\x00" + r.URL.RequestURI()))
+		sum := sha256.Sum256([]byte(s.build + "\x00" + s.revision + "\x00" + s.feedback + "\x00" + r.Method + "\x00" + r.URL.RequestURI()))
 		etag := `"` + hex.EncodeToString(sum[:16]) + `"`
 		w.Header().Set("ETag", etag)
 		w.Header().Set("Cache-Control", "no-cache")
