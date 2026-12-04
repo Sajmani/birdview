@@ -132,13 +132,19 @@
       <div class="seg" role="group" aria-label="{{.Label}}">{{if .AllURL}}<a class="btn{{if .AllOn}} on{{end}}" href="{{.AllURL}}" rel="nofollow"{{if .AllOn}} aria-current="true"{{end}}>All</a>{{end}}{{range .Groups}}{{range .Choices}}<a class="btn{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"{{with .Title}} title="{{.}}"{{end}}{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}{{end}}</div>
       {{else}}
       {{with .Note}}<p class="hint">{{.}}</p>{{end}}
-      {{if or .AllURL .HereURL}}<div class="popgroup">{{if .AllURL}}<a class="btn{{if .AllOn}} on{{end}}" href="{{.AllURL}}" rel="nofollow">All</a>{{end}}
+      {{if or .AllURL .HereURL}}<div class="popgroup">{{if .WorldBrowse}}{{if .HereURL}}<button type="button" class="btn here act" aria-disabled="true"
+          data-template="{{.HereURL}}" data-boundaries="{{.Boundaries}}"{{with .CountyBoundaries}} data-county-boundaries="{{.}}"{{end}}
+          title="Here needs JavaScript and permission to use your location">Here</button>{{end}}{{if .AllOn}}<span class="chipwrap"><a class="btn on" href="{{.AllURL}}" rel="nofollow">{{.AllLabel}}</a><details class="subdrop" name="subdrop" data-sub="WORLD"><summary class="btn on subtrig" title="Browse countries, territories, and seas" aria-label="Browse countries, territories, and seas">&#9662;</summary><div class="subpop">{{range .Groups}}{{with .Name}}<span class="lbl">{{.}}</span>{{end}}{{range .Choices}}{{template "choice" .}}{{end}}{{end}}</div></details></span>{{else}}<details class="subdrop parentchip" name="subdrop" data-sub="WORLD"><summary class="btn subbtn" title="Browse countries, territories, and seas">{{.AllLabel}}</summary><div class="subpop"><a class="btn suball" href="{{.AllURL}}" rel="nofollow">All of World</a>{{range .Groups}}{{with .Name}}<span class="lbl">{{.}}</span>{{end}}{{range .Choices}}{{template "choice" .}}{{end}}{{end}}</div></details>{{end}}{{else}}{{if .AllURL}}<a class="btn{{if .AllOn}} on{{end}}" href="{{.AllURL}}" rel="nofollow">All</a>{{end}}
         {{if .HereURL}}{{/* here.js finds the reader's region in the browser and
              asks for this address with it, as choosing it by hand would
              (product.hereSelectsLocalRegion, product.locationStaysInBrowser). */}}<button type="button" class="btn here act" aria-disabled="true"
           data-template="{{.HereURL}}" data-boundaries="{{.Boundaries}}"{{with .CountyBoundaries}} data-county-boundaries="{{.}}"{{end}}
-          title="Here needs JavaScript and permission to use your location">Here</button>{{end}}
-        {{range .Selected}}{{template "choice" .}}
+          title="Here needs JavaScript and permission to use your location">Here</button>{{end}}{{end}}
+        {{range .Parents}}<details class="subdrop parentchip" name="subdrop" data-sub="{{.ID}}">
+          <summary class="btn subbtn" title="{{.Title}}">{{.Label}}</summary>
+          <div class="subpop">{{if .AllURL}}<a class="btn suball" href="{{.AllURL}}" rel="nofollow">{{.AllName}}</a>{{end}}{{range .Choices}}<a class="btn{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"{{with .Title}} title="{{.}}"{{end}}>{{.Label}}</a>{{end}}</div>
+        </details>{{end}}
+        {{range .Selected}}{{if .Sub}}<span class="chipwrap"><a class="btn on" href="{{.URL}}" rel="nofollow" title="{{.Title}}">{{.Label}}</a><details class="subdrop" name="subdrop" data-sub="{{.Sub.ID}}"><summary class="btn on subtrig" title="{{.Sub.Title}}" aria-label="{{.Sub.Title}}">&#9662;</summary><div class="subpop">{{range .Sub.Choices}}<a class="btn{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"{{with .Title}} title="{{.}}"{{end}}>{{.Label}}</a>{{end}}</div></details></span>{{else}}{{template "choice" .}}{{end}}
         {{end}}{{if .HereURL}}<span class="herestatus" role="status" aria-live="polite"></span>{{end}}</div>{{end}}
       {{with .Place}}
       <form class="placesearch" action="/" method="get">
@@ -160,6 +166,7 @@
         <div class="popgroup{{if .NoRule}} norule{{end}}">{{range .Choices}}{{template "choice" .}}
         {{end}}</div>
       {{end}}</div>
+      {{else if .WorldBrowse}}{{/* Groups already live inside the World chip's dropdown above. */}}
       {{else if .BrowseLabel}}<details class="browse">
         <summary>{{.BrowseLabel}}</summary>
         {{range .Groups}}
@@ -251,7 +258,8 @@
 {{/* What the histogram counts, then what is drawn below it. The histogram counts every bird the
      settings match, whatever is drawn, so that any tier can be reached from it; under Pinned only it
      counts the pinned birds (product.nextView). */}}
-<p class="shownline"><span class="shown">{{.OrderLabel}} distribution of {{if eq .Show "pinned"}}{{.Count}} pinned {{if eq .Count 1}}bird{{else}}birds{{end}}{{else}}{{if ne .Count 1}}all {{end}}{{.Count}} {{if eq .Count 1}}bird{{else}}birds{{end}}{{if and (ne .Show "all") .MoreURL}}, showing the first {{.First}}{{with .AddedPast}}, plus {{.}} {{if eq . 1}}pin{{else}}pins{{end}}{{end}}{{end}}{{end}}</span></p>
+<p class="shownline"><span class="shown">{{.OrderLabel}} distribution of {{if eq .Show "pinned"}}{{.Count}} pinned {{if eq .Count 1}}bird{{else}}birds{{end}}{{else}}{{if ne .Count 1}}all {{end}}{{.Count}} {{if eq .Count 1}}bird{{else}}birds{{end}}{{with .Pager}}, showing {{.From}}&ndash;{{.To}} (page {{.Page}} of {{.TotalPages}}){{else}}{{if and (ne .Show "all") .MoreURL}}, showing the first {{.First}}{{with .AddedPast}}, plus {{.}} {{if eq . 1}}pin{{else}}pins{{end}}{{end}}{{end}}{{end}}{{end}}</span></p>
+{{with .Pager}}{{template "pager" .}}{{end}}
 {{if .Tiles}}
 <div class="tiles">
   {{range .Items}}{{if .Tile}}{{template "tile" .Tile}}{{else if .Group}}<h3 class="tierhd pinhd" id="pinned-birds"><span class="tier">Pinned</span>
@@ -261,6 +269,7 @@
     <span class="n">{{.Count}} {{if eq .Count 1}}bird{{else}}birds{{end}}</span>{{end}}
     <a class="totop" href="#top">back to top</a></h3>{{else}}<p class="gap">{{.Hidden}} {{if eq .Hidden 1}}bird{{else}}birds{{end}} hidden — <a href="{{$.MoreURL}}" rel="nofollow">Show all</a></p>{{end}}{{end}}
 </div>
+{{with .Pager}}{{template "pager" .}}{{end}}
 {{else if .PinnedOnly}}
 <p class="empty">No birds are pinned yet. Find a bird above to pin it, or <a href="{{.ShowFirstURL}}" rel="nofollow">show the birds the settings match</a>.</p>
 {{else}}
@@ -420,6 +429,11 @@
       ctls.forEach(function (d) {
         if (d.getAttribute("data-ctl") === saved.ctl) d.open = true;
       });
+      if (saved.sub) {
+        document.querySelectorAll("details.subdrop[data-sub]").forEach(function (d) {
+          if (d.getAttribute("data-sub") === saved.sub) d.open = true;
+        });
+      }
       if (!location.hash) window.scrollTo(0, saved.y || 0);
     }
   } catch (e) {
@@ -452,9 +466,12 @@
   line.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest(".pop a, .pop button.here");
     if (!a) return;
+    var sub = a.closest && a.closest("details.subdrop");
     try {
       sessionStorage.setItem(KEY, JSON.stringify({
-        ctl: a.closest("details.ctl").getAttribute("data-ctl"), y: window.scrollY }));
+        ctl: a.closest("details.ctl").getAttribute("data-ctl"),
+        sub: sub ? sub.getAttribute("data-sub") : "",
+        y: window.scrollY }));
     } catch (e) { /* as above */ }
   });
 })();
@@ -465,3 +482,6 @@
 {{/* One choice in a setting's popover: a family as its badge, anything else as a button. */}}
 {{define "choice"}}{{if .Color}}<a class="chip{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"
   style="background:{{.Color}};color:{{.TextColor}};border-color:{{.Color}}">{{.Label}}<em>{{.Title}}</em></a>{{else}}<a class="btn{{if .On}} on{{end}}{{if .Now}} act{{end}}" href="{{.URL}}" rel="nofollow"{{with .Title}} title="{{.}}"{{end}}{{if .Now}} data-now{{end}}>{{.Label}}</a>{{end}}{{end}}
+
+{{/* Pagination bar above and below large lists (decisions.paginatedLargeViews). */}}
+{{define "pager"}}<nav class="pager" aria-label="Pages">{{if .PrevURL}}<a class="btn" href="{{.PrevURL}}" rel="nofollow">&larr; Previous</a>{{else}}<span class="btn disabled" aria-disabled="true">&larr; Previous</span>{{end}}{{range .Links}}{{if eq .Num 0}}<span class="pdot" aria-hidden="true">&hellip;</span>{{else if .On}}<span class="btn on" aria-current="page">{{.Num}}</span>{{else}}<a class="btn" href="{{.URL}}" rel="nofollow">{{.Num}}</a>{{end}}{{end}}{{if .NextURL}}<a class="btn" href="{{.NextURL}}" rel="nofollow">Next &rarr;</a>{{else}}<span class="btn disabled" aria-disabled="true">Next &rarr;</span>{{end}}</nav>{{end}}

@@ -67,6 +67,20 @@ type nextChoice struct {
 	// Now marks Month's Now, whose month=now here.js replaces with the
 	// browser's month.
 	Now bool
+	// Sub attaches a subregion drill-down disclosure to a selected Place chip
+	// when that region has subdivisions (decisions.placeChipSubregionDrilldown).
+	Sub *nextSubMenu
+}
+
+// nextSubMenu is a subregion drill-down disclosure attached to a selected Place
+// chip or a parent control chip (decisions.placeChipSubregionDrilldown).
+type nextSubMenu struct {
+	ID      string       // region slug, used to reopen the disclosure across clicks
+	Label   string       // parent control label (e.g. "United States (2)")
+	Title   string       // tooltip / aria-label
+	AllURL  template.URL // non-empty on parent control chips: "All of <name>"
+	AllName string       // e.g. "All of United States"
+	Choices []nextChoice // direct children of this region
 }
 
 // nextChoiceGroup is a labeled run of choices, such as the regions of one zone.
@@ -94,8 +108,12 @@ type nextControl struct {
 	Groups []nextChoiceGroup
 	// AllURL returns this setting to all; empty for a setting that cannot be all or that offers
 	// All among its choices. AllOn marks it when the setting is all.
-	AllURL template.URL
-	AllOn  bool
+	AllURL   template.URL
+	AllOn    bool
+	AllLabel string // optional label for AllURL (defaults to "All"; "World" under -world)
+	// WorldBrowse moves Groups into a split dropdown on the World chip right after Here
+	// instead of a separate Browse disclosure below the search box.
+	WorldBrowse bool
 	// Leads draws each group's Lead in a column, so the rule after it and the choices start
 	// at the same place on every line; Habitat only.
 	Leads bool
@@ -109,6 +127,10 @@ type nextControl struct {
 	HereURL, Boundaries, CountyBoundaries string
 	// Open starts the setting's <details> open (used when a no-JS place= search ran).
 	Open bool
+	// Parents holds ancestor dropdown control chips for selected subdivisions
+	// so readers can multi-select siblings or return to "All of <parent>"
+	// (decisions.placeChipSubregionDrilldown).
+	Parents []nextSubMenu
 	// Selected holds the currently chosen places as removable chips at the top
 	// of the Place popover.
 	Selected []nextChoice
@@ -194,6 +216,9 @@ type nextData struct {
 	AddedPast int
 	// PinnedOnly is set when only pinned birds are shown (show=pinned).
 	PinnedOnly bool
+	// Pager is non-nil when a large view (> maxUnpaged birds) is paginated
+	// into pages of pageSize birds (decisions.paginatedLargeViews).
+	Pager *nextPager
 	// HereNowURL is the welcome line's "the birds around you now": this
 	// address with #here-and-now, which here.js
 	// answers by going to HereNowTemplate with the reader's region and the
@@ -305,9 +330,84 @@ func leavePinnedOnly(q url.Values) {
 	}
 }
 
+// Pagination limits for large views (decisions.paginatedLargeViews). Views up
+// to maxUnpaged birds render on one page (all of North America fits unpaged);
+// larger views paginate into pages of pageSize birds.
+const (
+	maxUnpaged = 1200
+	pageSize   = 500
+)
+
+type nextPager struct {
+	Page       int
+	TotalPages int
+	From       int
+	To         int
+	PrevURL    template.URL
+	NextURL    template.URL
+	Links      []nextPageLink
+}
+
+type nextPageLink struct {
+	Num int // 0 renders as an ellipsis gap
+	On  bool
+	URL template.URL
+}
+
+func nextPageURL(q url.Values, show string, pageNum int) template.URL {
+	nq := cloneValues(q)
+	if show != "" {
+		nq.Set("show", show)
+	}
+	if pageNum <= 1 {
+		nq.Del("page")
+	} else {
+		nq.Set("page", strconv.Itoa(pageNum))
+	}
+	return nextURL(nq)
+}
+
+func buildPager(q url.Values, pageNum, totalPages, from, to int) *nextPager {
+	p := &nextPager{
+		Page:       pageNum,
+		TotalPages: totalPages,
+		From:       from,
+		To:         to,
+	}
+	if pageNum > 1 {
+		p.PrevURL = nextPageURL(q, "", pageNum-1)
+	}
+	if pageNum < totalPages {
+		p.NextURL = nextPageURL(q, "", pageNum+1)
+	}
+	// Compact window: first, last, and pageNum ± 2, with ellipsis gaps (Num == 0).
+	showNum := func(n int) bool {
+		return n == 1 || n == totalPages || (n >= pageNum-2 && n <= pageNum+2)
+	}
+	prev := 0
+	for n := 1; n <= totalPages; n++ {
+		if !showNum(n) {
+			continue
+		}
+		if prev > 0 && n > prev+1 {
+			p.Links = append(p.Links, nextPageLink{Num: 0})
+		}
+		p.Links = append(p.Links, nextPageLink{
+			Num: n,
+			On:  n == pageNum,
+			URL: nextPageURL(q, "", n),
+		})
+		prev = n
+	}
+	return p
+}
+
 // nextSet is the address with key set to v, or removed when v is empty.
 func nextSet(q url.Values, key, v string, drop ...string) template.URL {
 	q = cloneValues(q)
+	if key != "page" {
+		q.Del("page")
+	}
 	if v == "" {
 		q.Del(key)
 	} else {
@@ -705,7 +805,7 @@ func (s *server) nextPage(r *http.Request) nextData {
 	after := 0
 	page.Show, page.Cap = mode, strconv.Itoa(capN)
 	for _, k := range sortedKeys(q) {
-		if k == "show" || k == "bird" || k == "align" || k == "spread" || k == "shift" || k == "drag" {
+		if k == "show" || k == "page" || k == "bird" || k == "align" || k == "spread" || k == "shift" || k == "drag" {
 			continue
 		}
 		for _, v := range q[k] {
@@ -726,9 +826,40 @@ func (s *server) nextPage(r *http.Request) nextData {
 		}
 	}
 	if mode != "first" {
-		for _, sp := range base {
+		if !pinnedOnly && len(base) > maxUnpaged {
+			totalPages := (len(base) + pageSize - 1) / pageSize
+			p, _ := strconv.Atoi(q.Get("page"))
+			if p < 1 {
+				p = 1
+			} else if p > totalPages {
+				p = totalPages
+			}
+			start := (p - 1) * pageSize
+			end := min(start+pageSize, len(base))
+			for _, sp := range base[start:end] {
+				picks = append(picks, pick{sp: sp})
+			}
+			page.Pager = buildPager(q, p, totalPages, start+1, end)
+		} else {
+			for _, sp := range base {
+				picks = append(picks, pick{sp: sp})
+			}
+		}
+	} else if capN > maxUnpaged && len(base) > maxUnpaged {
+		capped := base[:min(capN, len(base))]
+		totalPages := (len(capped) + pageSize - 1) / pageSize
+		p, _ := strconv.Atoi(q.Get("page"))
+		if p < 1 {
+			p = 1
+		} else if p > totalPages {
+			p = totalPages
+		}
+		start := (p - 1) * pageSize
+		end := min(start+pageSize, len(capped))
+		for _, sp := range capped[start:end] {
 			picks = append(picks, pick{sp: sp})
 		}
+		page.Pager = buildPager(q, p, totalPages, start+1, end)
 	} else {
 		gap := 0
 		for i, sp := range base {
@@ -781,13 +912,19 @@ func (s *server) nextPage(r *http.Request) nextData {
 	}
 
 	// One scale: every bird shown is drawn to the longest and widest of them.
+	// When paginated, compute the reference over the full matched set so birds
+	// across pages remain directly comparable (decisions.paginatedLargeViews).
 	shown := make([]*dataset.Species, 0, len(picks))
 	masses := make([]float64, 0, len(picks))
 	for _, pk := range picks {
 		shown = append(shown, pk.sp)
 		masses = append(masses, pk.sp.Mass.Value)
 	}
-	refLen, refSpan := view.Reference(shown)
+	refSet := shown
+	if page.Pager != nil && len(base) > 0 {
+		refSet = base
+	}
+	refLen, refSpan := view.Reference(refSet)
 	u := unitsFor(opt.Metric3, masses...)
 	if overlayMode {
 		page.Overlay = s.buildOverlay(q, shown, keep["pin"], opt, u)
@@ -837,12 +974,28 @@ func (s *server) nextPage(r *http.Request) nextData {
 		if rev {
 			slices.Reverse(bars)
 		}
+		tierFirstIdx := make([]int, len(secs))
+		for i := range tierFirstIdx {
+			tierFirstIdx[i] = -1
+		}
+		for i, sp := range base {
+			t := tierOf[sp]
+			if tierFirstIdx[t] < 0 {
+				tierFirstIdx[t] = i
+			}
+		}
 		for _, b := range bars {
 			nb := nextBar{histBar: b}
 			if !b.Empty {
-				nb.URL = template.URL("#" + nextTierAnchor(b.Index))
+				anchor := template.URL("#" + nextTierAnchor(b.Index))
+				nb.URL = anchor
 				if !page.Tiers[b.Index-1].Drawn {
-					nb.URL = page.ShowAllURL + nb.URL
+					if len(base) > maxUnpaged && tierFirstIdx[b.Index-1] >= 0 {
+						tp := tierFirstIdx[b.Index-1]/pageSize + 1
+						nb.URL = nextPageURL(q, "all", tp) + anchor
+					} else {
+						nb.URL = page.ShowAllURL + anchor
+					}
 				}
 			}
 			page.Histogram = append(page.Histogram, nb)

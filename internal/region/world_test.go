@@ -136,4 +136,23 @@ func TestWorldCatalogInvariants(t *testing.T) {
 			t.Errorf("world catalog Retired(%q) = (%v, %v), want %s", old, got, ok, want.ID)
 		}
 	}
+
+	// Three-level Country -> Admin1 -> County hierarchy (decisions.worldwideAdmin2OnDemand).
+	if err := cat.AddSubdivision("USA.33.24_1", "Kings", "USA.33_1", region.County); err != nil {
+		t.Fatalf("AddSubdivision(Kings, NY) under -world: %v", err)
+	}
+	kings, ok := cat.Get("USA.33.24_1")
+	if !ok || kings.Kind != region.County || kings.Parent != "USA.33_1" {
+		t.Fatalf("Kings = %+v (%v), want County under USA.33_1", kings, ok)
+	}
+	if lbl := cat.Label(kings); lbl != "Kings, NY" {
+		t.Errorf("Label(Kings) = %q, want %q", lbl, "Kings, NY")
+	}
+	anc := cat.Ancestors("USA.33.24_1")
+	if len(anc) != 2 || anc[0] != "USA.33_1" || anc[1] != "USA" {
+		t.Errorf("Ancestors(USA.33.24_1) = %v, want [USA.33_1 USA]", anc)
+	}
+	if !cat.IsDescendant("USA.33.24_1", "USA") || !cat.IsDescendant("USA.33.24_1", "USA.33_1") || cat.IsDescendant("USA.33.24_1", "CAN") {
+		t.Errorf("IsDescendant checks failed for USA.33.24_1")
+	}
 }

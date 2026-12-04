@@ -17,6 +17,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -149,8 +150,8 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 	if !strings.Contains(tiles, ds.Species[0].Name(dataset.LocaleNA)) {
 		t.Errorf("filtered /?region=BRA.25_1 missing %s", ds.Species[0].Name(dataset.LocaleNA))
 	}
-	if !strings.Contains(home, "Browse countries and territories") {
-		t.Errorf("world home page missing \"Browse countries and territories\"")
+	if !strings.Contains(home, `title="Browse countries, territories, and seas"`) || !strings.Contains(home, "World (1)") {
+		t.Errorf("world home page missing World (1) chip with browse dropdown")
 	}
 	detail := mustGet(t, s, "/species/"+ds.Species[0].ID)
 	if !strings.Contains(detail, "United States 2/2") {
@@ -199,7 +200,7 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 		if err := json.Unmarshal([]byte(html.UnescapeString(string(m[1]))), &res); err != nil {
 			t.Fatalf("reading the place probe: %v", err)
 		}
-		foundRe := regexp.MustCompile(`<div class="placefinds"[^>]*>(?s:(.*?))</div>\s*<details class="browse">`)
+		foundRe := regexp.MustCompile(`<div class="placefinds"[^>]*>(?s:(.*?))</div>\s*(?:<details class="browse">|</div>)`)
 		pRe := regexp.MustCompile(`<p class="found"><a class="findclose"[^>]*>&times;</a>([^<]*)</p>`)
 		aRe := regexp.MustCompile(`<a class="(btn(?: on)?)" href="([^"]*)"[^>]*>([^<]*)</a>`)
 		for _, r := range res.Typed {
@@ -229,20 +230,20 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 		}
 	})
 
-	// 5b. Two-stage Here geolocation in Chrome across global coordinates.
+	// 5b. Two- and three-stage Here geolocation in Chrome across global coordinates.
 	const start = "/?by=mass&month=May"
 	for _, tc := range []struct {
 		name           string
 		frag           string
 		wantLanding    string
-		wantStage2File string
+		wantStageFiles []string
 		leaks          []string
 	}{
-		{"Brooklyn NY", "#probe=1&click=40.6501,-73.9496", "/?by=mass&month=May&region=USA.33_1", s.countyBoundaryPrefix + "USA.json", []string{"40.65", "73.94"}},
-		{"São Paulo BRA", "#probe=1&click=-23.5505,-46.6333", "/?by=mass&month=May&region=BRA.25_1", s.countyBoundaryPrefix + "BRA.json", []string{"23.55", "46.63"}},
-		{"London UK", "#probe=1&click=51.5074,-0.1278", "/?by=mass&month=May&region=GBR.1_1", s.countyBoundaryPrefix + "GBR.json", []string{"51.50", "0.12"}},
-		{"Cayenne GUF", "#probe=1&click=4.9224,-52.3135", "/?by=mass&month=May&region=GUF", "", []string{"4.92", "52.31"}},
-		{"Singapore SGP", "#probe=1&click=1.3521,103.8198", "/?by=mass&month=May&region=SGP", "", []string{"1.35", "103.81"}},
+		{"Brooklyn NY (3-stage county)", "#probe=1&click=40.6501,-73.9496", "/?by=mass&month=May&region=USA.33.24_1", []string{s.countyBoundaryPrefix + "USA.json", s.countyBoundaryPrefix + "USA.33_1.json"}, []string{"40.65", "73.94"}},
+		{"São Paulo BRA", "#probe=1&click=-23.5505,-46.6333", "/?by=mass&month=May&region=BRA.25_1", []string{s.countyBoundaryPrefix + "BRA.json"}, []string{"23.55", "46.63"}},
+		{"London UK", "#probe=1&click=51.5074,-0.1278", "/?by=mass&month=May&region=GBR.1_1", []string{s.countyBoundaryPrefix + "GBR.json"}, []string{"51.50", "0.12"}},
+		{"Cayenne GUF", "#probe=1&click=4.9224,-52.3135", "/?by=mass&month=May&region=GUF", nil, []string{"4.92", "52.31"}},
+		{"Singapore SGP", "#probe=1&click=1.3521,103.8198", "/?by=mass&month=May&region=SGP", nil, []string{"1.35", "103.81"}},
 	} {
 		t.Run("Here/"+tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -301,13 +302,169 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 			if len(pages) < 2 || pages[1] != tc.wantLanding {
 				t.Errorf("navigated to pages %v, want %s after %s", pages, tc.wantLanding, start)
 			}
-			if tc.wantStage2File == "" {
-				if len(stage2) != 0 {
-					t.Errorf("fetched stage-2 boundaries %v, want none", stage2)
-				}
-			} else if len(stage2) != 1 || stage2[0] != tc.wantStage2File {
-				t.Errorf("fetched stage-2 boundaries %v, want [%s]", stage2, tc.wantStage2File)
+			if !slices.Equal(stage2, tc.wantStageFiles) {
+				t.Errorf("fetched stage-2/3 boundaries %v, want %v", stage2, tc.wantStageFiles)
 			}
 		})
+	}
+}
+
+// TestWorldAdmin2OnDemandAndThreeLevelToggle asserts decisions.worldwideAdmin2OnDemand:
+// US/Canada counties work under -world via on-demand bounded-LRU loading, support
+// 3-level ancestor/descendant replacement in Place search, and serve Stage-3 boundaries.
+func TestWorldAdmin2OnDemandAndThreeLevelToggle(t *testing.T) {
+	ds := realDataset(t)
+	s, err := newWorldServer(ds, nil)
+	if err != nil {
+		t.Fatalf("newWorldServer: %v", err)
+	}
+	if s.counties == nil || s.counties.admin2 == nil {
+		t.Fatal("world server did not attach on-demand admin2Store")
+	}
+	// 1. Place search finds Kings, NY under -world.
+	entries := s.placeEntries()
+	hits := placeMatches(entries, "kings ny")
+	if len(hits) == 0 || hits[0].Slug != "USA.33.24_1" || hits[0].Label != "Kings, NY" {
+		t.Fatalf("placeMatches('kings ny') = %v, want Kings, NY (USA.33.24_1) first", hits[:min(3, len(hits))])
+	}
+	// 2. Three-level ancestor/descendant replacement: USA <-> USA.33_1 <-> USA.33.24_1.
+	if got := string(placeToggle(s.regions, url.Values{"region": {"USA"}}, "USA.33.24_1")); got != "/?region=USA.33.24_1" {
+		t.Errorf("USA -> Kings, NY = %q, want /?region=USA.33.24_1", got)
+	}
+	if got := string(placeToggle(s.regions, url.Values{"region": {"USA.33_1"}}, "USA.33.24_1")); got != "/?region=USA.33.24_1" {
+		t.Errorf("NY -> Kings, NY = %q, want /?region=USA.33.24_1", got)
+	}
+	if got := string(placeToggle(s.regions, url.Values{"region": {"USA.33.24_1", "BRA.25_1"}}, "USA")); got != "/?region=BRA.25_1&region=USA" {
+		t.Errorf("Kings+SP -> USA = %q, want /?region=BRA.25_1&region=USA", got)
+	}
+	// 3. On-demand county request returns 200 with Kings, NY heading and bounded LRU cache.
+	code, body := get(t, s, "/?region=USA.33.24_1")
+	if code != http.StatusOK || !strings.Contains(body, "Kings, NY") {
+		t.Fatalf("GET /?region=USA.33.24_1 = %d, missing Kings, NY", code)
+	}
+	// Trigger > admin2CacheMax distinct states to verify LRU eviction bounds cache size.
+	for _, cid := range []string{
+		"USA.1.1_1", "USA.2.1_1", "USA.3.1_1", "USA.4.1_1", "USA.5.1_1",
+		"USA.6.1_1", "USA.7.1_1", "USA.8.1_1", "USA.10.1_1", "USA.11.1_1",
+	} {
+		s.counties.county(cid)
+	}
+	s.counties.admin2.mu.Lock()
+	cached := s.counties.admin2.order.Len()
+	s.counties.admin2.mu.Unlock()
+	if cached > admin2CacheMax {
+		t.Errorf("admin2 LRU cache holds %d states, exceeds cap %d", cached, admin2CacheMax)
+	}
+	// 4. Stage-3 county boundary endpoint serves USA.33_1.json under -world.
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, s.countyBoundaryPrefix+"USA.33_1.json", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "USA.33.24_1") {
+		t.Errorf("GET %sUSA.33_1.json = %d, want 200 containing USA.33.24_1", s.countyBoundaryPrefix, w.Code)
+	}
+}
+
+// TestPlaceChipSubregionDrilldown asserts decisions.placeChipSubregionDrilldown:
+// selected place chips with subdivisions carry a dropdown trigger, and selecting
+// one or more subregions keeps each ancestor as a parent control chip for
+// multi-selecting siblings or returning to "All of <parent>".
+func TestPlaceChipSubregionDrilldown(t *testing.T) {
+	ds := realDataset(t)
+	s, err := newWorldServer(ds, nil)
+	if err != nil {
+		t.Fatalf("newWorldServer: %v", err)
+	}
+
+	// 1. Selecting United States shows World (1) parent chip + split chip for United States with dropdown listing New York.
+	_, body := get(t, s, "/?region=USA")
+	pbox := html.UnescapeString(box(t, body, "Place"))
+	for _, want := range []string{"World (1)", "All of World", `class="chipwrap"`, `Narrow United States to subregions`, `region=USA.33_1`} {
+		if !strings.Contains(pbox, want) {
+			t.Errorf("USA Place popover missing %q", want)
+		}
+	}
+
+	// 2. Selecting New York keeps United States (1) as a parent control chip AND gives NY its own county dropdown.
+	_, body = get(t, s, "/?region=USA.33_1")
+	pbox = html.UnescapeString(box(t, body, "Place"))
+	for _, want := range []string{
+		"United States (1)",
+		"All of United States",
+		`Narrow New York to subregions`,
+		`region=USA.33.24_1`,
+	} {
+		if !strings.Contains(pbox, want) {
+			t.Errorf("NY Place popover missing %q", want)
+		}
+	}
+
+	// 3. Selecting two states updates the parent control chip count to United States (2).
+	_, body = get(t, s, "/?region=USA.33_1&region=USA.5_1")
+	pbox = html.UnescapeString(box(t, body, "Place"))
+	if !strings.Contains(pbox, "United States (2)") {
+		t.Error("two selected US states should show parent control chip 'United States (2)'")
+	}
+
+	// 4. Selecting Kings County, NY keeps both United States (1) and New York (1) parent control chips.
+	_, body = get(t, s, "/?region=USA.33.24_1")
+	pbox = html.UnescapeString(box(t, body, "Place"))
+	for _, want := range []string{"United States (1)", "New York (1)", "All of New York", "Kings, NY"} {
+		if !strings.Contains(pbox, want) {
+			t.Errorf("Kings, NY Place popover missing %q", want)
+		}
+	}
+
+	// 5. Sea drill-down: Gulf of Mexico -> United States part of the Gulf of Mexico keeps Gulf of Mexico (1).
+	_, body = get(t, s, "/?region=MRGID:25281")
+	pbox = html.UnescapeString(box(t, body, "Place"))
+	for _, want := range []string{"Gulf of Mexico (1)", "All of Gulf of Mexico", "High Seas of the Gulf of Mexico"} {
+		if !strings.Contains(pbox, want) {
+			t.Errorf("US Gulf of Mexico Place popover missing %q", want)
+		}
+	}
+}
+
+// TestPaginationOnLargeViews asserts decisions.paginatedLargeViews: views over
+// maxUnpaged (1,200) birds paginate at pageSize (500) birds per page with
+// rel="nofollow" pager links, clamp out-of-range page numbers, clear page= when
+// filters change, and leave views <= 1,200 birds unpaginated.
+func TestPaginationOnLargeViews(t *testing.T) {
+	// Build a synthetic 1,350-species dataset (> maxUnpaged=1200 -> 3 pages of 500, 500, 350).
+	base := realDataset(t)
+	big := *base
+	big.Species = make([]dataset.Species, 0, 1350)
+	for i := 0; i < 1350; i++ {
+		sp := base.Species[i%len(base.Species)]
+		sp.ID = fmt.Sprintf("sp%04d", i)
+		sp.CodeAliases = nil
+		sp.Exotic = ""
+		sp.ScientificName = fmt.Sprintf("Aves species%04d", i)
+		big.Species = append(big.Species, sp)
+	}
+	s, err := newWorldServer(&big, nil)
+	if err != nil {
+		t.Fatalf("newWorldServer: %v", err)
+	}
+	// Page 1: 1–500 (page 1 of 3), has Next link to page=2, no Prev link.
+	_, p1 := get(t, s, "/?show=all")
+	for _, want := range []string{"showing 1&ndash;500 (page 1 of 3)", `class="pager"`, `page=2&amp;show=all`, `page=3&amp;show=all`} {
+		if !strings.Contains(p1, want) {
+			t.Errorf("page 1 missing %q", want)
+		}
+	}
+	// Page 2: 501–1000 (page 2 of 3).
+	_, p2 := get(t, s, "/?show=all&page=2")
+	if !strings.Contains(p2, "showing 501&ndash;1000 (page 2 of 3)") {
+		t.Error("page 2 missing 'showing 501–1000 (page 2 of 3)'")
+	}
+	// Out-of-range page=99 clamps to page 3 (1001–1350).
+	_, p99 := get(t, s, "/?show=all&page=99")
+	if !strings.Contains(p99, "showing 1001&ndash;1350 (page 3 of 3)") {
+		t.Error("page=99 did not clamp to page 3 (1001–1350)")
+	}
+	// North America (<= 1,200 species) stays unpaginated.
+	na := newTestServer(t)
+	_, naBody := get(t, na, "/?show=all")
+	if strings.Contains(naBody, `class="pager"`) {
+		t.Error("small dataset should not render pagination bar")
 	}
 }

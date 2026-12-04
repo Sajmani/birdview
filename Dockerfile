@@ -37,7 +37,8 @@ COPY third_party ./third_party
 
 RUN CGO_ENABLED=0 go build -o /usr/local/bin/birdview-ingest ./cmd/birdview-ingest && \
     mkdir -p /out && \
-    birdview-ingest -out /out/species.json
+    birdview-ingest -out /out/species.json && \
+    birdview-ingest -world -out /out/world.json
 
 # Stage `test` runs every test but the spec checks against the dataset the
 # image will carry, and the server build below depends on it, so a failing
@@ -53,6 +54,8 @@ WORKDIR /src
 COPY . .
 COPY --from=ingest /out/species.json web/data/species.json
 COPY --from=ingest /out/counties.gob.gz web/data/counties.gob.gz
+COPY --from=ingest /out/world.json web/data/world.json
+COPY --from=ingest /out/world-admin1.gob.gz web/data/world-admin1.gob.gz
 
 RUN if [ -e SKIP_TESTS ]; then \
       echo '!!! SKIP_TESTS is present: this image was built WITHOUT running the tests (tech.testedBeforeDeploy)'; \
@@ -86,6 +89,11 @@ COPY --from=builder /usr/local/bin/birdview /usr/local/bin/birdview
 COPY --from=ingest  /out/species.json       /data/species.json
 # The counties the ingest held apart, read only with -counties (decisions.countiesServedApart).
 COPY --from=ingest  /out/counties.gob.gz     /data/counties.gob.gz
+# The worldwide dataset and subdivisions, read with -world (decisions.worldwideBehindFlag,
+# decisions.worldwideAdmin2OnDemand).
+COPY --from=ingest  /out/world.json          /data/world.json
+COPY --from=ingest  /out/world-admin1.gob.gz /data/world-admin1.gob.gz
+COPY --from=ingest  /src/data/county-presence /data/county-presence
 
 EXPOSE 8080
 
