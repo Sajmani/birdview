@@ -172,6 +172,7 @@ type nextData struct {
 	// (product.reportDataIssue).
 	Feedback template.URL
 	Title    string
+	World    bool
 	Count    int
 	Total    int
 	Controls []nextControl
@@ -778,7 +779,7 @@ func (s *server) nextPage(r *http.Request) nextData {
 		}
 	}
 
-	page := nextData{Count: len(base), Total: len(s.ds.Species),
+	page := nextData{World: s.regions.IsWorld(), Count: len(base), Total: len(s.ds.Species),
 		included: added, FindLimit: nextFindLimit,
 		FindScript: s.nextFindJS, PlaceScript: s.nextPlaceJS}
 	tq := cloneValues(q)

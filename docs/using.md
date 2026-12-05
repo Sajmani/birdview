@@ -157,43 +157,72 @@ using the *1 in N* figure on every tile. The tiers are powers of ten: 1 in 10 to
 - **[The birds around you now](/#here-and-now).** The birds most often recorded where you are this
   month. Without sharing your location, try
   [New York in October](/?region=USA.33_1&month=Oct).
-- **Compare some [tiny birds](/?by=length&pin=winwre3&pin=lucwar&pin=ruckin&pin=bubhum&pin=lesgol&pin=bushti&show=pinned),
-  [small birds](/?by=length&pin=leasan&pin=houspa&pin=dowwoo&pin=houfin&pin=barswa&pin=easpho&show=pinned),
-  [medium birds](/?by=length&pin=blujay&pin=amekes&pin=calthr&pin=moudov&pin=belkin1&pin=chwwid&show=pinned),
-  [large birds](/?by=length&pin=turvul&pin=gbbgul&pin=greegr&pin=cangoo&pin=grecor&pin=rosspo1&show=pinned),
-  [huge birds](/?by=length&pin=calcon&pin=amwpel&pin=mutswa&pin=magfri&pin=baleag&pin=bkfalb&show=pinned).**
-  Each pins six birds and shows only them, by length.
-  - *Tiny:* Winter Wren, Lucy's Warbler, Ruby-crowned Kinglet, Buff-bellied Hummingbird, Lesser
-    Goldfinch, and Bushtit, all about 93 to 104 mm long. The hummingbird is the lightest, 4 g,
-    against 9 g for the wren and the goldfinch, and its bill, 24 mm, is three times the Bushtit's.
-  - *Small:* Least Sandpiper, House Sparrow, Downy Woodpecker, House Finch, Barn Swallow, and
-    Eastern Phoebe, all 141 to 158 mm long. The swallow is the lightest, 18 g, yet has the widest
-    wings, 325 mm against 234 mm for the finch.
-  - *Medium:* Blue Jay, American Kestrel, California Thrasher, Mourning Dove, Belted Kingfisher,
-    and Chuck-will's-widow, all 272 to 292 mm long. Their wingspans run from 307 mm for the
-    thrasher to 655 mm for the nightjar, and their bills from 15 mm for the nightjar to 59 mm for
-    the kingfisher.
-  - *Large:* Turkey Vulture, Great Black-backed Gull, Great Egret, Canada Goose, Great Cormorant,
-    and Roseate Spoonbill, all 614 to 728 mm long. The vulture, the shortest, has the widest
-    wings, 1805 mm, against 1280 mm for the spoonbill, and the goose weighs more than three times
-    as much as the egret.
-  - *Huge:* California Condor, American White Pelican, Mute Swan, Magnificent Frigatebird, Bald
-    Eagle, and Black-footed Albatross, all with wings over two meters. The albatross is the
-    shortest, 709 mm, yet spans 2265 mm; the frigatebird weighs about a seventh of the swan.
-- **Overlay [four shorebirds](/?by=length&pin=leasan&pin=baisan&pin=whrsan&pin=sander&show=overlay&spread=1&shift=1).**
+- **Compare some [tiny birds](/?by=length&pin=rthhum&pin=winwre3&pin=goldcr1&pin=lesgol&pin=zebfin2&pin=bushti&show=pinned),
+  [small birds](/?by=length&pin=eurrob1&pin=leasan&pin=elfowl&pin=houspa&pin=barswa&pin=comkin1&show=pinned),
+  [medium birds](/?by=length&pin=eurnig1&pin=hoopoe&pin=blujay&pin=amekes&pin=moudov&pin=atlpuf&show=pinned),
+  [large birds](/?by=length&pin=nibkiw1&pin=toctou1&pin=turvul&pin=gbbgul&pin=greegr&pin=cangoo&show=pinned),
+  [huge birds](/?by=length&pin=magfri&pin=royalb3&pin=calcon&pin=mutswa&pin=secret2&pin=emppen1&show=pinned).**
+  Each pins six birds from six different families and shows only them, by length.
+  - *Tiny:* Ruby-throated Hummingbird, Winter Wren, Goldcrest, Lesser Goldfinch, Zebra Finch,
+    and Bushtit, all 80 to 104 mm long. The hummingbird is the lightest (3.1 g) with the longest
+    bill (21 mm against the Bushtit's 8 mm), while the Zebra Finch is nearly four times as heavy
+    (12 g).
+  - *Small:* European Robin, Least Sandpiper, Elf Owl, House Sparrow, Barn Swallow, and Common
+    Kingfisher, all tightly packed between 138 and 153 mm. The Elf Owl spans 373 mm and weighs
+    41 g (more than twice the robin or swallow), while the kingfisher's 42 mm dagger bill is more
+    than three times the swallow's.
+  - *Medium:* Eurasian Nightjar, Common Hoopoe, Blue Jay, American Kestrel, Mourning Dove, and
+    Atlantic Puffin, 256 to 324 mm long. The nightjar and hoopoe both weigh 67 g yet have opposite
+    bills (19 mm vs. 56 mm), while the puffin weighs 593 g — nearly nine times as much.
+  - *Large:* North Island Brown Kiwi, Toco Toucan, Turkey Vulture, Great Black-backed Gull, Great
+    Egret, and Canada Goose, 516 to 728 mm long. The flightless kiwi (0 mm wingspan, 141 mm bill,
+    2.3 kg) and Toco Toucan (181 mm bill, 748 mm span, 618 g) sit beside the soaring Turkey
+    Vulture (1,804 mm span) and the 2.8 kg Canada Goose.
+  - *Huge:* Magnificent Frigatebird, Northern Royal Albatross, California Condor, Mute Swan,
+    Secretarybird, and Emperor Penguin, 941 to 1,283 mm long. The albatross spans 3,205 mm while
+    the flightless Emperor Penguin has 574 mm flippers yet weighs 33.6 kg — 22 times as much as
+    the frigatebird (1.5 kg) and more than three times the swan (10.7 kg).
+- **Overlay [four shorebirds](/?by=wingspan&pin=leasan&pin=baisan&pin=whrsan&pin=sander&shift=1&show=overlay).**
   Least Sandpiper, Baird's Sandpiper, White-rumped Sandpiper, and Sanderling, overlaid to one
-  scale by length with horizontal and vertical spread on. Baird's (176 mm) and White-rumped
+  scale by wingspan with vertical shift on. Baird's (176 mm) and White-rumped
   (177 mm) are nearly the same length yet out-span the longer, heavier Sanderling (190 mm, 52 g;
   352 mm wingspan against 380 mm and 370 mm), while Least Sandpiper (141 mm, 23 g, 295 mm
   modeled wingspan) is smaller in every part.
+- **Overlay global extremes:**
+  - **[Three hummingbirds](/?by=length&pin=beehum1&pin=rthhum&pin=giahum1&show=overlay&spread=1&shift=1):**
+    Bee Hummingbird (60 mm, 2.2 g), Ruby-throated Hummingbird (80 mm, 3.1 g), and Giant
+    Hummingbird (200 mm, 20.2 g, 303 mm measured wingspan). The giant is more than three times as
+    long and nine times as heavy as the bee.
+  - **[Four giant soarers](/?by=wingspan&pin=royalb3&pin=calcon&pin=andcon1&pin=baleag&show=overlay&spread=1&shift=1):**
+    Northern Royal Albatross (3,205 mm measured wingspan, 8.9 kg), California Condor (2,800 mm,
+    8.4 kg), Andean Condor (2,530 mm, 11.2 kg), and Bald Eagle (2,059 mm modeled wingspan,
+    4.7 kg).
+- **Explore a country, province, or county.** Open **Place** to search across countries,
+  states/provinces, seas, and (in the US and Canada) individual counties — or click the dropdown
+  arrow on any selected Place chip to drill into its subregions. Try
+  [Costa Rica](/?region=CRI) (847 species), [Kenya](/?region=KEN) (1,035 species),
+  [Japan in April](/?region=JPN&month=Apr), or zoom all the way down to a single county like
+  [Kings County (Brooklyn), NY in May](/?region=USA.33.24_1&month=May).
+- **Go pelagic on any sea.** BirdView includes 101 ocean and sea regions worldwide. Try
+  [the Southern Ocean](/?region=MRGID:1907) (66 species of penguins, albatrosses, and petrels) or
+  [the Gulf of Mexico](/?region=MRGID:4288) (597 species).
+- **Filter the whole grid by name (`q=`).** Type into the *Find a bird* box and press Enter (or
+  click **Filter list**) to pull out a named group that subsets a family or cuts across families,
+  combinable with any other filter. Try
+  [all gulls by length](/?q=gull&by=length) (52 species, subsetting *Laridae* without terns or
+  skimmers), [all vultures by wingspan](/?q=vulture&by=wingspan) (21 species, joining New World
+  and Old World vultures across two families),
+  [all robins by length](/?q=robin&by=length) (107 species across four families, from European
+  and Australasian robins to American Robin), or
+  [warblers in New York in May](/?q=warbler&region=USA.33_1&month=May).
 - **See the [open-country hunters](/?habitat=Grassland&habitat=Shrubland&habitat=Desert&habitat=Rock&niche=Vertivore).** Habitat set to Open country
-  and Diet to Hunts animals: seventeen hawks, falcons, owls, an eagle, and Northern Shrike, a
-  songbird that hunts like a hawk. The Golden Eagle weighs 67 times as much as the shrike, 4.25 kg
-  against 63 g, and spans 2056 mm against 327 mm.
+  and Diet to Hunts animals: hawks, falcons, owls, eagles, and shrikes — songbirds that hunt like
+  hawks.
 - **See all [herons and ducks](/?family=Ardeidae&family=Anatidae&month=all) together.** Similar
   lengths, different builds: herons are nearly all neck and leg, ducks nearly all body.
-- **"Big" depends on the measure.** Order every bird by [length](/?by=length&month=all&show=all),
-  then [wingspan](/?by=wingspan&month=all&show=all), then [mass](/?by=mass&month=all&show=all).
+- **"Big" depends on the measure.** Order every bird by [length](/?by=length&month=all&show=all)
+  (Common Ostrich, 2,722 mm), then [wingspan](/?by=wingspan&month=all&show=all) (Northern Royal
+  Albatross, 3,205 mm), then [mass](/?by=mass&month=all&show=all) (Common Ostrich, 111 kg).
 
 ---
 

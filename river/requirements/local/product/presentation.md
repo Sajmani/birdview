@@ -978,8 +978,10 @@ home page in those. Its footer carries the full credits, which every other page 
   reader's region found in the browser replaces the region, the month is set to the browser's
   current month, and every other setting is kept), tiny, small, medium, large, and huge birds (six
   pinned and shown alone, by length), overlaying four shorebirds (Least, Baird's, and White-rumped
-  Sandpipers and Sanderling, by length with horizontal and vertical spread), the open-country hunters (Habitat's Open country and Diet Hunts
-  animals), all herons and ducks, and more ideas. A rule ends the
+  Sandpipers and Sanderling, by wingspan with vertical shift), under `-world`
+  exploring Costa Rica or the Southern Ocean (showcasing worldwide countries and seas), the
+  open-country hunters (Habitat's Open country and Diet Hunts animals), all gulls (`q=gull`),
+  all herons and ducks, and more ideas. A rule ends the
   header.
 - **The order of the page** (Sameer, 2026-10-28). Under the header, top to bottom: a heading
   saying what is drawn ("Showing pinned birds", or "Showing birds in" the regions and months

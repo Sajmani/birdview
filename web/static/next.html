@@ -38,13 +38,20 @@
   <p class="welcome">Try
     <a href="{{.HereNowURL}}">the birds around you now</a> &middot;
     compare some
-    <a href="/?by=length&amp;pin=winwre3&amp;pin=lucwar&amp;pin=ruckin&amp;pin=bubhum&amp;pin=lesgol&amp;pin=bushti&amp;show=pinned" rel="nofollow">tiny birds</a>,
+    {{if .World}}<a href="/?by=length&amp;pin=rthhum&amp;pin=winwre3&amp;pin=goldcr1&amp;pin=lesgol&amp;pin=zebfin2&amp;pin=bushti&amp;show=pinned" rel="nofollow">tiny birds</a>,
+    <a href="/?by=length&amp;pin=eurrob1&amp;pin=leasan&amp;pin=elfowl&amp;pin=houspa&amp;pin=barswa&amp;pin=comkin1&amp;show=pinned" rel="nofollow">small birds</a>,
+    <a href="/?by=length&amp;pin=eurnig1&amp;pin=hoopoe&amp;pin=blujay&amp;pin=amekes&amp;pin=moudov&amp;pin=atlpuf&amp;show=pinned" rel="nofollow">medium birds</a>,
+    <a href="/?by=length&amp;pin=nibkiw1&amp;pin=toctou1&amp;pin=turvul&amp;pin=gbbgul&amp;pin=greegr&amp;pin=cangoo&amp;show=pinned" rel="nofollow">large birds</a>,
+    <a href="/?by=length&amp;pin=magfri&amp;pin=royalb3&amp;pin=calcon&amp;pin=mutswa&amp;pin=secret2&amp;pin=emppen1&amp;show=pinned" rel="nofollow">huge birds</a>{{else}}<a href="/?by=length&amp;pin=winwre3&amp;pin=lucwar&amp;pin=ruckin&amp;pin=bubhum&amp;pin=lesgol&amp;pin=bushti&amp;show=pinned" rel="nofollow">tiny birds</a>,
     <a href="/?by=length&amp;pin=leasan&amp;pin=houspa&amp;pin=dowwoo&amp;pin=houfin&amp;pin=barswa&amp;pin=easpho&amp;show=pinned" rel="nofollow">small birds</a>,
     <a href="/?by=length&amp;pin=blujay&amp;pin=amekes&amp;pin=calthr&amp;pin=moudov&amp;pin=belkin1&amp;pin=chwwid&amp;show=pinned" rel="nofollow">medium birds</a>,
     <a href="/?by=length&amp;pin=turvul&amp;pin=gbbgul&amp;pin=greegr&amp;pin=cangoo&amp;pin=grecor&amp;pin=rosspo1&amp;show=pinned" rel="nofollow">large birds</a>,
-    <a href="/?by=length&amp;pin=calcon&amp;pin=amwpel&amp;pin=mutswa&amp;pin=magfri&amp;pin=baleag&amp;pin=bkfalb&amp;show=pinned" rel="nofollow">huge birds</a> &middot;
-    overlay <a href="/?by=length&amp;pin=leasan&amp;pin=baisan&amp;pin=whrsan&amp;pin=sander&amp;show=overlay&amp;spread=1&amp;shift=1" rel="nofollow">four shorebirds</a> &middot;
-    see the <a href="/?habitat=Grassland&amp;habitat=Shrubland&amp;habitat=Desert&amp;habitat=Rock&amp;niche=Vertivore" rel="nofollow">open-country hunters</a>,
+    <a href="/?by=length&amp;pin=calcon&amp;pin=amwpel&amp;pin=mutswa&amp;pin=magfri&amp;pin=baleag&amp;pin=bkfalb&amp;show=pinned" rel="nofollow">huge birds</a>{{end}} &middot;
+    overlay <a href="/?by=wingspan&amp;pin=leasan&amp;pin=baisan&amp;pin=whrsan&amp;pin=sander&amp;shift=1&amp;show=overlay" rel="nofollow">four shorebirds</a> &middot;
+    {{if .World}}explore <a href="/?region=CRI" rel="nofollow">Costa Rica</a> or
+    <a href="/?region=MRGID:1907" rel="nofollow">the Southern Ocean</a> &middot;
+    {{end}}see the <a href="/?habitat=Grassland&amp;habitat=Shrubland&amp;habitat=Desert&amp;habitat=Rock&amp;niche=Vertivore" rel="nofollow">open-country hunters</a>,
+    all <a href="/?q=gull&amp;by=length" rel="nofollow">gulls</a>,
     all <a href="/?family=Ardeidae&amp;family=Anatidae&amp;month=all" rel="nofollow">herons and ducks</a> &middot;
     <a href="/docs/using#some-things-to-try">more ideas</a>
     <span class="welcomestatus" role="status" aria-live="polite" data-where="Place"
