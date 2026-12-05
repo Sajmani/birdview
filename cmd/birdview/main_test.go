@@ -3912,6 +3912,23 @@ func TestResponsesCarryAValidator(t *testing.T) {
 		t.Errorf("the index keeps ETag %s after the dataset changed; every reader "+
 			"with a cached copy would keep it", tags["/?month=all&show=all"])
 	}
+
+	// And it moves when the Go build revision changes even if static assets and
+	// dataset bytes are identical, so a Go-only fix cannot be served 304 stale.
+	sRev, err := newServer(realDataset(t), nil)
+	if err != nil {
+		t.Fatalf("newServer: %v", err)
+	}
+	sRev.revision = "aaaaaaaaaaaa"
+	w1 := httptest.NewRecorder()
+	sRev.ServeHTTP(w1, httptest.NewRequest("GET", "/?month=all&show=all", nil))
+	sRev.revision = "bbbbbbbbbbbb"
+	w2 := httptest.NewRecorder()
+	sRev.ServeHTTP(w2, httptest.NewRequest("GET", "/?month=all&show=all", nil))
+	if w1.Header().Get("ETag") == w2.Header().Get("ETag") {
+		t.Errorf("the index keeps ETag %s across build revisions aaaaaaaaaaaa and bbbbbbbbbbbb; "+
+			"a Go-only deploy would serve stale 304 responses", w1.Header().Get("ETag"))
+	}
 }
 
 // TestTheNameDisclosureExplainsItselfAndLinksSomewhereUseful asserts the two

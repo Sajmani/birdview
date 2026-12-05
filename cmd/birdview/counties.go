@@ -34,11 +34,18 @@ type countyView struct {
 	// each state's counties. A bird's page reads them as "CA 12/58".
 	listed   map[string]map[string]int
 	perState map[string]int
+	// admin2 holds on-demand level-2 subdivisions (US/Canada counties under -world),
+	// decoded lazily per admin-1 unit with a bounded LRU cache (decisions.worldwideAdmin2OnDemand).
+	admin2 *admin2Store
 }
 
 func newCountyView(c *dataset.Counties) *countyView {
-	v := &countyView{c: c, idx: make(map[string]int, len(c.Species)),
+	v := &countyView{c: c, idx: map[string]int{},
 		listed: map[string]map[string]int{}, perState: map[string]int{}}
+	if c == nil {
+		return v
+	}
+	v.idx = make(map[string]int, len(c.Species))
 	for i, sci := range c.Species {
 		v.idx[sci] = i
 	}
@@ -58,24 +65,38 @@ func newCountyView(c *dataset.Counties) *countyView {
 	return v
 }
 
-// entry is sp's records in county id, if id is a county and sp has records there.
+// entry is sp's records in subdivision id, if id is a subdivision and sp has records there.
 func (v *countyView) entry(sp *dataset.Species, id string) (dataset.CountyEntry, bool) {
 	if v == nil {
 		return dataset.CountyEntry{}, false
 	}
-	i, ok := v.idx[sp.ScientificName]
-	if !ok {
-		return dataset.CountyEntry{}, false
+	if v.c != nil {
+		if i, ok := v.idx[sp.ScientificName]; ok {
+			if e, found := v.c.Entry(id, i); found {
+				return e, true
+			}
+		}
 	}
-	return v.c.Entry(id, i)
+	if v.admin2 != nil {
+		return v.admin2.entry(sp, id)
+	}
+	return dataset.CountyEntry{}, false
 }
 
-// county is county id, with its totals, if it is one.
+// county is subdivision id, with its totals, if it is one.
 func (v *countyView) county(id string) (dataset.County, bool) {
 	if v == nil {
 		return dataset.County{}, false
 	}
-	return v.c.County(id)
+	if v.c != nil {
+		if ct, ok := v.c.County(id); ok {
+			return ct, true
+		}
+	}
+	if v.admin2 != nil {
+		return v.admin2.county(id)
+	}
+	return dataset.County{}, false
 }
 
 // countiesIn lists, for a bird's page, each state with counties and how many of them list sp out

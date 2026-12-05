@@ -6058,5 +6058,93 @@ Kind: Direct — adopts `imports.marine-regions` generator-only, replaces the fi
 
 Using `Intersect_EEZ_IHO_v5_20241010.zip` alone gives a complete CC BY 4.0 partition of all 101 IHO Sea Areas into 572 EEZ/High Seas units without touching `World_Seas_IHO_v3.zip` (CC BY-NC-SA 4.0). Keeping VLIZ geometry generator-only satisfies VLIZ's redistribution request completely and avoids exceeding the 200 KB gzipped `Here` boundary budget (`world-region-boundaries.json` is already 192 KB gzipped). Mirroring the `Country -> Admin-1` two-level split keeps `world.json` compact while giving pelagic birders both basin-level (`Gulf of Mexico`) and national/high-seas (`United States part of the Gulf of Mexico`, `High Seas of the Gulf of Mexico`) filtering.
 
+---
+
+## worldwideAdmin2OnDemand
+
+**Under `-world`, BirdView supports a three-level `Country -> Admin-1 -> Admin-2` hierarchy with on-demand admin-2 loading and three-stage `Here` geolocation, starting with all 3,441 US and Canadian counties**
+
+Date: 2026-12-03
+
+Decided by: Sameer
+
+Status: accepted
+
+Affects: [product.regionAndMonthFilter](../local/product/filtering.md#regionandmonthfilter), [product.hereSelectsLocalRegion](../local/product/filtering.md#hereselectslocalregion), [product.locationStaysInBrowser](../local/product/filtering.md#locationstaysinbrowser), [tech.regionBoundaries](../local/tech/delivery.md#regionboundaries), [tech.selfContainedServer](../local/tech/delivery.md#selfcontainedserver)
+
+Subject: `worldwide.admin2`
+
+Kind: Direct — extends `-world` from two levels to three so existing US/Canada counties work under `-world` with bounded server memory
+
+### Decided
+
+1. **Three-level `Country -> Admin-1 -> Admin-2` hierarchy.** Under `-world`, `region.County` subdivisions (GADM level-2 units such as `USA.33.24_1`, Kings County, NY) attach under their `Admin1` parent (`USA.33_1`, New York), which attaches under its `Land` country (`USA`, United States). Ancestor/descendant replacement in Place search (`placeToggle` and `next-place.js`) and deduplication in `shareIn` walk the full ancestor chain across all three levels.
+2. **On-demand admin-2 presence loading with a bounded cache.** Instead of eagerly loading every level-2 table into memory at startup, the server registers level-2 catalog entries (ID, name, parent) at startup and reads each state/province's committed gzipped presence table (`data/county-presence/<admin1>.tsv.gz`) lazily on demand into a bounded LRU cache (8 admin-1 units), with zero runtime network fetches ([tech.selfContainedServer](../local/tech/delivery.md#selfcontainedserver)).
+3. **Three-stage `Here` geolocation.** Under `-world`, when Stage 1 resolves `USA` or `CAN` (`world-region-boundaries.json`) and Stage 2 resolves a US state or Canadian province (`/boundaries/<hash>/USA.json`), `here.js` performs Stage 3 against `/boundaries/<hash>/<state>.json` (the already-adopted U.S. Census Bureau / Statistics Canada county boundaries in `data/county-boundaries/`) to pinpoint the county locally in the browser, falling back to the state/province when outside county polygons. Exact coordinates never leave the browser.
+4. **Milestone 1 scope (`#26`).** Ships all 3,441 US and Canadian level-2 counties/census divisions under `-world` so flipping production to `-world` preserves every existing county URL and `Here` behavior; global admin-2 expansion beyond US/Canada follows in Milestone 2.
+
+### Why
+
+Eagerly loading all level-2 tables alongside 10,837 species does not fit a 512 MiB–1 GiB Cloud Run container once global admin-2 scales past US/Canada. Lazy per-admin-1 loading with an LRU cache keeps base RSS flat (~15 ms cold state load, <1 ms cached) while letting `#26` Milestone 1 unblock deploying `-world` without regressing US/Canada county support.
+
+---
+
+## placeChipSubregionDrilldown
+
+**Selected place chips with subregions offer a dropdown to narrow into them, keeping the parent as a control chip for multi-selecting siblings**
+
+Date: 2026-12-03
+
+Decided by: Sameer
+
+Status: accepted
+
+Affects: [product.regionAndMonthFilter](../local/product/filtering.md#regionandmonthfilter), [product.nextView](../local/product/presentation.md#nextview)
+
+Subject: `presentation.place_drilldown`
+
+Kind: Direct — lets readers browse any subdivision level without typing, while keeping the top-level Browse list compact
+
+### Decided
+
+1. **Selected chip with dropdown (`▾`).** In the Place popover's selected row, any chosen region that has subdivisions (`Country -> Admin-1`, `Admin-1 -> County`, `IHO Sea Area -> EEZ/High Seas`) renders with a dropdown arrow (`▾`) opening its children as selectable buttons. Clicking a child deselects the parent and selects that child.
+2. **Parent control chip for multi-select and 3-level drill-down.** When one or more descendants of a region are selected (and the parent itself is not), the parent remains in the selected row as a dropdown control chip (`United States (2) ▾`, `New York (1) ▾`, `Gulf of Mexico (1) ▾`) whose dropdown lists `All of <parent>` plus every child with currently selected children highlighted, so readers can toggle multiple sibling subregions without losing context. Each selected child that itself has subdivisions (e.g. a US state with counties) also carries its own `▾` for 3-level drill-down.
+3. **Server-rendered `<details>`.** Each dropdown is a plain HTML `<details>` disclosure inside the Place popover (requiring no JavaScript, and reopening after a click when JavaScript is present) so it works on 360 px phones and meets the 7:1 contrast floor.
+
+### Why
+
+Worldwide BirdView has ~8,000 filterable places across three levels; listing subdivisions in the main Browse disclosure would overwhelm it, while relying solely on typing fails readers who want to browse or do not know local spelling. Progressive disclosure on the selected chips keeps Browse compact while making every country's admin-1 units, every sea's EEZ/High Seas parts, and every US/Canadian county browsable in one tap.
+
+---
+
+## paginatedLargeViews
+
+**Views with more than 1,200 matching birds paginate at 500 birds per page, keeping one shared scale across pages and jumping directly to the right page from the histogram**
+
+Date: 2026-12-03
+
+Decided by: Sameer
+
+Status: accepted
+
+Affects: [product.nextView](../local/product/presentation.md#nextview), [product.scaleToggle](../local/product/diagram.md#scaletoggle), [tech.filteredViewsBounded](../local/tech/delivery.md#filteredviewsbounded)
+
+Subject: `presentation.pagination`
+
+Kind: Direct — bounds page size and CPU for `show=all` and large `show=<n>` views at worldwide scale (~10,837 species)
+
+### Decided
+
+1. **Threshold and page size.** When a `show=all` view (or a `show=<n>` view with `n > 1,200`) would draw more than **1,200** birds, BirdView paginates it into pages of **500** birds via `page=<k>` (1-indexed; invalid or out-of-range values clamp to `[1, totalPages]`). Filtered views of 1,200 or fewer birds (including all of North America's ~1,041 species) remain a single unpaginated page.
+2. **One shared scale across pages.** In global scale mode, the diagram reference dimensions (`refLen`, `refSpan`) are computed over the full matched set so birds on page 1 and page 22 remain directly comparable at the same scale ([product.scaleToggle](../local/product/diagram.md#scaletoggle)).
+3. **Histogram links and navigation.** Each histogram bar links directly to `#tier-T` on the current page if drawn there, or to `?…&show=all&page=K#tier-T` for the page where that tier begins. Previous / Next and windowed page-number links (`rel="nofollow"`) appear above and below the tile grid, and changing a filter or order clears `page`.
+
+### Why
+
+Rendering all 10,837 worldwide species in one HTML response produced a 3.37 MB gzipped payload (~2 s CPU) and tens of thousands of inline SVG elements. Paginating above 1,200 birds at 500 per page keeps every response under ~200 KB gzipped and ~0.2 s while preserving full browsing of all 10,837 species and leaving North American views unaffected.
+
+
+
+
 
 

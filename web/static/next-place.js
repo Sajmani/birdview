@@ -30,12 +30,12 @@
   var closeURL = out.getAttribute("data-close") || "/";
   var narrowHint = out.getAttribute("data-narrow") || "add a state or province to narrow";
   var selected = (out.getAttribute("data-selected") || "").split(" ").filter(Boolean).map(function (s) {
-    var i = s.indexOf(":");
+    var i = s.indexOf("|");
     return { slug: i >= 0 ? s.slice(0, i) : s, parent: i >= 0 ? s.slice(i + 1) : "" };
   });
   var selMap = {};
   selected.forEach(function (s) { selMap[s.slug] = true; });
-  var places = null, loading = null;
+  var places = null, loading = null, parentOf = {};
 
   function normalize(s) {
     return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -55,9 +55,29 @@
     if (!loading) {
       loading = fetch(placesURL)
         .then(function (r) { return r.json(); })
-        .then(function (p) { places = p; render(); });
+        .then(function (p) {
+          places = p;
+          parentOf = {};
+          for (var i = 0; i < p.length; i++) {
+            if (p[i][2]) parentOf[p[i][0]] = p[i][2];
+          }
+          render();
+        });
     }
     return loading;
+  }
+  function isDescendant(slug, ancestor) {
+    var cur = parentOf[slug];
+    for (var hop = 0; cur && hop < 4; hop++) {
+      if (cur === ancestor) return true;
+      cur = parentOf[cur];
+    }
+    return false;
+  }
+  function depthOf(slug) {
+    var d = 0, cur = parentOf[slug];
+    for (; cur && d < 4; d++) cur = parentOf[cur];
+    return d;
   }
   // Builds the exact same sorted query string as Go's url.Values.Encode().
   function toggleURL(slug, parent) {
@@ -71,6 +91,7 @@
       next = next.filter(function (item) {
         if (parent && item.slug === parent) return false;
         if (item.parent === slug) return false;
+        if (isDescendant(slug, item.slug) || isDescendant(item.slug, slug)) return false;
         return true;
       });
       next.push({ slug: slug, parent: parent });
@@ -136,7 +157,7 @@
       if (r >= 0) hits.push({ e: places[i], r: r });
     }
     hits.sort(function (a, b) {
-      var ac = a.e[2] ? 1 : 0, bc = b.e[2] ? 1 : 0;
+      var ac = depthOf(a.e[0]), bc = depthOf(b.e[0]);
       if (ac !== bc) return ac - bc;
       if (a.r !== b.r) return a.r - b.r;
       return a.e[1] < b.e[1] ? -1 : a.e[1] > b.e[1] ? 1 : 0;
