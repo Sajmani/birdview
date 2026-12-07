@@ -136,8 +136,19 @@
         if (!countyTemplate || !canDrill) {
           return hit.region;
         }
-        return loadCounties(hit.region).then(function (counties) {
-          return (counties && lookupLand(counties, lat, lon)) || hit.region;
+        return loadCounties(hit.region).then(function (children) {
+          var next = children && lookupLandObj(children, lat, lon);
+          if (!next) return hit.region;
+          // Stage 3 under -world: when Stage 2 resolves a US state or Canadian
+          // province, drill into its county boundaries locally (decisions.worldwideAdmin2OnDemand).
+          if (next.region !== hit.region &&
+              (next.region.indexOf("USA.") === 0 || next.region.indexOf("CAN.") === 0) &&
+              next.region.split(".").length === 2) {
+            return loadCounties(next.region).then(function (counties) {
+              return (counties && lookupLand(counties, lat, lon)) || next.region;
+            });
+          }
+          return next.region;
         });
       }
       for (var s = 0; s < sea.length; s++) {

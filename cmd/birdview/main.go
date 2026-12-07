@@ -334,7 +334,7 @@ func (s *server) revalidated(h http.Handler) http.Handler {
 			h.ServeHTTP(w, r)
 			return
 		}
-		sum := sha256.Sum256([]byte(s.build + "\x00" + r.Method + "\x00" + r.URL.RequestURI()))
+		sum := sha256.Sum256([]byte(s.build + "\x00" + s.revision + "\x00" + s.feedback + "\x00" + r.Method + "\x00" + r.URL.RequestURI()))
 		etag := `"` + hex.EncodeToString(sum[:16]) + `"`
 		w.Header().Set("ETag", etag)
 		w.Header().Set("Cache-Control", "no-cache")
@@ -429,7 +429,7 @@ func fingerprint(ds *dataset.Dataset, counties *countyView, boundariesData []byt
 		return "", err
 	}
 	h.Write(b)
-	if counties != nil {
+	if counties != nil && counties.c != nil {
 		fmt.Fprintf(h, "counties\x00%s\x00", counties.c.Sum())
 	}
 	if subFS != nil {
@@ -664,6 +664,26 @@ func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) 
 		s.counties = newCountyView(counties)
 		if err := s.counties.register(s.regions); err != nil {
 			return nil, err
+		}
+	}
+	// Under -world, attach on-demand level-2 subdivisions (US/Canada counties)
+	// with a bounded LRU cache so existing county URLs and 3-stage Here keep
+	// working without loading every county eagerly (decisions.worldwideAdmin2OnDemand).
+	if world {
+		if a2Dir := findCountyPresenceDir(""); a2Dir != "" {
+			a2, err := newAdmin2Store(a2Dir)
+			if err != nil {
+				return nil, fmt.Errorf("loading admin-2 catalog: %w", err)
+			}
+			if a2 != nil {
+				if err := a2.register(s.regions); err != nil {
+					return nil, err
+				}
+				if s.counties == nil {
+					s.counties = newCountyView(nil)
+				}
+				s.counties.admin2 = a2
+			}
 		}
 	}
 	// Inlined into the home page rather than fetched, as its other scripts are.
@@ -2024,6 +2044,11 @@ func (s *server) boundaries(w http.ResponseWriter, r *http.Request) {
 		state, ok := strings.CutSuffix(rest, ".json")
 		if ok && state != "" && !strings.Contains(state, "/") {
 			gzBytes, err := fs.ReadFile(s.subBoundaryFS, s.subBoundaryDir+"/"+state+".json.gz")
+			if err != nil && s.world {
+				// Stage 3 under -world: US state and Canadian province county boundaries
+				// (decisions.worldwideAdmin2OnDemand).
+				gzBytes, err = fs.ReadFile(data.CountyBoundaries, "county-boundaries/"+state+".json.gz")
+			}
 			if err == nil {
 				gr, err := gzip.NewReader(bytes.NewReader(gzBytes))
 				if err == nil {
@@ -2522,10 +2547,18 @@ func shareIn(sp *dataset.Species, ds *dataset.Dataset, opt options) (num, den in
 			return false
 		}
 		// A county, admin-1, or EEZ/High Seas subdivision's records are its
-		// parent's too, so it counts only when chosen, and not when its parent
-		// is chosen with it (decisions.countyListingRule).
-		if rg, ok := cat.Get(id); ok && rg.Parent != "" {
-			return !all && opt.Regions[id] && !opt.Regions[rg.Parent]
+		// ancestors' too, so it counts only when chosen without any ancestor
+		// selected alongside it (decisions.countyListingRule, decisions.worldwideAdmin2OnDemand).
+		if anc := cat.Ancestors(id); len(anc) > 0 {
+			if all || !opt.Regions[id] {
+				return false
+			}
+			for _, a := range anc {
+				if opt.Regions[a] {
+					return false
+				}
+			}
+			return true
 		}
 		if parent, ok := region.CountyParent(id); ok {
 			return !all && opt.Regions[id] && !opt.Regions[parent]
@@ -2591,6 +2624,16 @@ func shareIn(sp *dataset.Species, ds *dataset.Dataset, opt options) (num, den in
 	for id := range opt.Regions {
 		ct, ok := opt.Counties.county(id)
 		if !ok || opt.Regions[ct.State] {
+			continue
+		}
+		covered := false
+		for _, a := range cat.Ancestors(id) {
+			if opt.Regions[a] {
+				covered = true
+				break
+			}
+		}
+		if covered {
 			continue
 		}
 		e, listed := opt.Counties.entry(sp, id)

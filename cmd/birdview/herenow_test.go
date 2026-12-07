@@ -257,7 +257,10 @@ func TestHereInTheBrowser(t *testing.T) {
 //
 // Verifies: app.nextViewDrawsOneSet
 func TestWelcomeLine(t *testing.T) {
-	s := newTestServer(t)
+	s, err := newWorldServer(realDataset(t), nil)
+	if err != nil {
+		t.Fatalf("newWorldServer: %v", err)
+	}
 	body := mustGet(t, s, "/")
 	welcome := mustMatch(t, body, `(?s)<p class="welcome">(.*?)</p>`, "the welcome line")
 	guide, err := docs.Files.ReadFile("using.md")

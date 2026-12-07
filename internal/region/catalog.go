@@ -132,19 +132,49 @@ func (c *Catalog) Label(r Region) string {
 	return r.Name
 }
 
+// Ancestors returns the chain of parent IDs from id's immediate parent up to
+// the top-level region (e.g., USA.33.24_1 -> [USA.33_1, USA]), or nil for
+// top-level regions.
+func (c *Catalog) Ancestors(id string) []string {
+	var out []string
+	cur := id
+	for {
+		r, ok := c.all[cur]
+		if !ok || r.Parent == "" {
+			return out
+		}
+		out = append(out, r.Parent)
+		cur = r.Parent
+	}
+}
+
+// IsDescendant reports whether ancestor appears anywhere in id's ancestor chain.
+func (c *Catalog) IsDescendant(id, ancestor string) bool {
+	for _, a := range c.Ancestors(id) {
+		if a == ancestor {
+			return true
+		}
+	}
+	return false
+}
+
 // AddSubdivision registers a county, admin-1, or EEZ/High Seas subdivision under
-// its parent region. Registering an identical entry twice is a no-op.
+// its parent region. Under -world, County attaches under its Admin1 parent
+// (decisions.worldwideAdmin2OnDemand). Registering an identical entry twice is a no-op.
 func (c *Catalog) AddSubdivision(id, name, parent string, kind Kind) error {
 	p, ok := c.all[parent]
 	wantParent := Land
-	if kind == SeaSub {
+	switch {
+	case kind == SeaSub:
 		wantParent = Marine
+	case kind == County && c.world:
+		wantParent = Admin1
 	}
 	if !ok || p.Kind != wantParent {
 		return fmt.Errorf("region: subdivision %s (%s) names %q, which is not a %s region", id, name, parent, wantParent)
 	}
 	if r, ok := c.all[id]; ok {
-		if r.Kind == kind && r.Parent == parent && (r.Name == name || kind == Admin1 || kind == SeaSub) {
+		if r.Kind == kind && r.Parent == parent && (r.Name == name || kind == Admin1 || kind == SeaSub || kind == County) {
 			return nil
 		}
 		return fmt.Errorf("region: subdivision %s collides with region %s (%s)", id, r.ID, r.Name)

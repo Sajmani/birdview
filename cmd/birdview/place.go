@@ -16,6 +16,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -129,7 +130,8 @@ func normalizePlace(s string) string {
 type placeEntry struct {
 	Slug      string
 	Label     string
-	Parent    string // parent state/country slug for subdivisions; empty otherwise
+	Parent    string // parent state/country/sea slug for subdivisions; empty otherwise
+	Depth     int    // 0 = top-level (country/state/sea), 1 = admin-1/sea-sub/NA-county, 2 = world admin-2 county
 	County    bool
 	CodeNorm  string
 	NameNorm  string
@@ -207,12 +209,39 @@ func (s *server) placeEntries() []placeEntry {
 						Slug:      ct.Slug(),
 						Label:     label,
 						Parent:    st.Slug(),
+						Depth:     1,
 						County:    true,
 						CodeNorm:  codeNorm,
 						NameNorm:  joinPlaceNames(nameNorm, ct.Variants),
 						LabelNorm: labelNorm,
 						FullNorm:  strings.Join(parts, " "),
 					})
+					// Level-2 counties/census divisions under admin-1 (decisions.worldwideAdmin2OnDemand).
+					for _, a2 := range cat.ChildrenOf(ct.ID) {
+						a2Name := normalizePlace(a2.Name)
+						a2Label := cat.Label(a2)
+						a2LabelNorm := normalizePlace(a2Label)
+						a2Parts := []string{a2Name}
+						if nameNorm != "" {
+							a2Parts = append(a2Parts, nameNorm)
+						}
+						if codeNorm != "" {
+							a2Parts = append(a2Parts, codeNorm)
+						}
+						if stName != "" {
+							a2Parts = append(a2Parts, stName)
+						}
+						out = append(out, placeEntry{
+							Slug:      a2.Slug(),
+							Label:     a2Label,
+							Parent:    ct.Slug(),
+							Depth:     2,
+							County:    true,
+							NameNorm:  joinPlaceNames(a2Name, a2.Variants),
+							LabelNorm: a2LabelNorm,
+							FullNorm:  strings.Join(a2Parts, " "),
+						})
+					}
 				}
 			}
 		}
@@ -289,8 +318,8 @@ func placeMatches(entries []placeEntry, query string) []placeEntry {
 		}
 	}
 	sort.Slice(hits, func(i, j int) bool {
-		if hits[i].entry.County != hits[j].entry.County {
-			return !hits[i].entry.County
+		if hits[i].entry.Depth != hits[j].entry.Depth {
+			return hits[i].entry.Depth < hits[j].entry.Depth
 		}
 		if hits[i].rank != hits[j].rank {
 			return hits[i].rank < hits[j].rank
@@ -325,6 +354,7 @@ func subParent(cat *region.Catalog, id string) (string, bool) {
 func placeToggle(cat *region.Catalog, q url.Values, target string) template.URL {
 	nq := cloneValues(q)
 	nq.Del("place")
+	nq.Del("page")
 	tParent, tIsSub := subParent(cat, target)
 	cur := nextValues(nq, "region")
 	var next []string
@@ -339,11 +369,17 @@ func placeToggle(cat *region.Catalog, q url.Values, target string) template.URL 
 	if !found {
 		filtered := next[:0]
 		for _, v := range next {
-			if tIsSub && v == tParent {
-				continue
-			}
-			if vParent, vIsSub := subParent(cat, v); vIsSub && vParent == target {
-				continue
+			if cat != nil {
+				if cat.IsDescendant(target, v) || cat.IsDescendant(v, target) {
+					continue
+				}
+			} else {
+				if tIsSub && v == tParent {
+					continue
+				}
+				if vParent, vIsSub := subParent(cat, v); vIsSub && vParent == target {
+					continue
+				}
 			}
 			filtered = append(filtered, v)
 		}
@@ -393,9 +429,9 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 	placeholder := "Find a state, province, or sea"
 	narrowHint := "add a state or province to narrow"
 	if cat.IsWorld() {
-		browseLabel = "Browse countries and territories"
-		placeholder = "Find a country, state, province, or territory"
-		narrowHint = "add a country to narrow"
+		browseLabel = ""
+		placeholder = "Find a country, state, county, or sea"
+		narrowHint = "add a country or state to narrow"
 	} else if s.counties != nil {
 		placeholder = "Find a state, province, county, or sea"
 	}
@@ -406,12 +442,22 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 		AllOn:       !opt.HasRegions,
 		BrowseLabel: browseLabel,
 	}
+	if cat.IsWorld() {
+		if opt.HasRegions {
+			rc.AllLabel = fmt.Sprintf("World (%d)", len(opt.Regions))
+		} else {
+			rc.AllLabel = "World"
+		}
+		rc.WorldBrowse = true
+	}
 	if opt.HasRegions {
 		rc.Value = nextList(s.regionNames(opt.Regions))
 	}
-	// Currently selected places in address order, each a removable chip, and
-	// serialized as slug:parent pairs for next-place.js's toggle URLs.
+	// Currently selected places in address order, each a removable chip (with a
+	// subregion drill-down when it has children), and ancestor parent-control
+	// chips for multi-selecting siblings (decisions.placeChipSubregionDrilldown).
 	var selData []string
+	var selRegions []region.Region
 	seenSel := map[string]bool{}
 	for _, v := range nextValues(q, "region") {
 		rg, ok := cat.BySlug(v)
@@ -419,6 +465,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 			continue
 		}
 		seenSel[rg.ID] = true
+		selRegions = append(selRegions, rg)
 		slug := rg.Slug()
 		parent := ""
 		if rg.Kind == region.County || rg.Kind == region.Admin1 || rg.Kind == region.SeaSub {
@@ -426,24 +473,84 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 				parent = st.Slug()
 			}
 		}
-		selData = append(selData, slug+":"+parent)
+		selData = append(selData, slug+"|"+parent)
 		lbl := cat.Label(rg)
-		rc.Selected = append(rc.Selected, nextChoice{
+		ch := nextChoice{
 			Label: lbl,
 			Title: "Remove " + lbl,
 			On:    true,
 			URL:   placeToggle(cat, q, slug),
-		})
+		}
+		if kids := cat.ChildrenOf(rg.ID); len(kids) > 0 {
+			sub := &nextSubMenu{
+				ID:    slug,
+				Title: "Narrow " + rg.Name + " to subregions",
+			}
+			for _, kid := range kids {
+				sub.Choices = append(sub.Choices, nextChoice{
+					Label: kid.Name,
+					Title: kid.Code,
+					URL:   placeToggle(cat, q, kid.Slug()),
+				})
+			}
+			ch.Sub = sub
+		}
+		rc.Selected = append(rc.Selected, ch)
+	}
+	// Parent control chips: each distinct ancestor of a selected place that is
+	// not itself selected, ordered top-down (root -> immediate parent).
+	descCount := map[string]int{}
+	var ancOrder []string
+	for _, rg := range selRegions {
+		ancs := cat.Ancestors(rg.ID)
+		for i := len(ancs) - 1; i >= 0; i-- {
+			aid := ancs[i]
+			if seenSel[aid] {
+				continue
+			}
+			if descCount[aid] == 0 {
+				ancOrder = append(ancOrder, aid)
+			}
+			descCount[aid]++
+		}
+	}
+	for _, aid := range ancOrder {
+		arg, ok := cat.Get(aid)
+		if !ok {
+			continue
+		}
+		kids := cat.ChildrenOf(aid)
+		if len(kids) == 0 {
+			continue
+		}
+		menu := nextSubMenu{
+			ID:      arg.Slug(),
+			Label:   fmt.Sprintf("%s (%d)", arg.Name, descCount[aid]),
+			Title:   "Choose subregions of " + arg.Name,
+			AllURL:  placeToggle(cat, q, arg.Slug()),
+			AllName: "All of " + arg.Name,
+		}
+		for _, kid := range kids {
+			on := seenSel[kid.ID] || descCount[kid.ID] > 0
+			menu.Choices = append(menu.Choices, nextChoice{
+				Label: kid.Name,
+				Title: kid.Code,
+				On:    on,
+				URL:   placeToggle(cat, q, kid.Slug()),
+			})
+		}
+		rc.Parents = append(rc.Parents, menu)
 	}
 
-	// Collapsed browse list: top-level regions by zone.
+	// Collapsed browse list: top-level regions by zone. Highlight a top-level
+	// region when it or any of its descendants is selected.
 	for _, z := range cat.Zones() {
 		grp := nextChoiceGroup{Name: z}
 		for _, rg := range cat.InZone(z) {
 			grp.Choices = append(grp.Choices, nextChoice{
 				Label: rg.Name,
 				Title: rg.Code,
-				On:    opt.HasRegions && opt.Regions[rg.ID],
+				On:    opt.HasRegions && (opt.Regions[rg.ID] || descCount[rg.ID] > 0),
 				URL:   placeToggle(cat, q, rg.Slug()),
 			})
 		}
@@ -453,6 +560,7 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 	baseQ := cloneValues(q)
 	baseQ.Del("region")
 	baseQ.Del("place")
+	baseQ.Del("page")
 	baseQ.Del("bird")
 
 	closeQ := cloneValues(q)

@@ -407,7 +407,7 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 10px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
 .pop p { margin: 0 0 8px; }
-.popgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; }
+.popgroup { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; }
 .popgroup .lbl { flex-basis: 100%; margin: 4px 0 0; }
 .popgroup.oneline { flex-wrap: nowrap; }
 .popgroup.oneline .btn { padding-left: 7px; padding-right: 7px; }
@@ -443,7 +443,7 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .finds .findfilter:hover { background: var(--accent); color: #06283d; }
 /* Place search box and collapsed browse disclosure inside the Place popover. */
 .placesearch { margin: 0 0 8px; }
-.placesearch input { width: min(320px, 100%); box-sizing: border-box; font: inherit; font-size: 16px;
+.placesearch input { width: min(320px, calc(100vw - 56px)); box-sizing: border-box; font: inherit; font-size: 16px;
   color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
   padding: 5px 9px; }
 .placesearch input::placeholder { color: var(--dim); opacity: 1; }
@@ -452,6 +452,32 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .browse { margin-top: 4px; }
 .browse > summary { cursor: pointer; color: var(--dim); font-size: 13px; padding: 2px 0; }
 .browse[open] > summary { margin-bottom: 6px; color: var(--ink); }
+/* Subregion drill-down on selected Place chips and parent control chips
+   (decisions.placeChipSubregionDrilldown). */
+.chipwrap { display: inline-flex; align-items: stretch; }
+.chipwrap > a.btn { border-radius: 6px 0 0 6px; }
+.chipwrap > .subdrop { display: inline-flex; }
+.chipwrap > .subdrop > summary.subtrig { display: inline-flex; align-items: center;
+  border-radius: 0 6px 6px 0; border-left: 1px solid var(--line); margin-left: -1px;
+  padding: 3px 7px; cursor: pointer; list-style: none; }
+.chipwrap > .subdrop > summary.subtrig.on { border-left-color: rgba(6, 40, 61, .35); }
+.subdrop { display: inline-block; }
+.subdrop > summary { cursor: pointer; list-style: none; }
+.subdrop > summary::-webkit-details-marker { display: none; }
+.parentchip > summary.subbtn::after { content: " \25BE"; color: var(--dim); }
+.parentchip[open] > summary.subbtn { border-color: var(--accent); }
+.pop:has(.subdrop[open]) { min-width: min(620px, calc(100vw - 32px)); min-height: min(26rem, 56vh); }
+.subpop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 6;
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; padding: 10px;
+  max-height: calc(56vh - 4.5rem); overflow-y: auto;
+  background: var(--bg); border: 1px solid var(--accent); border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5); }
+.subpop .lbl { flex-basis: 100%; margin: 6px 0 2px; }
+.subpop .lbl:first-child { margin-top: 0; }
+.subpop .suball { font-weight: 600; border-color: var(--accent); }
+/* Pagination bar for large views (decisions.paginatedLargeViews). */
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 10px 0; }
+.pager .pdot { color: var(--dim); padding: 0 4px; font-size: 13px; }
 /* The pin: a push pin in a box, filled when the bird is pinned. On a tile it
    sits in the top-right corner, on the name line (product.tileContents). The tile's four parts
    (header, drawing, the names under the rule, notes) are rows of the

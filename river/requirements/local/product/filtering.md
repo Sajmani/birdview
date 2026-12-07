@@ -97,9 +97,10 @@ its source retires (to GADM's successors, or to Marine Regions' accepted id). A 
 several codes redirects to all of them. The page's heading names the regions shown, so the reader
 sees what the link now means.
 
-**Under `-world`**, land regions expand uniformly to GADM 4.1 countries/territories (`level0`)
-and their admin-1 subdivisions (`level1`), with admin-1 presence served apart from species and
-countries summarized with subdivision counts on species pages
+**Under `-world`**, land regions expand uniformly to GADM 4.1 countries/territories (`level0`),
+their admin-1 subdivisions (`level1`, served apart), and on-demand admin-2 subdivisions (`level2`,
+starting with US counties and Canadian census divisions; [decisions.worldwideAdmin2OnDemand](../../decisions/decisions.md#worldwideadmin2ondemand)),
+with countries summarized with subdivision counts on species pages
 ([decisions.worldwideRegionsAndBoundaries](../../decisions/decisions.md#worldwideregionsandboundaries)),
 and sea regions expand to all 101 Marine Regions IHO Sea Areas (`MRGID:`) in the `Seas & Oceans`
 zone with their 572 EEZ-by-IHO and High Seas parts stored apart as subdivisions
@@ -148,8 +149,10 @@ region the reader is in, every other setting kept. When `-counties` is enabled a
 state or province has county boundaries, Here narrows to the county or census division the reader
 is in (falling back to the state or province if the position falls outside county polygons;
 [decisions.herePinpointsCountyTwoStage](../../decisions/decisions.md#herepinpointscountytwostage)). Under `-world`, Stage 1 resolves the country or
-territory and Stage 2 fetches `/boundaries/<hash>/<country>.json` when available to resolve its
-admin-1 subdivision locally ([decisions.worldwideRegionsAndBoundaries](../../decisions/decisions.md#worldwideregionsandboundaries)). If the reader refuses permission, their location cannot
+territory, Stage 2 fetches `/boundaries/<hash>/<country>.json` when available to resolve its
+admin-1 subdivision locally ([decisions.worldwideRegionsAndBoundaries](../../decisions/decisions.md#worldwideregionsandboundaries)), and Stage 3 fetches
+`/boundaries/<hash>/<admin1>.json` when available (US states and Canadian provinces) to resolve the
+county or census division locally ([decisions.worldwideAdmin2OnDemand](../../decisions/decisions.md#worldwideadmin2ondemand)). If the reader refuses permission, their location cannot
 be found, or it falls in no region BirdView covers, the page says which of the three happened and
 leaves the region selection unchanged.
 
