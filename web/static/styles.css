@@ -597,8 +597,9 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .ov-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .ov-row.selected { border-color: var(--accent); background: #0b1220; }
-.ov-pick { font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.ov-pick[aria-pressed="true"] { border-color: var(--accent); outline: 1px solid var(--accent); }
+.ov-pick, .ov-pinpick, .pinned .pinname { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; color: var(--fg); }
+.ov-pinpick, .pinned .pinname { padding: 2px 8px 2px 3px; }
+.ov-pick[aria-pressed="true"], .ov-pinpick[aria-pressed="true"] { border-color: var(--accent); outline: 1px solid var(--accent); }
 .ov-stats { color: var(--dim); font-size: 13px; }
 .ov-detail { font-size: 13px; text-decoration: none; }
 .ov-detail:hover { text-decoration: underline; }

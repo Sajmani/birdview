@@ -6143,6 +6143,35 @@ Kind: Direct — bounds page size and CPU for `show=all` and large `show=<n>` vi
 
 Rendering all 10,837 worldwide species in one HTML response produced a 3.37 MB gzipped payload (~2 s CPU) and tens of thousands of inline SVG elements. Paginating above 1,200 birds at 500 per page keeps every response under ~200 KB gzipped and ~0.2 s while preserving full browsing of all 10,837 species and leaving North American views unaffected.
 
+---
+
+## overlayDisplayOrderLabelsAndTopPins
+
+**Overlay number badges follow active `Order by` display order, never invert vertically on close wingtips, and appear on interactive top `PINNED` chips**
+
+Date: 2026-12-07
+
+Decided by: Sameer ([#59](https://github.com/Sajmani/birdview/issues/59))
+
+Status: accepted
+
+Affects: [product.nextView](../local/product/presentation.md#nextview)
+
+Subject: `overlay.labelsAndTopPins`
+
+Kind: Direct — refines [overlayMode](#overlaymode) and [pinnedListFollowsPinOrder](#pinnedlistfollowspinorder) for colorblind legibility and top-bar legend consolidation
+
+### Decided
+
+1. **Display-order numbering (`1`–`8`).** In Overlay mode, each bird's displayed number badge (`1`–`8`) follows the active **Order by** display order (matching the legend rows, left-to-right **Spread ↔**, top-to-bottom **Spread ↕**, and the bottom mass-cube row), while its per-bird color class (`.ov-c0`–`.ov-c7`) remains tied to its URL `pin` slot so re-ordering does not recolor pinned birds.
+2. **Monotonic vertical wingtip badge placement.** Both server-side (`placeOverlayTags`) and client-side (`updateTags`) de-overlap colliding wingtip badges monotonically top-to-bottom in ascending wingtip `y` order (tie-breaking by display order `1`–`8`), so a lower wing's badge is never nudged above a higher wing's badge. Even without color, the vertical sequence of badges matches the vertical sequence of wing lines.
+3. **Numbered pill `PINNED` chips in `Order by` display order across all modes.** The top `PINNED` strip follows the active **Order by** display order in every mode (`First`, `All`, `Pinned`, and `Overlay`, superseding [pinnedListFollowsPinOrder](#pinnedlistfollowspinorder)) and renders each pinned bird as a compact pill carrying its `1`–`N` number circle alongside its unpin button (using the matching Overlay color class `.ov-c0`–`.ov-c7` locked to URL `pin` slot when 8 or fewer birds are pinned, and a neutral circle when more than 8 are pinned). In Overlay mode (`2`–`8` pins), clicking either a top `PINNED` chip or a bottom measurement row selects and highlights that bird on the canvas for dragging; in other modes, clicking the pill jumps to the bird's tile in the `Pinned` group. Main-index bird tiles keep only the plain pin button.
+
+### Why
+
+When `1`–`8` numbers followed URL `pin` order while the canvas and legend followed **Order by**, and when wingtip de-overlapping nudged colliding badges upward in SVG paint order, badges could appear out of order or vertically inverted relative to their wing lines — misleading colorblind readers ([#59](https://github.com/Sajmani/birdview/issues/59)). Putting the colored numbered selector chips in the top `PINNED` strip also makes the legend readable above the canvas on phones without removing the side-by-side measurement table below.
+
+
 
 
 

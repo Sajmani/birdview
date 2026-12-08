@@ -51,12 +51,17 @@
 
   var birds = {};
   var order = [];
+  var dispIdx = {};
+  wrap.querySelectorAll(".ov-row[data-id]").forEach(function (el, idx) {
+    dispIdx[el.getAttribute("data-id")] = idx;
+  });
   svg.querySelectorAll(".ov-bird[data-id]").forEach(function (el) {
     var id = el.getAttribute("data-id");
     var row = wrap.querySelector('.ov-row[data-id="' + id + '"]');
     var cubeTagEl = wrap.querySelector('.ov-tag.ov-ctag[data-id="' + id + '"]');
     var b = {
       id: id,
+      disp: dispIdx[id] !== undefined ? dispIdx[id] : order.length,
       el: el,
       cubeEl: svg.querySelector('.ov-cube[data-id="' + id + '"]'),
       tagEl: wrap.querySelector('.ov-tag.ov-wtag[data-id="' + id + '"]'),
@@ -72,6 +77,7 @@
       span: parseFloat(el.getAttribute("data-span")) || 0,
       row: row,
       pick: row ? row.querySelector(".ov-pick") : null,
+      pinPick: document.querySelector('.ov-pinpick[data-id="' + id + '"]'),
       zeroEl: row ? row.querySelector(".ov-zero") : null
     };
     birds[id] = b;
@@ -102,6 +108,10 @@
       if (b.cubeTagEl) b.cubeTagEl.classList.toggle("selected", on);
       if (b.row) b.row.classList.toggle("selected", on);
       if (b.pick) b.pick.setAttribute("aria-pressed", on ? "true" : "false");
+      if (b.pinPick) {
+        b.pinPick.classList.toggle("selected", on);
+        b.pinPick.setAttribute("aria-pressed", on ? "true" : "false");
+      }
     });
     if (id) {
       if (birdsLayer) birdsLayer.appendChild(birds[id].el);
@@ -122,62 +132,42 @@
     var minDX = 22;
     var minDY = 22;
 
-    var placed = [];
-    function conflicts(px, py) {
-      for (var i = 0; i < placed.length; i++) {
-        if (Math.abs(px - placed[i].x) < minDX && Math.abs(py - placed[i].y) < minDY) {
-          return true;
-        }
-      }
-      return false;
-    }
-
+    var seq = [];
     order.forEach(function (id) {
       var b = birds[id];
       if (!b.tagEl) return;
       var bx = b.baseX + b.dragX * pxPerMm;
       var by = b.baseY + b.dragY * pxPerMm;
       var tipX = offX + (bx + b.cx + b.halfW - vx) * s;
-      var tipY = offY + (by + b.shoulderY - vy) * s - 14;
+      var wingY = offY + (by + b.shoulderY - vy) * s;
       var px = Math.max(minX, Math.min(maxX, tipX));
-      var basePy = Math.max(minY, Math.min(maxY, tipY));
-      var py = basePy;
-      if (conflicts(px, py)) {
-        var found = false;
-        for (var step = 1; step <= 12; step++) {
-          var up = basePy - step * minDY;
-          if (up >= minY && !conflicts(px, up)) {
-            py = up;
-            found = true;
-            break;
-          }
-          var dn = basePy + step * minDY;
-          if (dn <= maxY && !conflicts(px, dn)) {
-            py = dn;
-            found = true;
-            break;
-          }
-        }
-        if (!found) {
-          var bestClear = -1;
-          for (var cy = minY; cy <= maxY; cy += 2) {
-            var nearest = 1e9;
-            for (var i = 0; i < placed.length; i++) {
-              if (Math.abs(px - placed[i].x) < minDX) {
-                var d = Math.abs(cy - placed[i].y);
-                if (d < nearest) nearest = d;
-              }
-            }
-            if (nearest > bestClear) {
-              bestClear = nearest;
-              py = cy;
-            }
-          }
+      var basePy = Math.max(minY, Math.min(maxY, wingY - 14));
+      seq.push({ b: b, px: px, wingY: wingY, py: basePy });
+    });
+    seq.sort(function (a, c) {
+      if (Math.abs(a.wingY - c.wingY) > 0.5) return a.wingY - c.wingY;
+      return a.b.disp - c.b.disp;
+    });
+    for (var i = 0; i < seq.length; i++) {
+      var py = seq[i].py;
+      for (var j = 0; j < i; j++) {
+        if (Math.abs(seq[i].px - seq[j].px) < minDX && py < seq[j].py + minDY) {
+          py = seq[j].py + minDY;
         }
       }
-      placed.push({ x: px, y: py });
-      b.tagEl.style.left = ((px / rect.width) * 100).toFixed(2) + "%";
-      b.tagEl.style.top = ((py / rect.height) * 100).toFixed(2) + "%";
+      seq[i].py = py;
+    }
+    for (var i = seq.length - 1; i >= 0; i--) {
+      if (seq[i].py > maxY) seq[i].py = maxY;
+      for (var j = i - 1; j >= 0; j--) {
+        if (Math.abs(seq[i].px - seq[j].px) < minDX && seq[j].py > seq[i].py - minDY) {
+          seq[j].py = Math.max(minY, seq[i].py - minDY);
+        }
+      }
+    }
+    seq.forEach(function (it) {
+      it.b.tagEl.style.left = ((it.px / rect.width) * 100).toFixed(2) + "%";
+      it.b.tagEl.style.top = ((it.py / rect.height) * 100).toFixed(2) + "%";
     });
 
     if (cubeFloorY > 0) {
@@ -288,6 +278,11 @@
     var b = birds[id];
     if (b.pick) {
       b.pick.addEventListener("click", function () {
+        select(selectedId === id ? "" : id);
+      });
+    }
+    if (b.pinPick) {
+      b.pinPick.addEventListener("click", function () {
         select(selectedId === id ? "" : id);
       });
     }

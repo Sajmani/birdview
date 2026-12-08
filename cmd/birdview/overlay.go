@@ -466,7 +466,7 @@ func (s *server) buildOverlay(q url.Values, species []*dataset.Species, pinOrder
 			Scientific:  sp.ScientificName,
 			Anchor:      pinnedAnchor(sp.ID),
 			ColorIdx:    it.idx,
-			Label:       strconv.Itoa(it.idx + 1),
+			Label:       strconv.Itoa(i + 1),
 			DetailURL:   nextDetailLink(q, sp.ID),
 			PinURL:      nextPin(q, sp.ID),
 			Length:      u.format(sp.TotalLength.Value, view.ByLength),
@@ -511,45 +511,61 @@ func (s *server) buildOverlay(q url.Values, species []*dataset.Species, pinOrder
 }
 
 // placeOverlayTags positions each bird's numbered badge near its right wingtip,
-// nudging colliding badges vertically so SSR/non-JS renders stay legible.
+// separating colliding badges monotonically top-to-bottom in ascending wingtip y
+// order (tie-breaking by display order) so a lower wing's badge never appears
+// above a higher wing's badge (decisions.overlayDisplayOrderLabelsAndTopPins).
 func placeOverlayTags(birds []overlayBird, viewX, viewW, boxH float64) {
 	if viewW <= 0 || boxH <= 0 || len(birds) == 0 {
 		return
 	}
 	const minDX, minDY = 30.0, 26.0
-	type pt struct{ x, y float64 }
 	minX, maxX := viewX+18, viewX+viewW-18
 	minY, maxY := overlayPad/2, boxH-overlayPad/2
-	placed := make([]pt, 0, len(birds))
+
+	type item struct {
+		idx   int
+		px    float64
+		wingY float64
+		py    float64
+	}
+	seq := make([]item, len(birds))
 	for i := range birds {
 		b := &birds[i]
 		px := math.Max(minX, math.Min(maxX, b.X+b.Geom.CX+b.Geom.CrossbarHalfWidth))
-		baseY := math.Max(minY, math.Min(maxY, b.Y+b.Geom.YShoulder-16))
-		py := baseY
-		conflicts := func(y float64) bool {
-			for _, p := range placed {
-				if math.Abs(px-p.x) < minDX && math.Abs(y-p.y) < minDY {
-					return true
-				}
-			}
-			return false
+		wingY := b.Y + b.Geom.YShoulder
+		baseY := math.Max(minY, math.Min(maxY, wingY-16))
+		seq[i] = item{idx: i, px: px, wingY: wingY, py: baseY}
+	}
+	sort.SliceStable(seq, func(i, j int) bool {
+		if math.Abs(seq[i].wingY-seq[j].wingY) > 0.01 {
+			return seq[i].wingY < seq[j].wingY
 		}
-		if conflicts(py) {
-			for step := 1; step <= 8; step++ {
-				up := baseY - float64(step)*minDY
-				if up >= minY && !conflicts(up) {
-					py = up
-					break
-				}
-				dn := baseY + float64(step)*minDY
-				if dn <= maxY && !conflicts(dn) {
-					py = dn
-					break
-				}
+		return seq[i].idx < seq[j].idx
+	})
+	for i := range seq {
+		py := seq[i].py
+		for j := 0; j < i; j++ {
+			if math.Abs(seq[i].px-seq[j].px) < minDX && py < seq[j].py+minDY {
+				py = seq[j].py + minDY
 			}
 		}
-		placed = append(placed, pt{px, py})
-		b.TagLeft = math.Max(4, math.Min(96, (px-viewX)/viewW*100))
-		b.TagTop = math.Max(4, math.Min(96, py/boxH*100))
+		seq[i].py = py
+	}
+	// If monotonic push-down overflowed maxY, shift colliding predecessors up
+	// together so every badge stays inside [minY, maxY] in top-to-bottom order.
+	for i := len(seq) - 1; i >= 0; i-- {
+		if seq[i].py > maxY {
+			seq[i].py = maxY
+		}
+		for j := i - 1; j >= 0; j-- {
+			if math.Abs(seq[i].px-seq[j].px) < minDX && seq[j].py > seq[i].py-minDY {
+				seq[j].py = math.Max(minY, seq[i].py-minDY)
+			}
+		}
+	}
+	for _, it := range seq {
+		b := &birds[it.idx]
+		b.TagLeft = math.Max(4, math.Min(96, (it.px-viewX)/viewW*100))
+		b.TagTop = math.Max(4, math.Min(96, it.py/boxH*100))
 	}
 }
