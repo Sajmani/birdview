@@ -87,7 +87,7 @@
   <span class="lbl">Pinned</span>
   <ul>
     {{range .}}<li><a class="pin on" href="{{.URL}}" rel="nofollow" aria-pressed="true" title="Unpin {{.Name}}" aria-label="Unpin {{.Name}}">{{template "pinicon"}}</a>
-      <a class="pinname" href="#{{.Anchor}}" title="{{.Scientific}}">{{.Name}}</a></li>
+      {{if and $.Overlay (not $.Overlay.TooFew) (not $.Overlay.TooMany)}}<button type="button" class="btn ov-pinpick" data-id="{{.ID}}" aria-pressed="false" title="Select {{.Name}} to highlight and drag"><span class="ov-num{{if ge .ColorIdx 0}} ov-c{{.ColorIdx}}{{end}}" aria-hidden="true">{{.Label}}</span><span class="ov-name">{{.Name}}</span></button>{{else}}<a class="btn pinname" href="#{{.Anchor}}" title="{{.Scientific}}"><span class="ov-num{{if ge .ColorIdx 0}} ov-c{{.ColorIdx}}{{end}}" aria-hidden="true">{{.Label}}</span><span class="ov-name">{{.Name}}</span></a>{{end}}</li>
     {{end}}
   </ul>
 </div>{{end}}
@@ -240,7 +240,7 @@
     </div>
     <p class="ov-hint">Solid lines are measured; dashed lines and hollow heads are estimated.</p>
     <div class="ov-leghead">
-      <p class="ov-prompt">Select a bird below to highlight and drag</p>
+      <p class="ov-prompt">Select a bird above or below to highlight and drag</p>
       <a class="btn reset ov-reset"{{if not .ResetURL}} hidden{{end}} href="{{if .ResetURL}}{{.ResetURL}}{{else}}#{{end}}" rel="nofollow"
          title="Clear manual drags back to {{.AlignLabel}} alignment">Reset drags</a>
     </div>

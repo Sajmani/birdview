@@ -221,7 +221,7 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 		t.Errorf("unexpected ov-hint copy: %q", hint)
 	}
 	legHead := mustMatch(t, spBody, `(?s)<div class="ov-leghead">(.*?)</div>`, "overlay legend header")
-	if !strings.Contains(legHead, "Select a bird below to highlight and drag") || !strings.Contains(legHead, "Reset drags") {
+	if !strings.Contains(legHead, "Select a bird above or below to highlight and drag") || !strings.Contains(legHead, "Reset drags") {
 		t.Errorf("ov-leghead missing prompt or Reset drags button: %q", legHead)
 	}
 	if strings.Contains(spBody, "ov-up") || strings.Contains(spBody, "ov-dn") {
@@ -264,31 +264,45 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 		t.Errorf("spread=1&shift=1 did not apply both offsets: %v", bothByID)
 	}
 
-	// Overlay legend, horizontal bottom cube row, spread=1, and shift=1 follow the Order by control
-	// (and rev=1) just like Pinned tiles, while SVG paint order stays largest behind smallest
-	// and each bird keeps its URL pin-order color class and 1-8 badge across every sort.
+	// Overlay top PINNED chips, legend, horizontal bottom cube row, spread=1, and shift=1 follow
+	// the Order by control (and rev=1) just like Pinned tiles, with 1-8 number badges following
+	// display order while each bird keeps its URL pin-order color class across every sort
+	// (decisions.overlayDisplayOrderLabelsAndTopPins).
+	reTopPin := regexp.MustCompile(`<button type="button" class="btn ov-pinpick" data-id="([^"]+)"[^>]*><span class="ov-num (ov-c\d)"[^>]*>([^<]+)</span>`)
 	reLegend := regexp.MustCompile(`<div class="ov-row"[^>]*data-id="([^"]+)"[\s\S]*?<span class="ov-num (ov-c\d)"[^>]*>([^<]+)</span>`)
 	reTag := regexp.MustCompile(`<span class="ov-tag ov-wtag (ov-c\d)" data-id="([^"]+)"[^>]*>([^<]+)</span>`)
 	reCubeTag := regexp.MustCompile(`<span class="ov-tag ov-ctag (ov-c\d)" data-id="([^"]+)"[^>]*>([^<]+)</span>`)
 	reCube := regexp.MustCompile(`<g class="ov-cube (ov-c\d)" data-id="([^"]+)">[\s\S]*?<rect class="mcface" x="([^"]+)" y="([^"]+)"\s+width="([^"]+)" height="([^"]+)"/>`)
-	wantPinBadge := map[string]struct{ cls, label string }{
-		"thimur": {"ov-c0", "1"},
-		"amecro": {"ov-c1", "2"},
-		"blasti": {"ov-c2", "3"},
+	wantPinColor := map[string]string{
+		"thimur": "ov-c0",
+		"amecro": "ov-c1",
+		"blasti": "ov-c2",
 	}
 	for _, ord := range []string{"", "&by=length", "&by=length&rev=1", "&by=mass", "&by=wingspan", "&by=bill"} {
 		const pins = "&pin=thimur&pin=amecro&pin=blasti"
 		pinnedPage := s.nextPage(httptest.NewRequest("GET", "/?show=pinned"+pins+ord, nil))
 		var wantOrder []string
-		for _, tl := range pinnedPage.GroupTiles {
+		wantLabel := map[string]string{}
+		for idx, tl := range pinnedPage.GroupTiles {
 			wantOrder = append(wantOrder, tl.S.ID)
+			wantLabel[tl.S.ID] = strconv.Itoa(idx + 1)
 		}
 		_, ordBody := get(t, s, "/?show=overlay&align=bill&spread=1&shift=1"+pins+ord)
+		var gotTopPins []string
+		for _, m := range reTopPin.FindAllStringSubmatch(ordBody, -1) {
+			gotTopPins = append(gotTopPins, m[1])
+			if m[2] != wantPinColor[m[1]] || m[3] != wantLabel[m[1]] {
+				t.Errorf("order %q top PINNED chip %s = (%s,%q), want (%s,%q)", ord, m[1], m[2], m[3], wantPinColor[m[1]], wantLabel[m[1]])
+			}
+		}
+		if !slices.Equal(gotTopPins, wantOrder) {
+			t.Errorf("order %q: top PINNED chips = %v, want %v", ord, gotTopPins, wantOrder)
+		}
 		var gotLegend []string
 		for _, m := range reLegend.FindAllStringSubmatch(ordBody, -1) {
 			gotLegend = append(gotLegend, m[1])
-			if w := wantPinBadge[m[1]]; m[2] != w.cls || m[3] != w.label {
-				t.Errorf("order %q legend badge %s = (%s,%q), want (%s,%q)", ord, m[1], m[2], m[3], w.cls, w.label)
+			if m[2] != wantPinColor[m[1]] || m[3] != wantLabel[m[1]] {
+				t.Errorf("order %q legend badge %s = (%s,%q), want (%s,%q)", ord, m[1], m[2], m[3], wantPinColor[m[1]], wantLabel[m[1]])
 			}
 		}
 		if !slices.Equal(gotLegend, wantOrder) {
@@ -301,16 +315,17 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 		if len(tags) != 3 {
 			t.Errorf("order %q: found %d wingtip .ov-wtag badges, want 3", ord, len(tags))
 		}
-		for id, w := range wantPinBadge {
-			if g := tags[id]; g != w {
-				t.Errorf("order %q wingtip .ov-wtag %s = %+v, want %+v", ord, id, g, w)
+		for id, cls := range wantPinColor {
+			want := struct{ cls, label string }{cls, wantLabel[id]}
+			if g := tags[id]; g != want {
+				t.Errorf("order %q wingtip .ov-wtag %s = %+v, want %+v", ord, id, g, want)
 			}
 		}
 		var cubeTagOrder []string
 		for _, m := range reCubeTag.FindAllStringSubmatch(ordBody, -1) {
 			cubeTagOrder = append(cubeTagOrder, m[2])
-			if w := wantPinBadge[m[2]]; m[1] != w.cls || m[3] != w.label {
-				t.Errorf("order %q cube badge %s = (%s,%q), want (%s,%q)", ord, m[2], m[1], m[3], w.cls, w.label)
+			if m[1] != wantPinColor[m[2]] || m[3] != wantLabel[m[2]] {
+				t.Errorf("order %q cube badge %s = (%s,%q), want (%s,%q)", ord, m[2], m[1], m[3], wantPinColor[m[2]], wantLabel[m[2]])
 			}
 		}
 		if !slices.Equal(cubeTagOrder, wantOrder) {
@@ -326,8 +341,8 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 			if tailY := l.y + l.span; tailY > maxBirdTailY {
 				maxBirdTailY = tailY
 			}
-			if w := wantPinBadge[l.id]; l.cls != w.cls {
-				t.Errorf("order %q SVG layer %s class = %s, want %s (locked to URL pin order)", ord, l.id, l.cls, w.cls)
+			if cls := wantPinColor[l.id]; l.cls != cls {
+				t.Errorf("order %q SVG layer %s class = %s, want %s (locked to URL pin order)", ord, l.id, l.cls, cls)
 			}
 		}
 		wantPaint := []string{"amecro", "thimur", "blasti"}
@@ -358,8 +373,8 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 			floorY := cubes[0].y + cubes[0].side
 			for i, c := range cubes {
 				cubeOrder = append(cubeOrder, c.id)
-				if w := wantPinBadge[c.id]; c.cls != w.cls {
-					t.Errorf("order %q cube %s class = %s, want %s", ord, c.id, c.cls, w.cls)
+				if cls := wantPinColor[c.id]; c.cls != cls {
+					t.Errorf("order %q cube %s class = %s, want %s", ord, c.id, c.cls, cls)
 				}
 				if math.Abs((c.y+c.side)-floorY) > 0.2 {
 					t.Errorf("order %q cube %s floor = %.2f, want shared %.2f", ord, c.id, c.y+c.side, floorY)
@@ -421,6 +436,24 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 	resetHref := html.UnescapeString(mustMatch(t, resetTag, `href="([^"]+)"`, "Reset drags href"))
 	if strings.Contains(resetHref, "drag=") {
 		t.Errorf("Reset drags link retained drag=: %q", resetHref)
+	}
+
+	// Regression for #59: wingtip badges stay monotonically top-to-bottom in
+	// ascending wing-line y order (never inverting a lower wing's badge above
+	// a higher wing's badge when close wingtips de-overlap).
+	shPage := s.nextPage(httptest.NewRequest("GET", "/?by=wingspan&pin=thimur&pin=amecro&pin=blasti&pin=annhum&shift=1&show=overlay", nil))
+	if shPage.Overlay == nil || len(shPage.Overlay.Legend) != 4 {
+		t.Fatalf("4-bird shift=1 overlay missing 4 birds")
+	}
+	for i := 1; i < len(shPage.Overlay.Legend); i++ {
+		prev, cur := shPage.Overlay.Legend[i-1], shPage.Overlay.Legend[i]
+		if cur.Label != strconv.Itoa(i+1) {
+			t.Errorf("overlay legend[%d] label = %q, want %d", i, cur.Label, i+1)
+		}
+		if cur.TagTop < prev.TagTop {
+			t.Errorf("wingtip badge %s (%s, top=%.1f%%) inverted above %s (%s, top=%.1f%%)",
+				cur.Label, cur.ID, cur.TagTop, prev.Label, prev.ID, prev.TagTop)
+		}
 	}
 }
 

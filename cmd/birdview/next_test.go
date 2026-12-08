@@ -1047,10 +1047,10 @@ func TestNextResetKeepsPins(t *testing.T) {
 }
 
 // TestNextPinnedList checks the list of pinned birds above the find box: one
-// entry per pinned bird, in URL pin order (deduplicated at first occurrence,
-// invariant across Order by and Names; decisions.pinnedListFollowsPinOrder), its
-// name linking to its tile and its pin unpinning it; and that no pin link jumps
-// the page to a tile.
+// entry per pinned bird, in active Order by display order (deduplicated at
+// first occurrence, matching Pinned group tiles and Overlay;
+// decisions.overlayDisplayOrderLabelsAndTopPins), its numbered pill linking to
+// its tile and its pin unpinning it; and that no pin link jumps the page to a tile.
 //
 // Verifies: app.nextViewDrawsOneSet
 func TestNextPinnedList(t *testing.T) {
@@ -1064,32 +1064,28 @@ func TestNextPinnedList(t *testing.T) {
 	}
 	p := nextAt(s, "/?by=mass&month=all&pin=annhum&pin=amecro&pin=nosuchbird")
 	names := pinnedAnchors(p)
-	// Into the Pinned group, where each pinned bird has its own tile (decisions.pinnedGroupLeads).
+	// Into the Pinned group, in active Order by order (annhum < amecro by mass).
 	if !slices.Equal(names, []string{"p-annhum", "p-amecro"}) {
-		t.Fatalf("the pinned list links to %v, want [p-annhum p-amecro] (URL pin order, not alphabetical or mass order)", names)
+		t.Fatalf("the pinned list links to %v, want [p-annhum p-amecro]", names)
+	}
+	if p.Pinned[0].Label != "1" || p.Pinned[1].Label != "2" || p.Pinned[0].ColorIdx != 0 || p.Pinned[1].ColorIdx != 1 {
+		t.Errorf("pinned badges = %+v, want (1,c0) and (2,c1)", p.Pinned)
 	}
 	if string(p.Pinned[0].URL) != "/?by=mass&month=all&pin=amecro&pin=nosuchbird" {
 		t.Errorf("the first entry's pin goes to %s, want the page without that pin", p.Pinned[0].URL)
 	}
-	// Under IOC names, thimur ("Murre Thick-billed") precedes amerob ("Robin
-	// American") alphabetically, but URL pin order keeps amerob before thimur.
-	wp := nextAt(s, "/?by=mass&month=all&names=world&pin=amerob&pin=thimur")
-	if got := pinnedAnchors(wp); !slices.Equal(got, []string{"p-amerob", "p-thimur"}) {
-		t.Errorf("under IOC names, the pinned list is %v, want [p-amerob p-thimur]", got)
+	// Reversing Order by reverses the pinned list while keeping each bird's URL-pin color slot.
+	rev := nextAt(s, "/?by=mass&rev=1&month=all&pin=annhum&pin=amecro")
+	if got := pinnedAnchors(rev); !slices.Equal(got, []string{"p-amecro", "p-annhum"}) {
+		t.Errorf("reversed mass pinned list is %v, want [p-amecro p-annhum]", got)
 	}
-	// Changing Order by or rev=1 keeps the pinned list in URL pin order.
-	for _, query := range []string{
-		"/?by=wingspan&month=all&pin=annhum&pin=amecro",
-		"/?by=mass&rev=1&month=all&pin=annhum&pin=amecro",
-	} {
-		if got := pinnedAnchors(nextAt(s, query)); !slices.Equal(got, []string{"p-annhum", "p-amecro"}) {
-			t.Errorf("%s: pinned list is %v, want [p-annhum p-amecro]", query, got)
-		}
+	if rev.Pinned[0].Label != "1" || rev.Pinned[0].ColorIdx != 1 || rev.Pinned[1].Label != "2" || rev.Pinned[1].ColorIdx != 0 {
+		t.Errorf("reversed pinned badges = %+v, want (1,c1) and (2,c0)", rev.Pinned)
 	}
-	// Duplicate pin parameters deduplicate at first occurrence.
-	dup := nextAt(s, "/?month=all&pin=thimur&pin=annhum&pin=thimur&pin=amecro")
-	if got := pinnedAnchors(dup); !slices.Equal(got, []string{"p-thimur", "p-annhum", "p-amecro"}) {
-		t.Errorf("duplicate pins produced %v, want [p-thimur p-annhum p-amecro]", got)
+	// Duplicate pin parameters deduplicate at first occurrence (color slots 0,1,2).
+	dup := nextAt(s, "/?by=mass&month=all&pin=thimur&pin=annhum&pin=thimur&pin=amecro")
+	if got := pinnedAnchors(dup); !slices.Equal(got, []string{"p-annhum", "p-amecro", "p-thimur"}) {
+		t.Errorf("duplicate pins by mass produced %v, want [p-annhum p-amecro p-thimur]", got)
 	}
 	unpinned := 0
 	for _, tl := range p.Tiles {
@@ -1107,7 +1103,7 @@ func TestNextPinnedList(t *testing.T) {
 	if !strings.Contains(body, `<div class="pinned" role="region" aria-label="Pinned birds">`) {
 		t.Error("with a bird pinned, the page draws no pinned list")
 	}
-	if !strings.Contains(body, `<a class="pinname" href="#p-amecro"`) || !strings.Contains(body, `id="p-amecro"`) {
+	if !strings.Contains(body, `<a class="btn pinname" href="#p-amecro"`) || !strings.Contains(body, `id="p-amecro"`) {
 		t.Error("the pinned list's name does not link to the bird's tile in the Pinned group")
 	}
 	if p := nextAt(s, "/"); len(p.Pinned) != 0 {
@@ -2000,7 +1996,7 @@ func TestPinnedGroupLeadsThePage(t *testing.T) {
 		if !strings.Contains(body[tier:], `id="s-`+id+`"`) {
 			t.Errorf("%s is pinned but has left its tier", id)
 		}
-		if !strings.Contains(body, `class="pinname" href="#p-`+id+`"`) {
+		if !strings.Contains(body, `class="btn pinname" href="#p-`+id+`"`) {
 			t.Errorf("the pinned list does not link %s to its tile in the group", id)
 		}
 	}

@@ -140,11 +140,18 @@ type nextControl struct {
 	BrowseLabel string
 }
 
-// nextPinned is one pinned bird in the list under the find box.
+// nextPinned is one pinned bird in the list above the find box.
 type nextPinned struct {
+	ID               string
 	Name, Scientific string
 	Anchor           string
 	URL              template.URL
+	// Label ("1".."N") follows active Order by display order across all modes;
+	// ColorIdx is the URL pin slot (0..7) when <= overlayMaxPins are pinned, or
+	// -1 for neutral styling when > overlayMaxPins are pinned
+	// (decisions.overlayDisplayOrderLabelsAndTopPins).
+	Label    string
+	ColorIdx int
 }
 
 // nextItem is one entry in the home page's grid: a bird tile, a gap row
@@ -895,10 +902,31 @@ func (s *server) nextPage(r *http.Request) nextData {
 		}
 	}
 	page.ResetURL = nextURL(keep)
-	for _, id := range keep["pin"] {
-		sp := s.byID[id]
-		page.Pinned = append(page.Pinned, nextPinned{Name: sp.Name(opt.Locale), Scientific: sp.ScientificName,
-			Anchor: pinnedAnchor(id), URL: nextPin(q, id)})
+	pinSlot := make(map[string]int, len(keep["pin"]))
+	for i, id := range keep["pin"] {
+		pinSlot[id] = i
+	}
+	// List pinned birds in active Order by display order across all modes,
+	// matching the Pinned group tiles and Overlay legend/cubes
+	// (decisions.overlayDisplayOrderLabelsAndTopPins).
+	useColors := len(keep["pin"]) <= overlayMaxPins
+	for _, sp := range base {
+		if !added[sp.ID] {
+			continue
+		}
+		cidx := -1
+		if useColors {
+			cidx = pinSlot[sp.ID]
+		}
+		page.Pinned = append(page.Pinned, nextPinned{
+			ID:         sp.ID,
+			Name:       sp.Name(opt.Locale),
+			Scientific: sp.ScientificName,
+			Anchor:     pinnedAnchor(sp.ID),
+			URL:        nextPin(q, sp.ID),
+			Label:      strconv.Itoa(len(page.Pinned) + 1),
+			ColorIdx:   cidx,
+		})
 	}
 	if len(added) > 0 {
 		// Showing only the pinned birds means nothing once none are.
