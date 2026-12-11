@@ -2692,6 +2692,29 @@ func TestTextFilterInTheBrowser(t *testing.T) {
 	}
 }
 
+// TestFamilySearchBox checks that the Family popover carries a dynamic "Find a family"
+// search box matching scientific names and descriptions (decisions.familySearchBox).
+func TestFamilySearchBox(t *testing.T) {
+	s := newTestServer(t)
+	p := nextAt(s, "/")
+	fc := controlNamed(t, p, "Family")
+	if !fc.FamilySearch {
+		t.Fatal("Family control does not enable FamilySearch")
+	}
+	for _, c := range p.Controls {
+		if c.Label != "Family" && c.FamilySearch {
+			t.Errorf("control %q unexpectedly enables FamilySearch", c.Label)
+		}
+	}
+	body := mustGet(t, s, "/")
+	if !strings.Contains(body, `class="famfilter" placeholder="Find a family"`) {
+		t.Error("home page missing Find a family search input")
+	}
+	if !strings.Contains(body, `class="famstatus"`) {
+		t.Error("home page missing family search status element")
+	}
+}
+
 // controlNamed is the count line's setting with that label.
 func controlNamed(t *testing.T, p nextData, label string) nextControl {
 	t.Helper()

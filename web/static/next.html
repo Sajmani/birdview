@@ -153,6 +153,13 @@
         </details>{{end}}
         {{range .Selected}}{{if .Sub}}<span class="chipwrap"><a class="btn on" href="{{.URL}}" rel="nofollow" title="{{.Title}}">{{.Label}}</a><details class="subdrop" name="subdrop" data-sub="{{.Sub.ID}}"><summary class="btn on subtrig" title="{{.Sub.Title}}" aria-label="{{.Sub.Title}}">&#9662;</summary><div class="subpop">{{range .Sub.Choices}}<a class="btn{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"{{with .Title}} title="{{.}}"{{end}}>{{.Label}}</a>{{end}}</div></details></span>{{else}}{{template "choice" .}}{{end}}
         {{end}}{{if .HereURL}}<span class="herestatus" role="status" aria-live="polite"></span>{{end}}</div>{{end}}
+      {{if .FamilySearch}}
+      <div class="famsearch">
+        <input type="search" class="famfilter" placeholder="Find a family"
+               aria-label="Find a family by scientific name or description" autocomplete="off" spellcheck="false">
+        <span class="famstatus" role="status" aria-live="polite"></span>
+      </div>
+      {{end}}
       {{with .Place}}
       <form class="placesearch" action="/" method="get">
         {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}

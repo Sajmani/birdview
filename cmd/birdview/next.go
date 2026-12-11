@@ -140,6 +140,9 @@ type nextControl struct {
 	// Place search box (decisions.placeMapPicker).
 	PlaceMapURL string
 	PlaceActive string
+	// FamilySearch adds a "Find a family" dynamic filter input inside the Family
+	// popover (decisions.familySearchBox).
+	FamilySearch bool
 	// BrowseLabel places Groups inside a collapsed disclosure below the search box.
 	BrowseLabel string
 }
@@ -1323,7 +1326,7 @@ func (s *server) nextControls(q url.Values, opt options) []nextControl {
 	hc.Groups = []nextChoiceGroup{{Choices: hcs, OneLine: true}}
 	out = append(out, hc)
 
-	fc := nextControl{Label: "Family", Value: "all"}
+	fc := nextControl{Label: "Family", Value: "all", FamilySearch: true}
 	var fnames []string
 	var order string
 	for _, f := range s.fams {

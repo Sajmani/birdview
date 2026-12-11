@@ -6252,6 +6252,34 @@ Kind: Direct — extends the unified Place control ([placeControlUnifiesRegionsA
 
 Browsing or typing country names one by one is slow when exploring a geographic corridor or multi-country trip. Reusing the species page's Equal Earth projection inside the Place popover lets readers visually click or circle regions directly on the map while updating the same canonical `region=` URLs and keeping everything self-contained in the browser.
 
+---
+
+## familySearchBox
+
+**The Family control includes a "Find a family" text box that dynamically filters the family buttons by scientific name or English description**
+
+Date: 2026-12-10
+
+Decided by: Sameer ([#61](https://github.com/Sajmani/birdview/issues/61))
+
+Status: accepted
+
+Affects: [product.nextView](../local/product/presentation.md#nextview)
+
+Subject: `presentation.family_search`
+
+Kind: Direct — adds client-side dynamic filtering to the Family popover while preserving the full grouped-by-order list
+
+### Decided
+
+1. **Inline dynamic filter.** At the top of the **Family** popover (below **All**), a **Find a family** `type="search"` input filters the rendered family buttons as the reader types, matching normalized tokens against each button's full text (scientific family name and English description). Order groups with no matching families hide automatically and reappear when the input is cleared.
+2. **Progressive enhancement.** All family buttons remain server-rendered in the DOM, so the **Family** control works unchanged without JavaScript.
+
+### Why
+
+Worldwide BirdView has ~250 bird families across ~40 orders; scrolling through them on a phone to find a specific family is slow. Filtering the already-rendered family buttons in place requires zero extra network requests and matches both scientific names (`Corvidae`) and everyday descriptions (`crows`, `jays`, `owls`).
+
+
 
 
 

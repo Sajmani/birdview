@@ -374,4 +374,53 @@
   }
   box.addEventListener("focus", load);
   box.addEventListener("input", render);
+
+  // Dynamic "Find a family" filter inside the Family popover (decisions.familySearchBox).
+  var famInput = document.querySelector(".famfilter");
+  if (famInput) {
+    var famPop = famInput.closest && famInput.closest(".pop");
+    var famStatus = famPop && famPop.querySelector(".famstatus");
+    var famGroups = famPop ? Array.prototype.slice.call(famPop.querySelectorAll(".popgroup")) : [];
+    // Skip the leading All row (which has no .lbl heading).
+    famGroups = famGroups.filter(function (g) { return !!g.querySelector(".lbl"); });
+    var famItems = famGroups.map(function (g) {
+      var btns = Array.prototype.slice.call(g.querySelectorAll("a.btn, a.chip")).map(function (a) {
+        var parts = Array.prototype.map.call(a.childNodes, function (n) { return n.textContent || ""; });
+        parts.push(a.getAttribute("title") || "");
+        return { el: a, norm: normalize(parts.join(" ")) };
+      });
+      return { grp: g, btns: btns };
+    });
+    function filterFamilies() {
+      var raw = famInput.value.trim();
+      var q = normalize(raw);
+      var toks = q ? q.split(" ") : [];
+      var shown = 0;
+      famItems.forEach(function (g) {
+        var grpShown = 0;
+        g.btns.forEach(function (b) {
+          var ok = true;
+          for (var i = 0; i < toks.length; i++) {
+            if (b.norm.indexOf(toks[i]) < 0) { ok = false; break; }
+          }
+          b.el.hidden = !ok;
+          if (ok) { grpShown++; shown++; }
+        });
+        g.grp.hidden = grpShown === 0;
+      });
+      if (famStatus) {
+        if (!raw) famStatus.textContent = "";
+        else if (shown === 0) famStatus.textContent = "No family matches \u201c" + raw + "\u201d.";
+        else famStatus.textContent = shown === 1 ? "1 family matches." : shown + " families match.";
+      }
+    }
+    famInput.addEventListener("input", filterFamilies);
+    famInput.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && famInput.value) {
+        e.stopPropagation();
+        famInput.value = "";
+        filterFamilies();
+      }
+    });
+  }
 })();
