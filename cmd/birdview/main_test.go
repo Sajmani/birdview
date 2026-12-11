@@ -2206,90 +2206,71 @@ func TestTileCubeNeverReachesTheCrossbar(t *testing.T) {
 	}
 }
 
-// The smallest bird in a scope chooses the unit, so a comparison never mixes
-// two (product.oneUnitInComparison).
+// Each bird's mass uses its own natural unit (< 16 oz in oz, >= 16 oz in lb;
+// < 1,000 g in g, >= 1,000 g in kg) regardless of what else is on screen
+// (decisions.perBirdMassUnit).
 //
 // Expected values are computed from the definition -- 1 oz = 28.349523125 g,
 // 16 oz = 1 lb -- not read off a run.
 //
-// Watched fail: choosing the unit from the largest mass instead of the
-// smallest renders the 27 g sparrow as "0.1 lb" -- one significant figure
-// for a bird, against "0.95 oz".
-//
 // Verifies: app.massInOneUnit
-func TestUnitsForTakesTheSmallestBird(t *testing.T) {
-	const sparrow, swan = 27.0, 10886.0 // g: House Sparrow, Trumpeter Swan
+func TestPerBirdMassUnit(t *testing.T) {
+	const sparrow, mallard, swan = 27.0, 1082.0, 10886.0 // g
 
-	// Mixed scope: the small bird pulls everything into ounces.
-	u := unitsFor(false, swan, sparrow)
-	if got, want := u.format(sparrow, view.ByMass), "0.95 oz"; got != want {
-		t.Errorf("sparrow in a mixed scope: got %q, want %q", got, want)
+	uImp := unitsFor(false, swan, sparrow)
+	if got, want := uImp.format(sparrow, view.ByMass), "0.95 oz"; got != want {
+		t.Errorf("sparrow imperial: got %q, want %q", got, want)
 	}
-	if got, want := u.format(swan, view.ByMass), "384.0 oz"; got != want {
-		t.Errorf("swan in a mixed scope: got %q, want %q -- the scope holds a bird "+
-			"that cannot be written in pounds", got, want)
+	if got, want := uImp.format(mallard, view.ByMass), "2.4 lb"; got != want {
+		t.Errorf("mallard imperial: got %q, want %q", got, want)
+	}
+	if got, want := uImp.format(swan, view.ByMass), "24.0 lb"; got != want {
+		t.Errorf("swan imperial: got %q, want %q", got, want)
 	}
 
-	// All-large scope keeps pounds: the rule is "the smallest decides", not
-	// "always ounces".
-	if got, want := unitsFor(false, swan, 5000).format(swan, view.ByMass), "24.0 lb"; got != want {
-		t.Errorf("swan in an all-large scope: got %q, want %q", got, want)
+	uMet := unitsFor(true, swan, sparrow)
+	if got, want := uMet.format(sparrow, view.ByMass), "27 g"; got != want {
+		t.Errorf("sparrow metric: got %q, want %q", got, want)
 	}
-	// The same, metric.
-	if got, want := unitsFor(true, swan, sparrow).format(swan, view.ByMass), "10886 g"; got != want {
-		t.Errorf("swan in a mixed metric scope: got %q, want %q", got, want)
+	if got, want := uMet.format(mallard, view.ByMass), "1.08 kg"; got != want {
+		t.Errorf("mallard metric: got %q, want %q", got, want)
 	}
-	if got, want := unitsFor(true, swan, 5000).format(swan, view.ByMass), "10.89 kg"; got != want {
-		t.Errorf("swan in an all-large metric scope: got %q, want %q", got, want)
-	}
-	// No recorded mass must not pick the large unit on no evidence.
-	if u := unitsFor(false); u.big {
-		t.Error("an empty scope chose pounds with nothing to justify it")
-	}
-	if u := unitsFor(false, 0, 0); u.big {
-		t.Error("a scope of unrecorded masses chose pounds with nothing to justify it")
+	if got, want := uMet.format(swan, view.ByMass), "10.89 kg"; got != want {
+		t.Errorf("swan metric: got %q, want %q", got, want)
 	}
 }
 
-// No section and no comparison may render two mass units at once, over the
-// real dataset.
-//
-// This is the assertion that would have caught the original defect: one
-// section printing "14.5 oz" beside "1.2 lb" for birds of the same length,
-// found in a screenshot and by no check.
-//
-// Watched fail: reverting the index to a per-value unit makes sections
-// render both oz and lb.
+// A bird's formatted mass stays identical across the home page, pinned views,
+// overlay mode, and its species page, regardless of what other birds are shown
+// alongside it (decisions.perBirdMassUnit, #32).
 //
 // Verifies: app.massInOneUnit
-func TestNoSectionMixesMassUnits(t *testing.T) {
+func TestMassUnitConsistentAcrossPages(t *testing.T) {
 	ds := realDataset(t)
 	srv, err := newServer(ds, nil)
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}
-	unit := regexp.MustCompile(`\b\d[\d.,]*\s*(oz|lb|kg|g)\b`)
-
-	for _, q := range []string{
-		"/?month=all&show=all&by=mass", "/?month=all&show=all&by=length",
-		"/?month=all&show=all&by=mass&units=metric", "/?by=length",
-	} {
-		_, body := get(t, srv, q)
-		// The home page compares every bird it draws, so all its tiles
-		// share one mass unit; read the tile footers only.
-		feet := regexp.MustCompile(`(?s)<div class="ft">.*?</div>`).FindAllString(body, -1)
-		if len(feet) == 0 {
-			t.Fatalf("%s: no tiles found; the test proves nothing", q)
+	mallard := srv.byID["mallar3"]
+	if mallard == nil {
+		t.Fatal("real dataset missing mallar3")
+	}
+	for _, metric := range []bool{false, true} {
+		want := unitsFor(metric).format(mallard.Mass.Value, view.ByMass)
+		unitQ := ""
+		if metric {
+			unitQ = "&units=metric"
 		}
-		seen := map[string]bool{}
-		for _, ft := range feet {
-			for _, m := range unit.FindAllStringSubmatch(ft, -1) {
-				seen[m[1]] = true
+		for _, url := range []string{
+			"/?month=all&show=all" + unitQ,
+			"/?show=pinned&pin=mallar3&pin=houspa" + unitQ,
+			"/?show=overlay&pin=mallar3&pin=houspa" + unitQ,
+			"/species/mallar3" + strings.Replace(unitQ, "&", "?", 1),
+		} {
+			_, body := get(t, srv, url)
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: missing Mallard mass %q", url, want)
 			}
-		}
-		if (seen["oz"] && seen["lb"]) || (seen["g"] && seen["kg"]) {
-			t.Errorf("%s: the page mixes mass units %v -- a reader has to "+
-				"convert to compare two birds", q, keysOf(seen))
 		}
 	}
 }

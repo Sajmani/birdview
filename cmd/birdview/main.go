@@ -1859,38 +1859,16 @@ const gramsPerOunce = 28.349523125
 // on the comparison page. A detail page compares nothing, so its scope is
 // the one bird.
 type units struct {
-	// metric selects centimeters and grams over inches and ounces.
+	// metric selects centimeters and grams/kilograms over inches and ounces/pounds.
 	metric bool
-	// big selects kilograms or pounds over grams or ounces.
-	big bool
 }
 
-// unitsFor picks the unit a scope shares.
-//
-// The SMALLEST mass decides, so a scope holding one small bird is written in
-// the small unit throughout: a swan beside a sparrow reads as "4.2 lb" and
-// "0.9 oz" otherwise, and the two cannot be compared by eye at all. Writing
-// the swan as 67 oz keeps one scale across the set, which is the point.
-// Taking the largest instead would round every small bird to 0.0 lb.
-func unitsFor(metric bool, masses ...float64) units {
-	u := units{metric: metric, big: true}
-	seen := false
-	for _, m := range masses {
-		if m <= 0 {
-			continue // no mass recorded; it cannot decide the unit
-		}
-		seen = true
-		if metric && m < 1000 {
-			u.big = false
-		}
-		if !metric && m/gramsPerOunce < 16 {
-			u.big = false
-		}
-	}
-	if !seen {
-		u.big = false
-	}
-	return u
+// unitsFor returns the unit formatter for the chosen system. Each bird's mass
+// uses its own natural unit (< 16 oz in oz, >= 16 oz in lb; < 1,000 g in g,
+// >= 1,000 g in kg) so a bird's mass reads identically across every page
+// (decisions.perBirdMassUnit).
+func unitsFor(metric bool, _ ...float64) units {
+	return units{metric: metric}
 }
 
 func (u units) format(v float64, as view.Metric) string {
@@ -1990,22 +1968,20 @@ func (u units) formatDigits(v float64, as view.Metric, extra int) string {
 	}
 	if as == view.ByMass {
 		if u.metric {
-			if u.big {
+			if v >= 1000 {
 				return f(2, v/1000, "kg")
 			}
 			return f(0, v, "g")
 		}
 		oz := v / gramsPerOunce
 		switch {
-		case u.big:
+		case oz >= 16:
 			return f(1, oz/16, "lb")
 		case oz >= 1:
 			return f(1, oz, "oz")
 		default:
 			// A 3 g hummingbird is 0.11 oz; one decimal would erase the
-			// difference between the smallest birds entirely. This is a
-			// precision choice within one unit, not a second unit, so it
-			// stays per value.
+			// difference between the smallest birds entirely.
 			return f(2, oz, "oz")
 		}
 	}

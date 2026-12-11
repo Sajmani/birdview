@@ -944,17 +944,15 @@ func (s *server) nextPage(r *http.Request) nextData {
 	// When paginated, compute the reference over the full matched set so birds
 	// across pages remain directly comparable (decisions.paginatedLargeViews).
 	shown := make([]*dataset.Species, 0, len(picks))
-	masses := make([]float64, 0, len(picks))
 	for _, pk := range picks {
 		shown = append(shown, pk.sp)
-		masses = append(masses, pk.sp.Mass.Value)
 	}
 	refSet := shown
 	if page.Pager != nil && len(base) > 0 {
 		refSet = base
 	}
 	refLen, refSpan := view.Reference(refSet)
-	u := unitsFor(opt.Metric3, masses...)
+	u := unitsFor(opt.Metric3)
 	if overlayMode {
 		page.Overlay = s.buildOverlay(q, shown, keep["pin"], opt, u)
 		page.OverlayScript = s.nextOverlayJS

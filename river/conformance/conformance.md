@@ -1256,12 +1256,12 @@ Watched failing: 2026-10-23, by the broken variants above, which the test keeps.
 
 Criterion: [app.massInOneUnit](../requirements/composed/internal/app/acceptance.md#massinoneunit)
 
-Guardrails: `cmd/birdview/main_test.go:TestUnitsForTakesTheSmallestBird`;
-  `cmd/birdview/main_test.go:TestNoSectionMixesMassUnits`
+Guardrails: `cmd/birdview/main_test.go:TestPerBirdMassUnit`;
+  `cmd/birdview/main_test.go:TestMassUnitConsistentAcrossPages`
 
 Gates: yes, in `go test ./...` (CI and image build)
 
-Watched failing: 2026-10-04, by choosing the unit from the largest mass instead of the smallest — a 27 g House Sparrow beside a Trumpeter Swan then renders `0.1 lb`, one significant figure for a whole bird — and by reverting the index to a per-value unit, which makes sections 36, 37, and 38 render both `oz` and `lb`.
+Watched failing: 2026-10-04, under the earlier scope-wide rule; updated 2026-12-10 under [decisions.perBirdMassUnit](../requirements/decisions/decisions.md#perbirdmassunit) so each bird uses its own natural mass unit consistently across every page.
 
 ## dataset.neckRatiosReviewed
 

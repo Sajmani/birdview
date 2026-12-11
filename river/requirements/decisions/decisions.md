@@ -6171,6 +6171,34 @@ Kind: Direct — refines [overlayMode](#overlaymode) and [pinnedListFollowsPinOr
 
 When `1`–`8` numbers followed URL `pin` order while the canvas and legend followed **Order by**, and when wingtip de-overlapping nudged colliding badges upward in SVG paint order, badges could appear out of order or vertically inverted relative to their wing lines — misleading colorblind readers ([#59](https://github.com/Sajmani/birdview/issues/59)). Putting the colored numbered selector chips in the top `PINNED` strip also makes the legend readable above the canvas on phones without removing the side-by-side measurement table below.
 
+---
+
+## perBirdMassUnit
+
+**Each bird's mass uses its own natural unit (`oz`/`lb` at 16 oz; `g`/`kg` at 1,000 g) so a bird reads identically across every page**
+
+Date: 2026-12-10
+
+Decided by: Sameer ([#32](https://github.com/Sajmani/birdview/issues/32))
+
+Status: accepted
+
+Affects: [product.oneUnitInComparison](../local/product/presentation.md#oneunitincomparison), [product.imperialByDefault](../local/product/presentation.md#imperialbydefault)
+
+Subject: `measurements.massUnit`
+
+Kind: Direct — overrides [product.oneUnitInComparison](../local/product/presentation.md#oneunitincomparison) for mass while keeping linear measurements in one unit (`in` or `cm`)
+
+### Decided
+
+1. **Per-bird natural mass unit.** Every bird under `16 oz` (`< 1,000 g`) renders in `oz` (`g`); every bird `>= 16 oz` (`>= 1,000 g`) renders in `lb` (`kg`), regardless of what other birds appear on the same page. Sub-ounce masses keep two decimals (`0.11 oz`); `1`–`15.9 oz` and `lb` keep one decimal; `g` keeps whole grams; `kg` keeps two decimals.
+2. **Consistent across every view.** A bird's mass string is identical on the home page, in filtered views, when pinned, in Overlay mode, and on its species page. Linear dimensions (length, wingspan, bill, tail, chord) continue to use one unit (`in` or `cm`) across every view.
+
+### Why
+
+Choosing the mass unit from the smallest bird on screen caused birds like Mallard to flip between `oz` on the home page and `lb` when pinned or on their species page (tripping up 4 of 8 simulated readers), and forced giant worldwide birds like Common Ostrich to display as `3,915 oz`. Because every tile and Overlay already draws a to-scale mass cube for visual comparison, per-bird natural units are both easier to read at every scale and completely consistent across pages.
+
+
 
 
 
