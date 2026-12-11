@@ -154,8 +154,8 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 		t.Errorf("world home page missing World (1) chip with browse dropdown")
 	}
 	detail := mustGet(t, s, "/species/"+ds.Species[0].ID)
-	if !strings.Contains(detail, "United States 2/2") {
-		t.Errorf("detail page missing \"United States 2/2\"")
+	if !strings.Contains(detail, `>United States <span class="regfrac">2/2</span></a>`) {
+		t.Errorf("detail page missing United States 2/2 chip")
 	}
 
 	// 5. Chrome verification of next-place.js parity and Here two-stage lookup.

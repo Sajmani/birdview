@@ -111,11 +111,17 @@
   {{range .Categories}}
     <tr class="k-{{.Origin}}{{if not .Label}} cont{{end}}">
       <th>{{.Label}}</th>
-      <td class="v">{{.Value}}</td>
+      <td class="v">{{if .RegionGroups}}<details class="regdet"><summary>List all {{.RegionCount}} {{if eq .RegionCount 1}}region{{else}}regions{{end}}</summary><div class="reglist">{{$multi := gt (len .RegionGroups) 1}}{{range .RegionGroups}}<div class="reggrp">{{if $multi}}<span class="regzone">{{.Zone}}</span>{{end}}{{range .Chips}}<a class="regchip" href="{{.URL}}" rel="nofollow" title="{{.Title}}">{{.Name}}{{with .Frac}} <span class="regfrac">{{.}}</span>{{end}}</a>{{end}}</div>{{end}}</div></details>{{else}}{{.Value}}{{end}}</td>
       <td class="k"><span class="tag t-{{.Origin}}">{{.Origin}}</span></td>
       <td class="d">{{.Detail}}{{if .Doc}} &mdash;
-        <a href="{{.Doc}}">{{.DocLabel}}</a>{{end}}</td>
+        <a href="{{.Doc}}">{{.DocLabel}}</a>{{end}}{{if .MapURL}} &middot;
+        <a href="{{.MapURL}}" rel="noopener noreferrer">eBird range map</a>{{end}}</td>
     </tr>
+    {{if .RangeMap}}
+    <tr class="cont regmap-row">
+      <td colspan="4" class="regcell">{{with .RangeMap}}<div class="rm-box"{{with .SubJSON}} data-subs="{{.}}"{{end}}><svg class="rangemap" viewBox="0 0 {{f1 .ViewW}} {{f1 .ViewH}}" role="img" aria-label="Range map showing regions where {{$.Name}} occurs">{{with .Outline}}<path class="rm-ocean" d="{{.}}"/>{{end}}{{range .Absent}}<path class="rm-land" d="{{.}}"/>{{end}}{{range .Present}}<a class="rm-link" href="{{.URL}}" rel="nofollow"{{if .HasSubs}} data-rid="{{.ID}}"{{end}}><path class="{{.Class}}" d="{{.Path}}"><title>{{.Title}}</title></path></a>{{end}}{{range .Seas}}<a class="rm-link" href="{{.URL}}" rel="nofollow"{{if .HasSubs}} data-rid="{{.ID}}"{{end}}><circle class="{{.Class}}" cx="{{f1 .X}}" cy="{{f1 .Y}}" r="4.2"><title>{{.Title}}</title></circle></a>{{end}}</svg><div class="rm-drawer" hidden></div></div>{{end}}</td>
+    </tr>
+    {{end}}
   {{end}}
   </tbody>
 </table>
@@ -123,7 +129,7 @@
 {{/* product.ebirdLink: by the species' eBird code; nothing for a species without one. */}}
 {{if .EBirdURL}}
 <p class="seealso">See <a href="{{.EBirdURL}}" rel="noopener noreferrer">{{.Name}} on
-eBird</a> for photographs, sounds, a range map, and sightings; each photograph and recording there
+eBird</a> for photographs, sounds, {{if .EBirdMapURL}}a <a href="{{.EBirdMapURL}}" rel="noopener noreferrer">range map</a>{{else}}a range map{{end}}, and sightings; each photograph and recording there
 is credited to its maker.</p>
 {{end}}
 
@@ -140,5 +146,74 @@ is credited to its maker.</p>
   <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.
   <a href="/#credits">Full credits</a>.
 </footer>
+<script>
+(function () {
+  var box = document.querySelector(".rm-box[data-subs]");
+  if (!box) return;
+  var subs;
+  try { subs = JSON.parse(box.getAttribute("data-subs")); } catch (e) { return; }
+  var drawer = box.querySelector(".rm-drawer");
+  var activeId = "";
+  function render(id) {
+    box.querySelectorAll(".rm-link.active").forEach(function (a) { a.classList.remove("active"); });
+    if (!id || id === activeId || !subs[id]) {
+      activeId = "";
+      drawer.hidden = true;
+      drawer.textContent = "";
+      return;
+    }
+    activeId = id;
+    var link = box.querySelector('.rm-link[data-rid="' + id + '"]');
+    if (link) link.classList.add("active");
+    var d = subs[id];
+    drawer.textContent = "";
+    var head = document.createElement("div");
+    head.className = "rm-dhead";
+    var title = document.createElement("strong");
+    title.textContent = d.n;
+    head.appendChild(title);
+    if (d.note) {
+      var note = document.createElement("span");
+      note.className = "rm-dnote";
+      note.textContent = d.note;
+      head.appendChild(note);
+    }
+    var all = document.createElement("a");
+    all.className = "rm-dall";
+    all.href = d.u;
+    all.rel = "nofollow";
+    all.textContent = "All birds in " + d.n;
+    head.appendChild(all);
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "rm-dclose";
+    close.setAttribute("aria-label", "Close");
+    close.textContent = "\u00d7";
+    close.addEventListener("click", function () { render(""); });
+    head.appendChild(close);
+    drawer.appendChild(head);
+    var list = document.createElement("div");
+    list.className = "rm-dlist";
+    d.s.forEach(function (sub) {
+      var a = document.createElement("a");
+      a.className = "rm-sub " + (sub.on ? "on" : "off");
+      a.href = sub.u;
+      a.rel = "nofollow";
+      a.title = sub.on ? "Present in " + sub.n + " — view birds" : "Not listed in " + sub.n + " — view birds";
+      a.textContent = sub.n;
+      list.appendChild(a);
+    });
+    drawer.appendChild(list);
+    drawer.hidden = false;
+  }
+  box.addEventListener("click", function (e) {
+    var link = e.target.closest && e.target.closest(".rm-link[data-rid]");
+    if (!link) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    render(link.getAttribute("data-rid"));
+  });
+})();
+</script>
 </body>
 </html>{{end}}

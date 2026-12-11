@@ -5005,8 +5005,8 @@ func TestSpeciesPageCountsCounties(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body := get(t, plain, "/species/annhum")
-	if !strings.Contains(body, "CA OR") {
-		t.Errorf("without -counties the hummingbird's regions do not read \"CA OR\"")
+	if !strings.Contains(body, `>California</a>`) || !strings.Contains(body, `>Oregon</a>`) || strings.Contains(body, `class="regfrac"`) {
+		t.Errorf("without -counties the hummingbird's regions do not list California and Oregon without county fractions")
 	}
 	countiesOn(t)
 	ds, cs := countyDataset()
@@ -5018,8 +5018,8 @@ func TestSpeciesPageCountsCounties(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body = get(t, s, "/species/annhum")
-	if !strings.Contains(body, "CA 1/2, OR") {
-		t.Errorf("with counties the hummingbird's regions do not read \"CA 1/2, OR\": one of California's two counties lists it, and Oregon has none")
+	if !strings.Contains(body, `>California <span class="regfrac">1/2</span></a>`) || !strings.Contains(body, `>Oregon</a>`) {
+		t.Errorf("with counties the hummingbird's regions do not show California 1/2 and Oregon inline in .regchip")
 	}
 }
 
@@ -5205,5 +5205,51 @@ func TestExtinctAndUnmeasuredPages(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestSpeciesPageRegionListAndEBirdMap asserts decisions.speciesPageRegionListAndMap
+// (#22): species pages render full-name non-wrapping region chips grouped by
+// zone, keep subdivision/county fractions attached inside each chip, explain
+// the threshold and fraction clearly, and link to eBird's interactive range map.
+func TestSpeciesPageRegionListAndEBirdMap(t *testing.T) {
+	ds := realDataset(t)
+	s, err := newServer(ds, nil)
+	if err != nil {
+		t.Fatalf("newServer: %v", err)
+	}
+	code, body := get(t, s, "/species/amerob")
+	if code != http.StatusOK {
+		t.Fatalf("GET /species/amerob = %d, want 200", code)
+	}
+	for _, want := range []string{
+		`class="rangemap"`,
+		`class="rm-hit"`,
+		`class="regdet"`,
+		`class="reglist"`,
+		`class="regzone"`,
+		`class="regchip" href="/?region=USA.33_1"`,
+		`New York`,
+		`at least 1 in 1,000,000`,
+		`href="https://ebird.org/map/amerob"`,
+		`eBird range map`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/species/amerob missing %q", want)
+		}
+	}
+	// Under -counties, the fraction sits inside .regchip alongside its parent region.
+	countiesOn(t)
+	cds, cs := countyDataset()
+	cs = testCounties(cds, append(cs.Counties, dataset.County{ID: "USA.5.37_1", Name: "San Diego", State: "USA.5_1",
+		Total: 300000, Monthly: [12]int64{0: 300000}}), map[string]map[string][12]int64{
+		"USA.5.19_1": {"annhum": {0: 3000}}})
+	csrv, err := newServer(cds, cs)
+	if err != nil {
+		t.Fatalf("newServer with counties: %v", err)
+	}
+	_, cbody := get(t, csrv, "/species/annhum")
+	if !strings.Contains(cbody, `class="regfrac">1/2</span>`) || !strings.Contains(cbody, `fractions (e.g. 51/51) show how many counties`) {
+		t.Errorf("county species page missing inline .regfrac or fraction explanation")
 	}
 }

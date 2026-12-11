@@ -223,6 +223,7 @@ type server struct {
 	// boundariesData, subBoundaryFS, and subBoundaryDir hold the active Stage-1
 	// and Stage-2 Here boundary assets.
 	boundariesData []byte
+	rangeMap       *rangeMapBase
 	subBoundaryFS  fs.FS
 	subBoundaryDir string
 	world          bool
@@ -649,7 +650,8 @@ func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) 
 	}
 	s := &server{
 		mux: http.NewServeMux(), ds: ds, tmpl: tmpl, devDir: devDir,
-		regions: cat, boundariesData: boundariesData, subBoundaryFS: subFS, subBoundaryDir: subDir, world: world,
+		regions: cat, boundariesData: boundariesData, rangeMap: cachedRangeMapBase(boundariesData, world),
+		subBoundaryFS: subFS, subBoundaryDir: subDir, world: world,
 		byID: map[string]*dataset.Species{}, undrawnByID: map[string]*dataset.Undrawn{}, aliasOf: map[string]string{},
 		idOf: map[string]string{},
 	}
@@ -1086,6 +1088,15 @@ func ebirdURL(sp *dataset.Species) string {
 	return "https://ebird.org/species/" + url.PathEscape(sp.SpeciesCode)
 }
 
+// ebirdMapURL is the species' interactive range map on eBird, or "" for a
+// species without an eBird code (decisions.speciesPageRegionListAndMap).
+func ebirdMapURL(sp *dataset.Species) string {
+	if sp.SpeciesCode == "" {
+		return ""
+	}
+	return "https://ebird.org/map/" + url.PathEscape(sp.SpeciesCode)
+}
+
 // massLabel is the mass named beside its cube (product.tileContents). It is page text laid over
 // the drawing, not SVG text, so it keeps the measurement lines' size at any
 // width (tech.textSizeFloor); Left and Bottom place it, in percent of the drawing's width and
@@ -1379,9 +1390,11 @@ type detailData struct {
 	// from a shared link or without JavaScript (product.nextView).
 	Home template.URL
 
-	// EBirdURL is empty when the species has no eBird code, and the template
-	// then renders nothing at all rather than a placeholder (product.ebirdLink).
-	EBirdURL string
+	// EBirdURL and EBirdMapURL are empty when the species has no eBird code, and
+	// the template then renders nothing at all rather than a placeholder
+	// (product.ebirdLink, decisions.speciesPageRegionListAndMap).
+	EBirdURL    string
+	EBirdMapURL string
 
 	// FoldNote explains why a folded-neck bird's figure is shorter than its total length, with
 	// its own numbers; empty for a bird drawn at full extent (product.labeledDetailDiagram).
@@ -1483,7 +1496,8 @@ func (s *server) detail(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, "detail.html", detailData{
 		S: sp, Name: t.Name, Tile: t,
-		Metrics: rows, Categories: cats, Opt: opt, Home: homeLink(r), EBirdURL: t.EBirdURL,
+		Metrics: rows, Categories: cats, Opt: opt, Home: homeLink(r),
+		EBirdURL: t.EBirdURL, EBirdMapURL: ebirdMapURL(sp),
 		SameAs:           s.sameMeasurements(sp, opt.Locale),
 		FoldNote:         foldNote(sp, t.Geom, one),
 		ReportMetrics:    s.reportURL(r, t.Name, sp.ScientificName, "measurements", mlines),
@@ -2143,6 +2157,21 @@ func provenanceTip(p dataset.Provenance, own string) string {
 	return "estimated"
 }
 
+// regionChip is one non-wrapping clickable region pill on a species page
+// (decisions.speciesPageRegionListAndMap).
+type regionChip struct {
+	Name  string
+	Frac  string
+	Title string
+	URL   template.URL
+}
+
+// regionZoneGroup groups a species' regions by geographic zone.
+type regionZoneGroup struct {
+	Zone  string
+	Chips []regionChip
+}
+
 // categoryRow is one line of the detail view's category table (product.categoryProvenance): what
 // the bird is sorted as, and who decided.
 type categoryRow struct {
@@ -2154,6 +2183,13 @@ type categoryRow struct {
 	Detail string
 	// Doc, when set, is a document BirdView serves that explains the rule.
 	Doc, DocLabel string
+	// RegionGroups, when set, renders structured zone-grouped region chips in
+	// place of the plain Value string (decisions.speciesPageRegionListAndMap).
+	RegionGroups []regionZoneGroup
+	RegionCount  int
+	RangeMap     *speciesRangeMap
+	// MapURL, when set, links to the species' interactive eBird range map.
+	MapURL string
 }
 
 // categories lists every category a species is in, with its provenance.
@@ -2201,44 +2237,76 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 	add("Habitat", sp.Habitats, trait.HabitatTerms)
 	add("Diet", sp.Niches, trait.Niches)
 
-	// One row for every region, sharing the one rule that put them all there.
+	// One row for every region, sharing the one rule that put them all there
+	// (decisions.speciesPageRegionListAndMap).
 	if len(sp.Regions) > 0 {
-		// A state with counties carries how many of them list the bird out of how many it has, "CA
-		// 12/58", rather than every county (decisions.countiesServedApart).
 		cat := opt.regCat()
 		counties := opt.Counties.countiesIn(sp)
-		codes := make([]string, 0, len(sp.Regions))
+		inSp := make(map[string]bool, len(sp.Regions))
 		for _, id := range sp.Regions {
-			if rg, ok := cat.Get(id); ok {
-				code := rg.Code
-				if code == "" {
-					code = rg.Name
+			inSp[id] = true
+		}
+		baseQ := url.Values{}
+		if opt.Metric3 {
+			baseQ.Set("units", "metric")
+		}
+		if opt.Locale == dataset.LocaleWorld {
+			baseQ.Set("names", string(dataset.LocaleWorld))
+		}
+		unitWord := "counties"
+		if cat.IsWorld() {
+			unitWord = "subdivisions"
+		}
+		var groups []regionZoneGroup
+		var plain []string
+		hasFrac := false
+		for _, z := range cat.Zones() {
+			var chips []regionChip
+			for _, rg := range cat.InZone(z) {
+				if !inSp[rg.ID] {
+					continue
 				}
-				if n, ok := counties[id]; ok {
-					code += " " + n
+				rq := cloneValues(baseQ)
+				rq.Set("region", rg.Slug())
+				frac := counties[rg.ID]
+				title := "View birds in " + rg.Name
+				plainItem := rg.Name
+				if frac != "" {
+					hasFrac = true
+					plainItem += " " + frac
+					if m, n, ok := strings.Cut(frac, "/"); ok {
+						title = fmt.Sprintf("%s: %s of %s %s (\u2265 5 records each) — view birds in %s", rg.Name, m, n, unitWord, rg.Name)
+					}
 				}
-				codes = append(codes, code)
+				plain = append(plain, plainItem)
+				chips = append(chips, regionChip{
+					Name:  rg.Name,
+					Frac:  frac,
+					Title: title,
+					URL:   nextURL(rq),
+				})
+			}
+			if len(chips) > 0 {
+				groups = append(groups, regionZoneGroup{Zone: z, Chips: chips})
 			}
 		}
-		sort.Strings(codes)
-		sep, detail := " ", "reported there in at least 1 record per million, from eBird and "+
-			"iNaturalist records via GBIF"
-		if counties != nil {
-			sep = ", "
-			if cat.IsWorld() {
-				detail += "; after a country, how many of its subdivisions list the bird, with at least 5 " +
-					"records in each, out of how many it has"
-			} else {
-				detail += "; after a state, how many of its counties list the bird, with at least 5 " +
-					"records in each, out of how many it has"
-			}
+		detail := "Places where this species accounts for at least 1 in 1,000,000 eBird and " +
+			"iNaturalist records via GBIF. Click a lit country or sea on the map to inspect its subdivisions."
+		if hasFrac {
+			detail += " Brighter shading and fractions (e.g. 51/51) show how many " + unitWord +
+				" list the species (at least 5 records each) out of the total."
 		}
 		out = append(out, categoryRow{
-			Label:  fmt.Sprintf("Regions (%d)", len(codes)),
-			Value:  strings.Join(codes, sep),
-			Origin: string(dataset.Derived),
-			Detail: detail,
-			Doc:    "/docs/data#regions", DocLabel: "how regions are decided",
+			Label:        fmt.Sprintf("Regions (%d)", len(plain)),
+			Value:        strings.Join(plain, ", "),
+			Origin:       string(dataset.Derived),
+			Detail:       detail,
+			Doc:          "/docs/data#regions",
+			DocLabel:     "how regions are decided",
+			RegionGroups: groups,
+			RegionCount:  len(plain),
+			RangeMap:     s.buildSpeciesRangeMap(sp, opt, counties),
+			MapURL:       ebirdMapURL(sp),
 		})
 	}
 

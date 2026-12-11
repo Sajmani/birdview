@@ -6198,6 +6198,34 @@ Kind: Direct — overrides [product.oneUnitInComparison](../local/product/presen
 
 Choosing the mass unit from the smallest bird on screen caused birds like Mallard to flip between `oz` on the home page and `lb` when pinned or on their species page (tripping up 4 of 8 simulated readers), and forced giant worldwide birds like Common Ostrich to display as `3,915 oz`. Because every tile and Overlay already draws a to-scale mass cube for visual comparison, per-bird natural units are both easier to read at every scale and completely consistent across pages.
 
+---
+
+## speciesPageRegionListAndMap
+
+**Species pages show human-readable, zone-grouped, non-wrapping region chips with subdivision fractions attached and a direct link to eBird's range map**
+
+Date: 2026-12-10
+
+Decided by: Sameer ([#22](https://github.com/Sajmani/birdview/issues/22))
+
+Status: accepted
+
+Affects: [product.categoryProvenance](../local/product/measurements.md#categoryprovenance), [product.ebirdLink](../local/product/presentation.md#ebirdlink)
+
+Subject: `presentation.detail_view.regions`
+
+Kind: Direct — refines how the `Regions (N)` row renders on species pages at worldwide and county scale
+
+### Decided
+
+1. **Equal Earth SVG range map with ocean sea markers and click-to-inspect subregions.** The species page's `Regions (N)` row renders an inline **Equal Earth** SVG map pre-projected from BirdView's boundary file (zero external fetches). Land regions where the bird occurs are shaded by subdivision coverage, and sea regions appear directly on the ocean as clickable markers at one representative `(lon, lat)` coordinate per IHO Sea Area (zero VLIZ polygon geometry redistributed, preserving [worldwideSeasAndMarineRegions](#worldwideseasandmarineregions)). Clicking a lit country or sea with subdivisions opens an inline subregion panel below the map highlighting where the bird occurs, where clicking any subregion opens the home page filtered to that subregion; without JavaScript (or for regions without subdivisions), clicking opens the region directly. The full zone-grouped, non-wrapping chip list sits in a collapsed `<details>` disclosure below the map.
+2. **Plain-language explanation and eBird range map link.** The `Regions (N)` row explains both the 1-in-1,000,000 occurrence threshold and what the `M/N` subdivision/county fraction means, and links directly to `https://ebird.org/map/<eBird species code>` (alongside the species page link in the `seealso` paragraph) when the species has an eBird code.
+
+### Why
+
+A flat monospace list of 3-letter ISO codes and space-separated fractions was opaque at worldwide scale and let fractions wrap onto a new line detached from their region. Full-name nowrap chips grouped by zone are immediately readable, link directly back into BirdView's region filter, and pair naturally with eBird's interactive range map.
+
+
 
 
 
