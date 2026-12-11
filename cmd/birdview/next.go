@@ -136,6 +136,10 @@ type nextControl struct {
 	Selected []nextChoice
 	// Place holds the Place popover's search box state and server-rendered matches.
 	Place *placeSearch
+	// PlaceMapURL and PlaceActive wire the lazy Equal Earth map picker under the
+	// Place search box (decisions.placeMapPicker).
+	PlaceMapURL string
+	PlaceActive string
 	// BrowseLabel places Groups inside a collapsed disclosure below the search box.
 	BrowseLabel string
 }

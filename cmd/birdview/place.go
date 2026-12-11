@@ -544,18 +544,28 @@ func (s *server) placeControl(q url.Values, opt options) nextControl {
 
 	// Collapsed browse list: top-level regions by zone. Highlight a top-level
 	// region when it or any of its descendants is selected.
+	var activeMap []string
 	for _, z := range cat.Zones() {
 		grp := nextChoiceGroup{Name: z}
 		for _, rg := range cat.InZone(z) {
+			direct := opt.HasRegions && opt.Regions[rg.ID]
+			sub := opt.HasRegions && !direct && descCount[rg.ID] > 0
+			if direct {
+				activeMap = append(activeMap, rg.Slug()+"=on")
+			} else if sub {
+				activeMap = append(activeMap, rg.Slug()+"=sub")
+			}
 			grp.Choices = append(grp.Choices, nextChoice{
 				Label: rg.Name,
 				Title: rg.Code,
-				On:    opt.HasRegions && (opt.Regions[rg.ID] || descCount[rg.ID] > 0),
+				On:    direct || sub,
 				URL:   placeToggle(cat, q, rg.Slug()),
 			})
 		}
 		rc.Groups = append(rc.Groups, grp)
 	}
+	rc.PlaceMapURL = s.placeMapURL
+	rc.PlaceActive = strings.Join(activeMap, "|")
 
 	baseQ := cloneValues(q)
 	baseQ.Del("region")

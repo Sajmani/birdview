@@ -6225,6 +6225,34 @@ Kind: Direct — refines how the `Regions (N)` row renders on species pages at w
 
 A flat monospace list of 3-letter ISO codes and space-separated fractions was opaque at worldwide scale and let fractions wrap onto a new line detached from their region. Full-name nowrap chips grouped by zone are immediately readable, link directly back into BirdView's region filter, and pair naturally with eBird's interactive range map.
 
+---
+
+## placeMapPicker
+
+**The Place popover includes an interactive Equal Earth map below the search box supporting click-to-toggle and freehand circle selection of countries and seas**
+
+Date: 2026-12-10
+
+Decided by: Sameer ([#52](https://github.com/Sajmani/birdview/issues/52))
+
+Status: accepted
+
+Affects: [product.nextView](../local/product/presentation.md#nextview), [product.regionAndMonthFilter](../local/product/filtering.md#regionandmonthfilter), [tech.selfContainedServer](../local/tech/delivery.md#selfcontainedserver)
+
+Subject: `presentation.place_map_picker`
+
+Kind: Direct — extends the unified Place control ([placeControlUnifiesRegionsAndCounties](#placecontrolunifiesregionsandcounties)) with a client-side Equal Earth map picker
+
+### Decided
+
+1. **Lazy immutable map asset (`/placemap/<hash>.json`).** The server pre-projects the Equal Earth land paths, land centroids, ocean outline, and 101 sea center points once at startup (reusing `rangeMapBase`, zero VLIZ polygons) and serves them at a content-hashed URL with `Cache-Control: public, max-age=31536000, immutable`. The home page HTML carries only the URL attribute; JavaScript fetches the map lazily the first time the reader opens **Place**, keeping initial `/` payload size unchanged and preserving full no-JS usability.
+2. **Click to toggle, or circle to select many.** Opening **Place** renders the Equal Earth map directly under the search box with currently selected countries/seas (and ancestors of selected subregions) highlighted. In default click mode, clicking any country or sea toggles it in `region=` using the same ancestor/descendant replacement rules as Place search. Toggling **Circle regions** lets the reader drag a freehand loop on the map, live-highlighting every country and sea whose projected center falls inside the loop and navigating to the combined `region=` URL on release.
+
+### Why
+
+Browsing or typing country names one by one is slow when exploring a geographic corridor or multi-country trip. Reusing the species page's Equal Earth projection inside the Place popover lets readers visually click or circle regions directly on the map while updating the same canonical `region=` URLs and keeping everything self-contained in the browser.
+
+
 
 
 

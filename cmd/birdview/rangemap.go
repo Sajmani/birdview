@@ -27,6 +27,7 @@ import (
 
 	"birdview/internal/boundary"
 	"birdview/internal/dataset"
+	"birdview/internal/region"
 )
 
 // Equal Earth projection (Šavrič et al., 2018): equal-area pseudocylindrical
@@ -87,6 +88,8 @@ type rangeMapPoly struct {
 	ID   string
 	Slug string
 	Path string
+	CX   float64 // centroid X of largest ring (for lasso hit-testing)
+	CY   float64 // centroid Y of largest ring
 }
 
 // speciesRangeMap is the per-species SVG range map rendered on detail.html.
@@ -224,6 +227,7 @@ func buildRangeMapBase(raw []byte, world bool) *rangeMapBase {
 
 	byID := make(map[string]int, len(bf.Land))
 	var builders []*strings.Builder
+	var bestArea []float64
 	const minDistSq = 1.6 * 1.6
 
 	for _, l := range bf.Land {
@@ -233,6 +237,7 @@ func buildRangeMapBase(raw []byte, world bool) *rangeMapBase {
 			byID[l.ID] = idx
 			base.Regions = append(base.Regions, rangeMapPoly{ID: l.ID, Slug: l.Region})
 			builders = append(builders, &strings.Builder{})
+			bestArea = append(bestArea, -1)
 		}
 		b := builders[idx]
 		for _, r := range l.Rings {
@@ -241,10 +246,24 @@ func buildRangeMapBase(raw []byte, world bool) *rangeMapBase {
 				continue
 			}
 			var sx0, sy0, lastX, lastY float64
+			rMinX, rMaxX := math.Inf(1), math.Inf(-1)
+			rMinY, rMaxY := math.Inf(1), math.Inf(-1)
 			var kept int
 			var ring strings.Builder
 			for i, pt := range pts {
 				sx, sy := toSVG(pt[0], pt[1])
+				if sx < rMinX {
+					rMinX = sx
+				}
+				if sx > rMaxX {
+					rMaxX = sx
+				}
+				if sy < rMinY {
+					rMinY = sy
+				}
+				if sy > rMaxY {
+					rMaxY = sy
+				}
 				if i == 0 {
 					sx0, sy0, lastX, lastY = sx, sy, sx, sy
 					fmt.Fprintf(&ring, "M%.1f %.1f", sx, sy)
@@ -265,6 +284,11 @@ func buildRangeMapBase(raw []byte, world bool) *rangeMapBase {
 			if kept >= 3 && ((lastX-sx0)*(lastX-sx0)+(lastY-sy0)*(lastY-sy0) >= 0.01 || kept >= 3) {
 				ring.WriteByte('Z')
 				b.WriteString(ring.String())
+				if area := (rMaxX - rMinX) * (rMaxY - rMinY); area > bestArea[idx] {
+					bestArea[idx] = area
+					base.Regions[idx].CX = math.Round(((rMinX+rMaxX)/2)*10) / 10
+					base.Regions[idx].CY = math.Round(((rMinY+rMaxY)/2)*10) / 10
+				}
 			}
 		}
 	}
@@ -272,6 +296,74 @@ func buildRangeMapBase(raw []byte, world bool) *rangeMapBase {
 		base.Regions[i].Path = b.String()
 	}
 	return base
+}
+
+// buildPlaceMapJSON encodes the pre-projected Equal Earth map for the Place
+// popover's interactive click/circle picker (decisions.placeMapPicker).
+func buildPlaceMapJSON(base *rangeMapBase, cat *region.Catalog) []byte {
+	if base == nil {
+		return nil
+	}
+	type landJSON struct {
+		ID string  `json:"id"`
+		S  string  `json:"s"`
+		N  string  `json:"n"`
+		D  string  `json:"d"`
+		CX float64 `json:"cx"`
+		CY float64 `json:"cy"`
+	}
+	type seaJSON struct {
+		ID string  `json:"id"`
+		S  string  `json:"s"`
+		N  string  `json:"n"`
+		X  float64 `json:"x"`
+		Y  float64 `json:"y"`
+	}
+	type payload struct {
+		W float64    `json:"w"`
+		H float64    `json:"h"`
+		O string     `json:"o,omitempty"`
+		L []landJSON `json:"l"`
+		M []seaJSON  `json:"m,omitempty"`
+	}
+	p := payload{
+		W: base.ViewW,
+		H: base.ViewH,
+		O: base.Outline,
+		L: make([]landJSON, 0, len(base.Regions)),
+	}
+	for _, r := range base.Regions {
+		if r.Path == "" {
+			continue
+		}
+		name, slug := r.Slug, r.Slug
+		if cat != nil {
+			if rg, ok := cat.Get(r.ID); ok {
+				name, slug = rg.Name, rg.Slug()
+			}
+		}
+		p.L = append(p.L, landJSON{ID: r.ID, S: slug, N: name, D: r.Path, CX: r.CX, CY: r.CY})
+	}
+	if len(base.Seas) > 0 && cat != nil {
+		var sids []string
+		for sid := range base.Seas {
+			if _, ok := cat.Get(sid); ok {
+				sids = append(sids, sid)
+			}
+		}
+		sort.Strings(sids)
+		p.M = make([]seaJSON, 0, len(sids))
+		for _, sid := range sids {
+			rg, _ := cat.Get(sid)
+			xy := base.Seas[sid]
+			p.M = append(p.M, seaJSON{ID: sid, S: rg.Slug(), N: rg.Name, X: xy[0], Y: xy[1]})
+		}
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return nil
+	}
+	return b
 }
 
 func coverageClass(baseCls, frac string) string {

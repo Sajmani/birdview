@@ -485,3 +485,57 @@ func TestPaginationOnLargeViews(t *testing.T) {
 		t.Error("small dataset should not render pagination bar")
 	}
 }
+
+// TestPlaceMapEndpointAndPopover asserts decisions.placeMapPicker (#52):
+// the server exposes the pre-projected Equal Earth map at a hashed immutable
+// URL under /boundaries/ and wires it into the Place popover with active states.
+func TestPlaceMapEndpointAndPopover(t *testing.T) {
+	ds := realDataset(t)
+	s, err := newWorldServer(ds, nil)
+	if err != nil {
+		t.Fatalf("newWorldServer: %v", err)
+	}
+	if s.placeMapURL == "" {
+		t.Fatal("world server has empty placeMapURL")
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, s.placeMapURL, nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s = %d, want 200", s.placeMapURL, w.Code)
+	}
+	if cc := w.Header().Get("Cache-Control"); cc != "public, max-age=31536000, immutable" {
+		t.Errorf("Cache-Control = %q, want immutable", cc)
+	}
+	var payload struct {
+		W float64 `json:"w"`
+		H float64 `json:"h"`
+		O string  `json:"o"`
+		L []struct {
+			S string `json:"s"`
+		} `json:"l"`
+		M []struct {
+			S string `json:"s"`
+		} `json:"m"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("unmarshal place map JSON: %v", err)
+	}
+	if payload.W <= 0 || payload.H <= 0 || payload.O == "" || len(payload.L) < 150 || len(payload.M) != 101 {
+		t.Errorf("unexpected place map payload: w=%.0f h=%.0f outline=%d land=%d seas=%d",
+			payload.W, payload.H, len(payload.O), len(payload.L), len(payload.M))
+	}
+	// Place popover carries data-map, Circle regions button, and on/sub active states.
+	_, body := get(t, s, "/?region=CRI&region=USA.33_1&region=MRGID:1907")
+	pbox := html.UnescapeString(box(t, body, "Place"))
+	for _, want := range []string{
+		`data-map="` + s.placeMapURL + `"`,
+		`Circle regions`,
+		`CRI=on`,
+		`USA=sub`,
+		`MRGID:1907=on`,
+	} {
+		if !strings.Contains(pbox, want) {
+			t.Errorf("Place popover missing %q", want)
+		}
+	}
+}

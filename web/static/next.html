@@ -168,6 +168,15 @@
         {{end}}
       </div>
       {{end}}
+      {{if .PlaceMapURL}}
+      <div class="pm-wrap" data-map="{{.PlaceMapURL}}" data-active="{{.PlaceActive}}">
+        <div class="pm-bar">
+          <button type="button" class="btn pm-lasso" aria-pressed="false" title="Drag a loop on the map to select multiple regions">Circle regions</button>
+          <span class="pm-status" role="status" aria-live="polite">Click a region, or circle several</span>
+        </div>
+        <div class="pm-stage"></div>
+      </div>
+      {{end}}
       {{if .Leads}}<div class="leads">
       {{range .Groups}}<span class="lead">{{with .Lead}}{{template "choice" .}}{{end}}{{with .Also}}{{template "choice" .}}{{end}}</span>
         <div class="popgroup{{if .NoRule}} norule{{end}}">{{range .Choices}}{{template "choice" .}}

@@ -224,6 +224,8 @@ type server struct {
 	// and Stage-2 Here boundary assets.
 	boundariesData []byte
 	rangeMap       *rangeMapBase
+	placeMapData   []byte
+	placeMapURL    string
 	subBoundaryFS  fs.FS
 	subBoundaryDir string
 	world          bool
@@ -802,6 +804,10 @@ func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) 
 	}
 	sum := sha256.Sum256(s.boundariesData)
 	s.boundaryURL = "/boundaries/" + hex.EncodeToString(sum[:8]) + ".json"
+	if s.placeMapData = buildPlaceMapJSON(s.rangeMap, s.regions); len(s.placeMapData) > 0 {
+		msum := sha256.Sum256(s.placeMapData)
+		s.placeMapURL = "/boundaries/map-" + hex.EncodeToString(msum[:8]) + ".json"
+	}
 	if s.subBoundaryFS != nil {
 		csum, err := subBoundariesHash(s.subBoundaryFS, s.subBoundaryDir)
 		if err != nil {
@@ -2027,6 +2033,12 @@ func (s *server) boundaries(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		w.Write(s.boundariesData)
+		return
+	}
+	if s.placeMapURL != "" && r.URL.Path == s.placeMapURL {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		w.Write(s.placeMapData)
 		return
 	}
 	if s.subBoundaryFS != nil && s.countyBoundaryPrefix != "" && strings.HasPrefix(r.URL.Path, s.countyBoundaryPrefix) {

@@ -198,7 +198,180 @@
     out.appendChild(list);
   }
   var ctl = box.closest && box.closest("details.ctl");
-  if (ctl) ctl.addEventListener("toggle", function () { if (ctl.open) load(); });
+  var pmWrap = ctl && ctl.querySelector(".pm-wrap[data-map]");
+  var pmLoaded = false, pmLoading = false;
+
+  function pointInPoly(px, py, poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], yi = poly[i][1];
+      var xj = poly[j][0], yj = poly[j][1];
+      if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function multiURL(slugs) {
+    var params = new URLSearchParams(baseQuery);
+    params.delete("region");
+    params.delete("place");
+    params.delete("page");
+    for (var i = 0; i < slugs.length; i++) params.append("region", slugs[i]);
+    var qs = params.toString();
+    return qs ? "/?" + qs : "/";
+  }
+
+  function initPlaceMap() {
+    if (!pmWrap || pmLoaded || pmLoading) return;
+    pmLoading = true;
+    var mapURL = pmWrap.getAttribute("data-map");
+    var stage = pmWrap.querySelector(".pm-stage");
+    var status = pmWrap.querySelector(".pm-status");
+    var lassoBtn = pmWrap.querySelector(".pm-lasso");
+    var active = {};
+    (pmWrap.getAttribute("data-active") || "").split("|").forEach(function (p) {
+      if (!p) return;
+      var eq = p.indexOf("=");
+      if (eq > 0) active[p.slice(0, eq)] = p.slice(eq + 1);
+    });
+    fetch(mapURL).then(function (r) { return r.json(); }).then(function (d) {
+      pmLoaded = true;
+      pmLoading = false;
+      var ns = "http://www.w3.org/2000/svg";
+      function svgel(tag, attrs) {
+        var e = document.createElementNS(ns, tag);
+        for (var k in attrs) e.setAttribute(k, attrs[k]);
+        return e;
+      }
+      var svg = svgel("svg", {
+        "class": "pm-svg",
+        viewBox: "0 0 " + d.w + " " + d.h,
+        role: "img",
+        "aria-label": "Interactive world map for selecting places"
+      });
+      if (d.o) svg.appendChild(svgel("path", { "class": "pm-ocean", d: d.o }));
+      var items = [];
+      (d.l || []).forEach(function (r) {
+        var st = active[r.s] || "";
+        var cls = "pm-land" + (st ? " " + st : "");
+        var path = svgel("path", { "class": cls, d: r.d, "data-slug": r.s, "data-name": r.n });
+        var t = svgel("title", {});
+        t.textContent = r.n;
+        path.appendChild(t);
+        svg.appendChild(path);
+        items.push({ el: path, slug: r.s, name: r.n, x: r.cx, y: r.cy });
+      });
+      (d.m || []).forEach(function (m) {
+        var st = active[m.s] || "";
+        var cls = "pm-sea" + (st ? " " + st : "");
+        var c = svgel("circle", { "class": cls, cx: m.x, cy: m.y, r: "4.2", "data-slug": m.s, "data-name": m.n });
+        var t = svgel("title", {});
+        t.textContent = m.n;
+        c.appendChild(t);
+        svg.appendChild(c);
+        items.push({ el: c, slug: m.s, name: m.n, x: m.x, y: m.y });
+      });
+      var loopEl = svgel("path", { "class": "pm-loop", d: "" });
+      svg.appendChild(loopEl);
+      stage.textContent = "";
+      stage.appendChild(svg);
+
+      var defaultMsg = "Click a region, or circle several";
+      var lassoMode = false;
+      var drawing = false;
+      var poly = [];
+
+      function setLasso(on) {
+        lassoMode = on;
+        lassoBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        lassoBtn.classList.toggle("on", on);
+        svg.classList.toggle("lasso", on);
+        status.textContent = on ? "Drag a loop around regions to select" : defaultMsg;
+      }
+      lassoBtn.addEventListener("click", function () { setLasso(!lassoMode); });
+
+      function svgPoint(e) {
+        var rect = svg.getBoundingClientRect();
+        return [
+          (e.clientX - rect.left) / rect.width * d.w,
+          (e.clientY - rect.top) / rect.height * d.h
+        ];
+      }
+
+      svg.addEventListener("pointerover", function (e) {
+        if (lassoMode || drawing) return;
+        var s = e.target && e.target.getAttribute && e.target.getAttribute("data-slug");
+        if (!s) return;
+        var nm = e.target.getAttribute("data-name") || s;
+        status.textContent = nm + (active[s] === "on" ? " \u2014 click to remove" : " \u2014 click to select");
+      });
+      svg.addEventListener("pointerleave", function () {
+        if (!lassoMode && !drawing) status.textContent = defaultMsg;
+      });
+      svg.addEventListener("click", function (e) {
+        if (lassoMode) return;
+        var s = e.target && e.target.getAttribute && e.target.getAttribute("data-slug");
+        if (!s) return;
+        location.href = toggleURL(s, "");
+      });
+
+      svg.addEventListener("pointerdown", function (e) {
+        if (!lassoMode || (e.button && e.button !== 0)) return;
+        e.preventDefault();
+        drawing = true;
+        poly = [svgPoint(e)];
+        loopEl.setAttribute("d", "M" + poly[0][0].toFixed(1) + " " + poly[0][1].toFixed(1));
+        if (svg.setPointerCapture) { try { svg.setPointerCapture(e.pointerId); } catch (err) {} }
+      });
+      svg.addEventListener("pointermove", function (e) {
+        if (!drawing) return;
+        var pt = svgPoint(e);
+        var prev = poly[poly.length - 1];
+        if ((pt[0] - prev[0]) * (pt[0] - prev[0]) + (pt[1] - prev[1]) * (pt[1] - prev[1]) < 9) return;
+        poly.push(pt);
+        var parts = ["M" + poly[0][0].toFixed(1) + " " + poly[0][1].toFixed(1)];
+        for (var i = 1; i < poly.length; i++) parts.push("L" + poly[i][0].toFixed(1) + " " + poly[i][1].toFixed(1));
+        parts.push("Z");
+        loopEl.setAttribute("d", parts.join(""));
+        var hits = 0;
+        for (var j = 0; j < items.length; j++) {
+          var inside = poly.length >= 3 && pointInPoly(items[j].x, items[j].y, poly);
+          items[j].el.classList.toggle("pick", inside);
+          if (inside) hits++;
+        }
+        status.textContent = hits === 0 ? "Keep circling regions\u2026" : (hits === 1 ? "1 region circled \u2014 release to apply" : hits + " regions circled \u2014 release to apply");
+      });
+      function finishLoop(e) {
+        if (!drawing) return;
+        drawing = false;
+        if (svg.releasePointerCapture) { try { svg.releasePointerCapture(e.pointerId); } catch (err) {} }
+        var picked = [];
+        for (var j = 0; j < items.length; j++) {
+          if (poly.length >= 3 && pointInPoly(items[j].x, items[j].y, poly)) {
+            picked.push(items[j].slug);
+          }
+          items[j].el.classList.remove("pick");
+        }
+        loopEl.setAttribute("d", "");
+        if (picked.length > 0) {
+          location.href = multiURL(picked);
+        } else {
+          status.textContent = "No regions inside loop \u2014 try a wider circle";
+        }
+      }
+      svg.addEventListener("pointerup", finishLoop);
+      svg.addEventListener("pointercancel", finishLoop);
+    }).catch(function () { pmLoading = false; });
+  }
+
+  if (ctl) {
+    ctl.addEventListener("toggle", function () {
+      if (ctl.open) { load(); initPlaceMap(); }
+    });
+    if (ctl.open) { load(); initPlaceMap(); }
+  }
   box.addEventListener("focus", load);
   box.addEventListener("input", render);
 })();
