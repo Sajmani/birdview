@@ -1445,10 +1445,10 @@ func TestNextWelcomeLine(t *testing.T) {
 			wantPins := []string{"leasan", "baisan", "whrsan", "sander"}
 			wantLegend := []string{"leasan", "sander", "whrsan", "baisan"}
 			if u.Query().Get("show") != "overlay" || u.Query().Get("by") != "wingspan" ||
-				u.Query().Get("spread") != "" || u.Query().Get("shift") != "1" ||
+				u.Query().Get("hspread") != "" || u.Query().Get("vspread") != "1" ||
 				!slices.Equal(pins, wantPins) || p.Overlay == nil || !slices.Equal(legendIDs, wantLegend) {
-				t.Errorf("four shorebirds (%s): show=%q by=%q spread=%q shift=%q pins=%v legend=%v; want overlay wingspan-ordered %v (legend %v) with shift=1",
-					href, u.Query().Get("show"), u.Query().Get("by"), u.Query().Get("spread"), u.Query().Get("shift"), pins, legendIDs, wantPins, wantLegend)
+				t.Errorf("four shorebirds (%s): show=%q by=%q hspread=%q vspread=%q pins=%v legend=%v; want overlay wingspan-ordered %v (legend %v) with vspread=1",
+					href, u.Query().Get("show"), u.Query().Get("by"), u.Query().Get("hspread"), u.Query().Get("vspread"), pins, legendIDs, wantPins, wantLegend)
 			}
 		}
 	}

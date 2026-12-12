@@ -126,10 +126,10 @@ func TestOverlayShowRowAndPinBounds(t *testing.T) {
 	}
 
 	// Switching away from show=overlay to Pinned drops overlay-only params.
-	_, ov := get(t, s, "/?show=overlay&align=tail&spread=1&shift=1&drag=amecro:30,-20&pin=amecro&pin=annhum")
+	_, ov := get(t, s, "/?show=overlay&align=tail-tip&hspread=1&vspread=1&drag=amecro:30,-20&pin=amecro&pin=annhum")
 	pinBtn := mustMatch(t, ov, `<a class="btn" href="([^"]+)"[^>]*>Pinned \(2\)</a>`, "Pinned button")
 	href := html.UnescapeString(pinBtn)
-	for _, drop := range []string{"align=", "spread=", "shift=", "drag="} {
+	for _, drop := range []string{"align=", "hspread=", "vspread=", "spread=", "shift=", "drag="} {
 		if strings.Contains(href, drop) {
 			t.Errorf("Pinned button %q retained overlay param %q", href, drop)
 		}
@@ -197,18 +197,56 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 		t.Errorf("guideY = %v, want > 0", guideY)
 	}
 
-	// Bill alignment puts every bird's bill tip (YBillTip == 0 -> y) on guideY.
-	_, billBody := get(t, s, "/?show=overlay&align=bill&pin=annhum&pin=amecro&pin=greblu")
-	billLayers, billGuide := parseAttrs(billBody)
-	for _, l := range billLayers {
-		if l.y != billGuide {
-			t.Errorf("align=bill: bird %s y=%.2f, guide=%.2f", l.id, l.y, billGuide)
+	// Six anatomical alignment anchors in the Align popover (Center dropped);
+	// bill-tip (and legacy bill) puts every bird's bill tip on guideY, and
+	// legacy align=center falls back to wings.
+	if strings.Contains(body, ">Center<") {
+		t.Error("Align popover still offers Center")
+	}
+	for _, want := range []string{">Bill tip<", ">Bill base<", ">Head base<", ">Wings<", ">Tail base<", ">Tail tip<"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("Align popover missing %s", want)
 		}
 	}
+	for _, qAlign := range []string{"bill-tip", "bill"} {
+		_, billBody := get(t, s, "/?show=overlay&align="+qAlign+"&pin=annhum&pin=amecro&pin=greblu")
+		billLayers, billGuide := parseAttrs(billBody)
+		for _, l := range billLayers {
+			if l.y != billGuide {
+				t.Errorf("align=%s: bird %s y=%.2f, guide=%.2f", qAlign, l.id, l.y, billGuide)
+			}
+		}
+	}
+	// Bill base, head base, tail base, and tail-tip (and legacy tail) all render
+	// valid distinct alignments; legacy align=center falls back to wings.
+	for _, qAlign := range []string{"bill-base", "head-base", "tail-base", "tail-tip", "tail", "center"} {
+		p := nextAt(s, "/?show=overlay&align="+qAlign+"&pin=annhum&pin=amecro&pin=greblu")
+		want := qAlign
+		switch qAlign {
+		case "tail":
+			want = "tail-tip"
+		case "center":
+			want = "wings"
+		}
+		if p.Overlay == nil || p.Overlay.Align != want {
+			t.Errorf("align=%s: got Align=%q, want %q", qAlign, p.Overlay.Align, want)
+		}
+	}
+	// Canonicalization: legacy spread=1&shift=1&align=bill emits hspread=1, vspread=1, align=bill-tip.
+	pLeg := nextAt(s, "/?show=overlay&align=bill&spread=1&shift=1&pin=annhum&pin=amecro")
+	if !pLeg.Overlay.Spread || !pLeg.Overlay.Shift || pLeg.Overlay.Align != "bill-tip" {
+		t.Errorf("legacy params not honored: spread=%v shift=%v align=%q", pLeg.Overlay.Spread, pLeg.Overlay.Shift, pLeg.Overlay.Align)
+	}
+	if strings.Contains(string(pLeg.Overlay.SpreadURL), "spread=1") && !strings.Contains(string(pLeg.Overlay.SpreadURL), "vspread=1") {
+		t.Errorf("SpreadURL leaked legacy param: %s", pLeg.Overlay.SpreadURL)
+	}
+	if strings.Contains(string(pLeg.Overlay.ShiftURL), "shift=") || !strings.Contains(string(pLeg.Overlay.ShiftURL), "hspread=1") {
+		t.Errorf("ShiftURL not canonical: %s", pLeg.Overlay.ShiftURL)
+	}
 
-	// Spread=1 separates x by active Order by order symmetrically while keeping y untouched;
+	// hspread=1 (and legacy spread=1) separates x by active Order by order symmetrically while keeping y untouched;
 	// spread buttons use matching monochrome SVG arrows, and Reset drags + prompt sit below canvas without ▲/▼ buttons.
-	_, spBody := get(t, s, "/?show=overlay&by=length&align=bill&spread=1&pin=annhum&pin=amecro&pin=greblu")
+	_, spBody := get(t, s, "/?show=overlay&by=length&align=bill-tip&hspread=1&pin=annhum&pin=amecro&pin=greblu")
 	spBtn := mustMatch(t, spBody, `(?s)<a class="btn ov-spread[^"]*"[^>]*>(.*?)</a>`, "Spread horizontal button")
 	shBtn := mustMatch(t, spBody, `(?s)<a class="btn ov-shift[^"]*"[^>]*>(.*?)</a>`, "Spread vertical button")
 	if !strings.Contains(spBtn, `<svg class="ov-arrow"`) || strings.Contains(spBtn, "↔") ||
@@ -421,7 +459,7 @@ func TestOverlayGeometryAlignmentAndURL(t *testing.T) {
 	if zeroHidden["amecro"] || !zeroHidden["annhum"] || !zeroHidden["greblu"] {
 		t.Errorf("per-bird reset hidden states = %v, want only amecro visible", zeroHidden)
 	}
-	billHref := html.UnescapeString(mustMatch(t, drBody, `<a class="btn" href="([^"]*align=bill[^"]*)"`, "Bill align link"))
+	billHref := html.UnescapeString(mustMatch(t, drBody, `<a class="btn" href="([^"]*align=bill-tip[^"]*)"`, "Bill tip align link"))
 	if bu, err := url.Parse(billHref); err != nil || !slices.Equal(bu.Query()["drag"], []string{"amecro:80,0"}) {
 		t.Errorf("Align link drag query = %v (%q), want [amecro:80,0]", bu.Query()["drag"], billHref)
 	}
@@ -487,7 +525,7 @@ window.addEventListener("load", function () {
       out.showTops.push(Math.round(r.top));
       if (r.right > out.width + 1) out.overflowRight = Math.round(r.right);
     });
-    document.querySelectorAll(".ov-bar .seg > .btn, .ov-bar .ov-spread, .ov-bar .ov-shift").forEach(function (e) {
+    document.querySelectorAll(".ov-bar .ov-align > summary, .ov-bar .ov-spread, .ov-bar .ov-shift").forEach(function (e) {
       out.barTops.push(Math.round(e.getBoundingClientRect().top));
     });
     var svg = document.querySelector("svg.ov-dia");
@@ -545,7 +583,7 @@ window.addEventListener("load", function () {
       out.afterDragURL = location.search;
       out.resetHiddenAfterDrag = !!(resetBtn && resetBtn.hasAttribute("hidden"));
       out.zeroHiddenAfterDrag = !!(zeroCrow && zeroCrow.hasAttribute("hidden"));
-      var billLink = document.querySelector('.ov-bar .seg a[href*="align=bill"]');
+      var billLink = document.querySelector('.ov-bar .ov-align a[href*="align=bill-tip"]');
       out.billHrefAfterDrag = billLink ? billLink.getAttribute("href") : "";
       out.tagAfterDrag = tagBox(".ov-tag.ov-wtag", "amecro");
     }
@@ -698,8 +736,8 @@ window.addEventListener("load", function () {
 	if err := json.Unmarshal([]byte(html.UnescapeString(string(m[1]))), &res); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.BarTops) != 6 {
-		t.Fatalf("desktop ov-bar has %d controls (4 align + Spread ↔ + Spread ↕), tops=%v", len(res.BarTops), res.BarTops)
+	if len(res.BarTops) != 3 {
+		t.Fatalf("desktop ov-bar has %d controls (Align popover + Spread ↔ + Spread ↕), tops=%v", len(res.BarTops), res.BarTops)
 	}
 	for i, top := range res.BarTops {
 		if top-res.BarTops[0] > 1 || res.BarTops[0]-top > 1 {

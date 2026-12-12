@@ -115,31 +115,69 @@ type overlayBird struct {
 var overlayAlignOptions = []struct {
 	key, label string
 }{
+	{"bill-tip", "Bill tip"},
+	{"bill-base", "Bill base"},
+	{"head-base", "Head base"},
 	{"wings", "Wings"},
-	{"bill", "Bill"},
-	{"tail", "Tail"},
-	{"center", "Center"},
+	{"tail-base", "Tail base"},
+	{"tail-tip", "Tail tip"},
 }
 
-// overlayAlign returns the chosen alignment anchor ("wings", "bill", "tail", or
-// "center"), defaulting to "wings".
+// overlayAlign returns the canonical alignment anchor ("bill-tip", "bill-base",
+// "head-base", "wings", "tail-base", or "tail-tip"), defaulting to "wings".
+// Legacy "bill" and "tail" aliases remain accepted (decisions.overlayAlignmentAndParams).
 func overlayAlign(q url.Values) string {
 	switch q.Get("align") {
-	case "bill", "tail", "center":
-		return q.Get("align")
+	case "bill-tip", "bill":
+		return "bill-tip"
+	case "bill-base":
+		return "bill-base"
+	case "head-base":
+		return "head-base"
+	case "tail-base":
+		return "tail-base"
+	case "tail-tip", "tail":
+		return "tail-tip"
 	default:
 		return "wings"
 	}
 }
 
 // overlaySpread reports whether horizontal centerline spread is active.
+// Accepts canonical hspread=1 and legacy spread=1.
 func overlaySpread(q url.Values) bool {
-	return q.Get("spread") == "1"
+	return q.Get("hspread") == "1" || q.Get("spread") == "1"
 }
 
 // overlayShift reports whether automatic vertical staggering is active.
+// Accepts canonical vspread=1 and legacy shift=1.
 func overlayShift(q url.Values) bool {
-	return q.Get("shift") == "1"
+	return q.Get("vspread") == "1" || q.Get("shift") == "1"
+}
+
+// canonicalOverlayQuery clones q and rewrites legacy overlay parameters
+// (spread, shift, align=bill/tail/center) to their canonical forms so emitted
+// links always use hspread, vspread, bill-tip, and tail-tip.
+func canonicalOverlayQuery(q url.Values) url.Values {
+	out := cloneValues(q)
+	if overlaySpread(out) {
+		out.Set("hspread", "1")
+	} else {
+		out.Del("hspread")
+	}
+	out.Del("spread")
+	if overlayShift(out) {
+		out.Set("vspread", "1")
+	} else {
+		out.Del("vspread")
+	}
+	out.Del("shift")
+	if a := overlayAlign(out); a == "wings" {
+		out.Del("align")
+	} else {
+		out.Set("align", a)
+	}
+	return out
 }
 
 type overlayDrag struct {
@@ -243,12 +281,16 @@ func overlayDropPin(q url.Values, id string) {
 
 func overlayAnchorY(g view.Geometry, align string) float64 {
 	switch align {
-	case "bill":
+	case "bill-tip":
 		return g.YBillTip
-	case "tail":
+	case "bill-base":
+		return g.YCraniumTop
+	case "head-base":
+		return g.YNeckTop
+	case "tail-base":
+		return g.YBodyEnd
+	case "tail-tip":
 		return g.YTailTip
-	case "center":
-		return g.YTailTip / 2
 	default:
 		return g.YShoulder
 	}
@@ -283,12 +325,13 @@ func (s *server) buildOverlay(q url.Values, species []*dataset.Species, pinOrder
 	ov.Align = align
 	ov.Spread = spread
 	ov.Shift = shift
+	cq := canonicalOverlayQuery(q)
 	for _, optAlign := range overlayAlignOptions {
 		on := optAlign.key == align
 		if on {
 			ov.AlignLabel = optAlign.label
 		}
-		aq := cloneValues(q)
+		aq := cloneValues(cq)
 		overlayClearVerticalDrags(aq, allowed)
 		if optAlign.key == "wings" {
 			aq.Del("align")
@@ -303,25 +346,25 @@ func (s *server) buildOverlay(q url.Values, species []*dataset.Species, pinOrder
 		})
 	}
 
-	sq := cloneValues(q)
+	sq := cloneValues(cq)
 	if spread {
-		sq.Del("spread")
+		sq.Del("hspread")
 	} else {
-		sq.Set("spread", "1")
+		sq.Set("hspread", "1")
 	}
 	ov.SpreadURL = nextURL(sq)
 
-	vhq := cloneValues(q)
+	vhq := cloneValues(cq)
 	if shift {
-		vhq.Del("shift")
+		vhq.Del("vspread")
 	} else {
-		vhq.Set("shift", "1")
+		vhq.Set("vspread", "1")
 	}
 	ov.ShiftURL = nextURL(vhq)
 
 	drags := overlayDrags(q, allowed)
 	if len(drags) > 0 {
-		rq := cloneValues(q)
+		rq := cloneValues(cq)
 		rq.Del("drag")
 		ov.ResetURL = nextURL(rq)
 	}

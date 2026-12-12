@@ -340,6 +340,8 @@ func leavePinnedOnly(q url.Values) {
 	case "overlay":
 		q.Del("show")
 		q.Del("align")
+		q.Del("hspread")
+		q.Del("vspread")
 		q.Del("spread")
 		q.Del("shift")
 		q.Del("drag")
@@ -868,16 +870,16 @@ func (s *server) nextPage(r *http.Request) nextData {
 	after := 0
 	page.Show, page.Cap = mode, strconv.Itoa(capN)
 	for _, k := range sortedKeys(q) {
-		if k == "show" || k == "page" || k == "bird" || k == "align" || k == "spread" || k == "shift" || k == "drag" {
+		if k == "show" || k == "page" || k == "bird" || k == "align" || k == "hspread" || k == "vspread" || k == "spread" || k == "shift" || k == "drag" {
 			continue
 		}
 		for _, v := range q[k] {
 			page.ShowFields = append(page.ShowFields, hiddenField{k, v})
 		}
 	}
-	page.ShowAllURL = nextSet(q, "show", "all", "align", "spread", "shift", "drag")
-	page.ShowPinnedURL = nextSet(q, "show", "pinned", "align", "spread", "shift", "drag")
-	page.ShowFirstURL = nextSet(q, "show", "", "align", "spread", "shift", "drag")
+	page.ShowAllURL = nextSet(q, "show", "all", "align", "hspread", "vspread", "spread", "shift", "drag")
+	page.ShowPinnedURL = nextSet(q, "show", "pinned", "align", "hspread", "vspread", "spread", "shift", "drag")
+	page.ShowFirstURL = nextSet(q, "show", "", "align", "hspread", "vspread", "spread", "shift", "drag")
 	page.Matching = len(matched)
 	inMatched := map[string]bool{}
 	for _, sp := range matched {

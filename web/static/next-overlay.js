@@ -47,7 +47,13 @@
   var resetBtn = wrap.querySelector(".ov-reset");
   var spreadBtn = wrap.querySelector(".ov-spread");
   var shiftBtn = wrap.querySelector(".ov-shift");
-  var alignLinks = Array.prototype.slice.call(wrap.querySelectorAll(".ov-bar .seg a[href]"));
+  var alignCtl = wrap.querySelector(".ov-align");
+  var alignLinks = Array.prototype.slice.call(wrap.querySelectorAll(".ov-bar .ov-align a[href]"));
+  if (alignCtl) {
+    document.addEventListener("click", function (e) {
+      if (alignCtl.open && !alignCtl.contains(e.target)) alignCtl.open = false;
+    });
+  }
 
   var birds = {};
   var order = [];

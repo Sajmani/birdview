@@ -182,18 +182,18 @@ using the *1 in N* figure on every tile. The tiers are powers of ten: 1 in 10 to
     Secretarybird, and Emperor Penguin, 941 to 1,283 mm long. The albatross spans 3,205 mm while
     the flightless Emperor Penguin has 574 mm flippers yet weighs 33.6 kg — 22 times as much as
     the frigatebird (1.5 kg) and more than three times the swan (10.7 kg).
-- **Overlay [four shorebirds](/?by=wingspan&pin=leasan&pin=baisan&pin=whrsan&pin=sander&shift=1&show=overlay).**
+- **Overlay [four shorebirds](/?by=wingspan&pin=leasan&pin=baisan&pin=whrsan&pin=sander&show=overlay&vspread=1).**
   Least Sandpiper, Baird's Sandpiper, White-rumped Sandpiper, and Sanderling, overlaid to one
   scale by wingspan with vertical shift on. Baird's (176 mm) and White-rumped
   (177 mm) are nearly the same length yet out-span the longer, heavier Sanderling (190 mm, 52 g;
   352 mm wingspan against 380 mm and 370 mm), while Least Sandpiper (141 mm, 23 g, 295 mm
   modeled wingspan) is smaller in every part.
 - **Overlay global extremes:**
-  - **[Three hummingbirds](/?by=length&pin=beehum1&pin=rthhum&pin=giahum1&show=overlay&spread=1&shift=1):**
+  - **[Three hummingbirds](/?by=length&hspread=1&pin=beehum1&pin=rthhum&pin=giahum1&show=overlay&vspread=1):**
     Bee Hummingbird (60 mm, 2.2 g), Ruby-throated Hummingbird (80 mm, 3.1 g), and Giant
     Hummingbird (200 mm, 20.2 g, 303 mm measured wingspan). The giant is more than three times as
     long and nine times as heavy as the bee.
-  - **[Four giant soarers](/?by=wingspan&pin=royalb3&pin=calcon&pin=andcon1&pin=baleag&show=overlay&spread=1&shift=1):**
+  - **[Four giant soarers](/?by=wingspan&hspread=1&pin=royalb3&pin=calcon&pin=andcon1&pin=baleag&show=overlay&vspread=1):**
     Northern Royal Albatross (3,205 mm measured wingspan, 8.9 kg), California Condor (2,800 mm,
     8.4 kg), Andean Condor (2,530 mm, 11.2 kg), and Bald Eagle (2,059 mm modeled wingspan,
     4.7 kg).

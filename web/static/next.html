@@ -47,7 +47,7 @@
     <a href="/?by=length&amp;pin=blujay&amp;pin=amekes&amp;pin=calthr&amp;pin=moudov&amp;pin=belkin1&amp;pin=chwwid&amp;show=pinned" rel="nofollow">medium birds</a>,
     <a href="/?by=length&amp;pin=turvul&amp;pin=gbbgul&amp;pin=greegr&amp;pin=cangoo&amp;pin=grecor&amp;pin=rosspo1&amp;show=pinned" rel="nofollow">large birds</a>,
     <a href="/?by=length&amp;pin=calcon&amp;pin=amwpel&amp;pin=mutswa&amp;pin=magfri&amp;pin=baleag&amp;pin=bkfalb&amp;show=pinned" rel="nofollow">huge birds</a>{{end}} &middot;
-    overlay <a href="/?by=wingspan&amp;pin=leasan&amp;pin=baisan&amp;pin=whrsan&amp;pin=sander&amp;shift=1&amp;show=overlay" rel="nofollow">four shorebirds</a> &middot;
+    overlay <a href="/?by=wingspan&amp;pin=leasan&amp;pin=baisan&amp;pin=whrsan&amp;pin=sander&amp;show=overlay&amp;vspread=1" rel="nofollow">four shorebirds</a> &middot;
     {{if .World}}explore <a href="/?region=CRI" rel="nofollow">Costa Rica</a> or
     <a href="/?region=MRGID:1907" rel="nofollow">the Southern Ocean</a> &middot;
     {{end}}see the <a href="/?habitat=Grassland&amp;habitat=Shrubland&amp;habitat=Desert&amp;habitat=Rock&amp;niche=Vertivore" rel="nofollow">open-country hunters</a>,
@@ -226,9 +226,14 @@
        data-cube-min-x="{{f2 .CubeMinX}}" data-cube-max-x="{{f2 .CubeMaxX}}"
        data-cube-floor-y="{{f2 .CubeBaseY}}" data-cube-reserve="{{f2 .CubeReserveH}}">
     <div class="ov-bar">
-      <div class="seg" role="group" aria-label="Align overlaid birds">
-        {{range .Aligns}}<a class="btn{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
-      </div>
+      <details class="ctl ov-align">
+        <summary><b>Align</b> {{.AlignLabel}}</summary>
+        <div class="pop">
+          <div class="ov-align-list" role="group" aria-label="Align overlaid birds">
+            {{range .Aligns}}<a class="btn{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+          </div>
+        </div>
+      </details>
       <a class="btn ov-spread{{if .Spread}} on{{end}}" href="{{.SpreadURL}}" rel="nofollow"
          aria-pressed="{{if .Spread}}true{{else}}false{{end}}" aria-label="Spread horizontally"
          title="Spread birds horizontally so overlapping bills and tails separate">Spread <svg class="ov-arrow" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true" focusable="false"><path d="M1.5 7h11M4 4.5L1.5 7 4 9.5M10 4.5L12.5 7 10 9.5"/></svg></a>

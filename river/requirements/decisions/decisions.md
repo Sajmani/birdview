@@ -6307,6 +6307,35 @@ Kind: Direct — extends Order by with taxonomic sequence alongside size metrics
 
 Birders using eBird checklists are accustomed to scanning birds in taxonomic sequence grouped by family. AviList v2025b is already vendored under CC BY 4.0 and already supplies the family order in the **Family** popover; carrying `Sequence` into `species.json` enables taxonomic ordering with no new external dependency.
 
+---
+
+## overlayAlignmentAndParams
+
+**Overlay alignment uses an Align popover with six anatomical anchor points (dropping Center) and canonical `hspread`/`vspread`/`bill-tip`/`tail-tip` URL parameters**
+
+Date: 2026-12-12
+
+Decided by: Sameer ([#62](https://github.com/Sajmani/birdview/issues/62))
+
+Status: accepted
+
+Affects: [overlayMode](#overlaymode), [product.nextView](../local/product/presentation.md#nextview)
+
+Subject: `presentation.overlay_align`
+
+Kind: Direct — refines Overlay alignment anchors, control layout, and URL parameter names while preserving backwards compatibility
+
+### Decided
+
+1. **Six anatomical anchor points, Center dropped.** Overlay alignment offers six anatomical landmarks in top-to-bottom stick-figure order: **Bill tip** (`bill-tip`), **Bill base** (`bill-base`), **Head base** (`head-base`), **Wings** (default, `align` omitted), **Tail base** (`tail-base`), and **Tail tip** (`tail-tip`). `Center` is removed (legacy `align=center` falls back to `wings`).
+2. **Compact Align popover.** The alignment control uses a `<details class="ctl ov-align">` popover (`Align <choice> ▾`) beside the horizontal and vertical **Spread** toggles so the entire Overlay toolbar stays on one row at 360px phone width while giving every anchor a clear two-word label.
+3. **Canonical URL parameters with legacy aliases.** Overlay links emit `hspread=1` (horizontal spread), `vspread=1` (vertical spread), `align=bill-tip`, and `align=tail-tip`. Incoming legacy parameters (`spread=1`, `shift=1`, `align=bill`, `align=tail`) remain accepted and behave identically so existing shared links never break.
+
+### Why
+
+`Center` alignment did not correspond to a meaningful anatomical comparison, whereas aligning by `Bill base` or `Tail base` lines up the two directly measured vertical segments (`Bill` and `Tail`) across birds. Renaming `spread`/`shift` to `hspread`/`vspread` matches the horizontal and vertical arrow icons on the Spread buttons, and `bill-tip`/`tail-tip` distinguish tips from bases unambiguously.
+
+
 
 
 

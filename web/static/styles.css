@@ -624,6 +624,8 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .ov-wrap { margin-top: 14px; max-width: 760px; }
 .ov-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .ov-bar .seg { margin-bottom: 0; }
+.ov-align > summary { font-size: 13px; padding: 3px 8px; border-radius: 6px; }
+.ov-align-list { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
 .ov-arrow { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ov-stage { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 6px; }
