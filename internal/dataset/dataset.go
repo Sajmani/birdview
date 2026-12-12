@@ -199,6 +199,9 @@ type Species struct {
 	FamilyColor    string `json:"familyColor"`
 	FamilyText     string `json:"familyTextColor"`
 	Order          string `json:"order"`
+	// TaxonSeq is AviList's release-local taxonomic sequence integer, used by
+	// Order by Taxonomy (decisions.orderByTaxonomy). Never exposed in URLs.
+	TaxonSeq int `json:"taxonSeq,omitempty"`
 
 	// Regions are the places this species is reported from, as region ids
 	// (product.regionAndMonthFilter). Empty for the one species with too few records to place

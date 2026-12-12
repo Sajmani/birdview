@@ -2715,6 +2715,76 @@ func TestFamilySearchBox(t *testing.T) {
 	}
 }
 
+// TestOrderByTaxonomy checks that by=taxonomy sorts species by AviList sequence,
+// sections by Family with family-name anchors, builds one histogram bar per Order,
+// and reverses cleanly with rev=1 (decisions.orderByTaxonomy).
+func TestOrderByTaxonomy(t *testing.T) {
+	s := newTestServer(t)
+	p := nextAt(s, "/?by=taxonomy&month=all&show=all")
+	if p.OrderLabel != "Taxonomy" {
+		t.Fatalf("OrderLabel = %q, want Taxonomy", p.OrderLabel)
+	}
+	if len(p.Tiers) == 0 {
+		t.Fatal("by=taxonomy produced no family sections")
+	}
+	for _, tier := range p.Tiers {
+		if tier.Family == "" || tier.Anchor != "fam-"+tier.Family {
+			t.Errorf("tier %+v: want Family and Anchor fam-<Family>", tier)
+		}
+	}
+	// Under Taxonomy, the histogram is replaced by a Jump to family selector grouped by Order.
+	if len(p.Histogram) != 0 {
+		t.Errorf("by=taxonomy drew %d histogram bars, want 0", len(p.Histogram))
+	}
+	orders := map[string]bool{}
+	for _, sp := range s.ds.Species {
+		if sp.Exotic == "" {
+			orders[sp.Order] = true
+		}
+	}
+	if len(p.TaxonJump) != len(orders) {
+		t.Errorf("TaxonJump has %d order groups, want %d", len(p.TaxonJump), len(orders))
+	}
+	jumpCount := 0
+	for _, g := range p.TaxonJump {
+		for _, it := range g.Items {
+			jumpCount++
+			if !strings.Contains(string(it.URL), "#fam-") {
+				t.Errorf("jump item %q links to %q, want #fam- anchor", it.Family, it.URL)
+			}
+		}
+	}
+	if jumpCount != len(p.Tiers) {
+		t.Errorf("TaxonJump has %d families, want %d", jumpCount, len(p.Tiers))
+	}
+	// Reversing flips the family order.
+	pr := nextAt(s, "/?by=taxonomy&rev=1&month=all&show=all")
+	if len(pr.Tiers) != len(p.Tiers) {
+		t.Fatalf("rev=1 tier count = %d, want %d", len(pr.Tiers), len(p.Tiers))
+	}
+	if pr.Tiers[0].Family != p.Tiers[len(p.Tiers)-1].Family {
+		t.Errorf("rev=1 first family = %q, want %q", pr.Tiers[0].Family, p.Tiers[len(p.Tiers)-1].Family)
+	}
+	body := mustGet(t, s, "/?by=taxonomy&month=all")
+	if !strings.Contains(body, `class="jumpfilter" placeholder="Find a family"`) {
+		t.Error("by=taxonomy page missing Jump to family filter input")
+	}
+	if !strings.Contains(body, `class="tier famtier"`) {
+		t.Error("by=taxonomy page missing family badge tier heading")
+	}
+	if !strings.Contains(body, `id="fam-`+p.Tiers[0].Family+`"`) {
+		t.Errorf("by=taxonomy page missing id=\"fam-%s\"", p.Tiers[0].Family)
+	}
+	if !strings.Contains(body, `>filter</a>`) {
+		t.Error("by=taxonomy page missing family filter link")
+	}
+	// When filtered to a single family, its header offers "all families" to zoom back out.
+	onlyBody := mustGet(t, s, "/?by=taxonomy&month=all&family="+p.Tiers[0].Family)
+	if !strings.Contains(onlyBody, `>all families</a>`) {
+		t.Error("single-family taxonomy view missing \"all families\" link")
+	}
+}
+
 // controlNamed is the count line's setting with that label.
 func controlNamed(t *testing.T, p nextData, label string) nextControl {
 	t.Helper()

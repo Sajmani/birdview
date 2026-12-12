@@ -375,28 +375,32 @@
   box.addEventListener("focus", load);
   box.addEventListener("input", render);
 
-  // Dynamic "Find a family" filter inside the Family popover (decisions.familySearchBox).
-  var famInput = document.querySelector(".famfilter");
-  if (famInput) {
-    var famPop = famInput.closest && famInput.closest(".pop");
-    var famStatus = famPop && famPop.querySelector(".famstatus");
-    var famGroups = famPop ? Array.prototype.slice.call(famPop.querySelectorAll(".popgroup")) : [];
-    // Skip the leading All row (which has no .lbl heading).
-    famGroups = famGroups.filter(function (g) { return !!g.querySelector(".lbl"); });
-    var famItems = famGroups.map(function (g) {
+  // Dynamic "Find a family" filter inside the Family popover (decisions.familySearchBox)
+  // and the Taxonomy "Jump to family" popover (decisions.orderByTaxonomy).
+  function bindFamilyFilter(inputSel, statusSel, isJump) {
+    var inp = document.querySelector(inputSel);
+    if (!inp) return;
+    var pop = inp.closest && inp.closest(".pop");
+    var det = inp.closest && inp.closest("details.ctl");
+    var status = pop && pop.querySelector(statusSel);
+    var groups = pop ? Array.prototype.slice.call(pop.querySelectorAll(".popgroup")) : [];
+    groups = groups.filter(function (g) { return !!g.querySelector(".lbl"); });
+    var items = groups.map(function (g) {
+      var ord = isJump && g.querySelector(".lbl") ? (g.querySelector(".lbl").textContent || "") : "";
       var btns = Array.prototype.slice.call(g.querySelectorAll("a.btn, a.chip")).map(function (a) {
         var parts = Array.prototype.map.call(a.childNodes, function (n) { return n.textContent || ""; });
         parts.push(a.getAttribute("title") || "");
+        if (ord) parts.push(ord);
         return { el: a, norm: normalize(parts.join(" ")) };
       });
       return { grp: g, btns: btns };
     });
-    function filterFamilies() {
-      var raw = famInput.value.trim();
+    function filter() {
+      var raw = inp.value.trim();
       var q = normalize(raw);
       var toks = q ? q.split(" ") : [];
       var shown = 0;
-      famItems.forEach(function (g) {
+      items.forEach(function (g) {
         var grpShown = 0;
         g.btns.forEach(function (b) {
           var ok = true;
@@ -408,19 +412,49 @@
         });
         g.grp.hidden = grpShown === 0;
       });
-      if (famStatus) {
-        if (!raw) famStatus.textContent = "";
-        else if (shown === 0) famStatus.textContent = "No family matches \u201c" + raw + "\u201d.";
-        else famStatus.textContent = shown === 1 ? "1 family matches." : shown + " families match.";
+      if (status) {
+        if (!raw) status.textContent = "";
+        else if (shown === 0) status.textContent = "No family matches \u201c" + raw + "\u201d.";
+        else status.textContent = shown === 1 ? "1 family matches." : shown + " families match.";
       }
     }
-    famInput.addEventListener("input", filterFamilies);
-    famInput.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && famInput.value) {
-        e.stopPropagation();
-        famInput.value = "";
-        filterFamilies();
+    inp.addEventListener("input", filter);
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        if (inp.value) {
+          e.stopPropagation();
+          inp.value = "";
+          filter();
+        } else if (isJump && det) {
+          det.open = false;
+        }
+      } else if (e.key === "Enter" && isJump) {
+        for (var i = 0; i < items.length; i++) {
+          for (var j = 0; j < items[i].btns.length; j++) {
+            if (!items[i].btns[j].el.hidden) {
+              e.preventDefault();
+              if (det) det.open = false;
+              location.href = items[i].btns[j].el.getAttribute("href");
+              return;
+            }
+          }
+        }
       }
     });
+    if (isJump && det) {
+      det.addEventListener("toggle", function () {
+        if (det.open) inp.focus();
+      });
+      pop.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest("a.chip, a.btn")) {
+          det.open = false;
+        }
+      });
+      document.addEventListener("click", function (e) {
+        if (det.open && !det.contains(e.target)) det.open = false;
+      });
+    }
   }
+  bindFamilyFilter(".famfilter", ".famstatus", false);
+  bindFamilyFilter(".jumpfilter", ".jumpstatus", true);
 })();

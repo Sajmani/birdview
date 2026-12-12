@@ -6279,6 +6279,35 @@ Kind: Direct — adds client-side dynamic filtering to the Family popover while 
 
 Worldwide BirdView has ~250 bird families across ~40 orders; scrolling through them on a phone to find a specific family is slow. Filtering the already-rendered family buttons in place requires zero extra network requests and matches both scientific names (`Corvidae`) and everyday descriptions (`crows`, `jays`, `owls`).
 
+---
+
+## orderByTaxonomy
+
+**Order by includes Taxonomy (`by=taxonomy`), sorted by AviList taxonomic sequence, sectioned by Family, with one histogram bar per Order**
+
+Date: 2026-12-12
+
+Decided by: Sameer ([#63](https://github.com/Sajmani/birdview/issues/63))
+
+Status: accepted
+
+Affects: [product.oneSelectedMetric](../local/product/ordering.md#oneselectedmetric), [product.ascendingOrder](../local/product/ordering.md#ascendingorder), [product.sectionHeadersStateRange](../local/product/ordering.md#sectionheadersstaterange), [product.tierHistogram](../local/product/ordering.md#tierhistogram), [product.nextView](../local/product/presentation.md#nextview)
+
+Subject: `ordering.taxonomy`
+
+Kind: Direct — extends Order by with taxonomic sequence alongside size metrics and Frequency
+
+### Decided
+
+1. **Taxonomic sequence from AviList.** Species carry their release-local AviList `Sequence` integer (`taxonSeq` in `species.json`, CC BY 4.0, matching the unified taxonomy adopted by eBird/Clements). `by=taxonomy` sorts ascending by `taxonSeq` (standard taxonomic order, e.g., Ostriches and Waterfowl first, Passerines last); choosing Taxonomy again reverses it (`rev=1`), matching every other **Order by** option.
+2. **One section per Family.** Under `by=taxonomy`, sections break by family rather than by a 10% size ratio or frequency decade. Each section heading carries the colored family badge, the family's English description, the count of matching birds in that family, and a `filter` link (also linked from the family badge) that sets `family=<Family>` to rescale the view to that family — switching to `all families` when already filtered to only that family. Section anchors use the family's scientific name (`#fam-<Family>`), never raw `Sequence` integers, so URLs and anchors remain stable across future AviList releases.
+3. **Filterable Jump to family popover grouped by Order.** Because `Passeriformes` accounts for ~60% of all bird species, a linear histogram flattens non-passerine orders into unreadable slivers and unlabeled bars do not work on touch devices. Under `by=taxonomy`, the histogram is replaced by a **Jump to family** popover (`<details class="ctl jumpctl">`) with an auto-focused **Find a family** dynamic filter input and colored family chips grouped by taxonomic **Order**, jumping directly to that family's section (and page when paginated), and degrading cleanly to plain links without JavaScript.
+
+### Why
+
+Birders using eBird checklists are accustomed to scanning birds in taxonomic sequence grouped by family. AviList v2025b is already vendored under CC BY 4.0 and already supplies the family order in the **Family** popover; carrying `Sequence` into `species.json` enables taxonomic ordering with no new external dependency.
+
+
 
 
 

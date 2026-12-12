@@ -600,6 +600,7 @@ func build(statusPath, avoPath, foxPath, avlPath string, world bool) (*dataset.D
 			FamilyColor:    famColors[avr.Family].Hex,
 			FamilyText:     famColors[avr.Family].Text,
 			Order:          avr.Order,
+			TaxonSeq:       avr.Seq,
 			// Categorical assignments (product.habitatAndDietFilters). AVONET's primary value, plus
 			// anything BirdView adds, each marked with its origin (product.categoryProvenance).
 			Habitats: trait.HabitatsFor(sci, res.traits.Habitat, habitatReview),

@@ -41,6 +41,9 @@ const (
 	// regions the reader has selected, so Value cannot compute it and
 	// SectionsBy takes it as a key function instead.
 	ByFrequency Metric = "frequency"
+	// ByTaxonomy orders by AviList taxonomic sequence and groups species by
+	// family (decisions.orderByTaxonomy).
+	ByTaxonomy Metric = "taxonomy"
 )
 
 // DefaultStepPercent is N in product.sectionThresholdDefault: a new section starts at the first bird more
@@ -130,6 +133,56 @@ func SectionsBy(species []*dataset.Species, key func(*dataset.Species) float64,
 		}
 		cur.Species = append(cur.Species, s)
 		cur.Max = v
+	}
+	return append(out, cur)
+}
+
+// SectionsByTaxonomy orders species by AviList taxonomic sequence and breaks
+// them into one section per family (decisions.orderByTaxonomy). When TaxonSeq
+// is absent (e.g. in synthetic fixtures), it falls back to Family then
+// ScientificName.
+func SectionsByTaxonomy(species []*dataset.Species) []Section {
+	if len(species) == 0 {
+		return nil
+	}
+	sorted := append([]*dataset.Species(nil), species...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		a, b := sorted[i], sorted[j]
+		if a.TaxonSeq != b.TaxonSeq {
+			if a.TaxonSeq == 0 {
+				return false
+			}
+			if b.TaxonSeq == 0 {
+				return true
+			}
+			return a.TaxonSeq < b.TaxonSeq
+		}
+		if a.Order != b.Order {
+			return a.Order < b.Order
+		}
+		if a.Family != b.Family {
+			return a.Family < b.Family
+		}
+		return a.ScientificName < b.ScientificName
+	})
+	var out []Section
+	cur := Section{
+		Species: []*dataset.Species{sorted[0]},
+		Min:     float64(sorted[0].TaxonSeq),
+		Max:     float64(sorted[0].TaxonSeq),
+	}
+	for _, s := range sorted[1:] {
+		if s.Family != cur.Species[0].Family {
+			out = append(out, cur)
+			cur = Section{
+				Species: []*dataset.Species{s},
+				Min:     float64(s.TaxonSeq),
+				Max:     float64(s.TaxonSeq),
+			}
+			continue
+		}
+		cur.Species = append(cur.Species, s)
+		cur.Max = float64(s.TaxonSeq)
 	}
 	return append(out, cur)
 }

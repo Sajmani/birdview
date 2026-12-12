@@ -115,6 +115,9 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .hist a, .hist .gap { flex: 1 1 0; max-width: 22px; }
 .hist a { min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; }
 .hist a:hover, .hist a:focus { background: var(--ink); }
+.jumpbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 6px; }
+.jumpctl > summary { font-size: 13px; }
+.jumpstatus { color: var(--dim); font-size: 13px; }
 /* Right after the range, in the count line's style (product.sectionHeadersStateRange). */
 
 .tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
@@ -594,7 +597,10 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .tiles > .tierhd { flex: 0 0 100%; margin: 10px 0 0; font-size: 15px; font-weight: 600;
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; white-space: nowrap; }
 .tiles > .tierhd:first-child { margin-top: 0; }
+.tiles > .tierhd.famhd { white-space: normal; }
 .tierhd .tier { font-size: 13px; }
+.tierhd .famtier { font-weight: 600; text-decoration: none; }
+.tierhd a.famtier:hover, .tierhd a.famtier:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tierhd .n { color: var(--dim); font-weight: 400; font-size: 13px; }
 .tierhd .totop { font-weight: 400; font-size: 13px; }
 /* The species page's Pin: a button with the pin and a word, filled when the

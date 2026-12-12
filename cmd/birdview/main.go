@@ -914,6 +914,8 @@ func parseOptions(r *http.Request) options {
 		o.Metric = view.ByTail
 	case view.ByFrequency:
 		o.Metric = view.ByFrequency
+	case view.ByTaxonomy:
+		o.Metric = view.ByTaxonomy
 	}
 	// One `step` parameter, read differently by the two sectioning rules
 	// (decisions.frequencyMetric): under Frequency it is a band width in

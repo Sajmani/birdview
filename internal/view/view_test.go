@@ -451,3 +451,26 @@ func TestChordTickMarksTheMeasuredPortion(t *testing.T) {
 		}
 	}
 }
+
+// TestSectionsByTaxonomy checks that SectionsByTaxonomy orders species by
+// TaxonSeq and breaks into one section per family (decisions.orderByTaxonomy).
+func TestSectionsByTaxonomy(t *testing.T) {
+	in := []*dataset.Species{
+		{ScientificName: "Corvus brachyrhynchos", Family: "Corvidae", Order: "Passeriformes", TaxonSeq: 500},
+		{ScientificName: "Anas platyrhynchos", Family: "Anatidae", Order: "Anseriformes", TaxonSeq: 20},
+		{ScientificName: "Branta canadensis", Family: "Anatidae", Order: "Anseriformes", TaxonSeq: 10},
+		{ScientificName: "Turdus migratorius", Family: "Turdidae", Order: "Passeriformes", TaxonSeq: 600},
+	}
+	secs := SectionsByTaxonomy(in)
+	if len(secs) != 3 {
+		t.Fatalf("got %d sections, want 3 (Anatidae, Corvidae, Turdidae)", len(secs))
+	}
+	if secs[0].Species[0].ScientificName != "Branta canadensis" || secs[0].Species[1].ScientificName != "Anas platyrhynchos" {
+		t.Errorf("first section = %q, %q; want Branta canadensis then Anas platyrhynchos",
+			secs[0].Species[0].ScientificName, secs[0].Species[1].ScientificName)
+	}
+	if secs[1].Species[0].Family != "Corvidae" || secs[2].Species[0].Family != "Turdidae" {
+		t.Errorf("sections 1,2 = %q, %q; want Corvidae, Turdidae",
+			secs[1].Species[0].Family, secs[2].Species[0].Family)
+	}
+}

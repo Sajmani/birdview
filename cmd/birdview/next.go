@@ -221,6 +221,7 @@ type nextData struct {
 	// OrderLabel names the chosen order ("Length", "Bill length"), which the
 	// sentence under the histogram leads with ("Length distribution of …").
 	OrderLabel string
+	TaxonJump  []nextJumpGroup
 	// MoreURL shows every bird in the set (show=all); empty when all are
 	// shown. First
 	// is how many the filters chose that are drawn, Hidden how many are not,
@@ -630,7 +631,8 @@ func nextTiers(ordered []*dataset.Species, opt options, rev bool, share func(*da
 		slices.Reverse(asc)
 	}
 	var secs []view.Section
-	if opt.Metric == view.ByFrequency {
+	switch opt.Metric {
+	case view.ByFrequency:
 		oneIn := func(sp *dataset.Species) float64 {
 			if f := share(sp); f > 0 {
 				return 1 / f
@@ -638,7 +640,9 @@ func nextTiers(ordered []*dataset.Species, opt options, rev bool, share func(*da
 			return math.Inf(1) // no records: one last tier
 		}
 		secs = view.SectionsBy(asc, oneIn, func(min float64) float64 { return view.Decade(min, opt.Decades) })
-	} else {
+	case view.ByTaxonomy:
+		secs = view.SectionsByTaxonomy(asc)
+	default:
 		secs = view.Sections(asc, opt.Metric, opt.Step)
 	}
 	if rev {
@@ -655,12 +659,18 @@ func nextTiers(ordered []*dataset.Species, opt options, rev bool, share func(*da
 // it covers in the page's units (or a note where there is none), how many
 // of the matching birds it holds, and whether any of them is drawn.
 type nextTier struct {
-	Index    int
-	Label    string
-	Min, Max string
-	Note     string
-	Count    int
-	Drawn    bool
+	Index       int
+	Anchor      string
+	Label       string
+	Family      string
+	FamilyColor string
+	FamilyText  string
+	FamilyURL   template.URL
+	FamilyOnly  bool
+	Min, Max    string
+	Note        string
+	Count       int
+	Drawn       bool
 }
 
 // nextTierAnchor is a tier heading's id.
@@ -672,6 +682,22 @@ func nextTierAnchor(i int) string { return "tier-" + strconv.Itoa(i) }
 type nextBar struct {
 	histBar
 	URL template.URL
+}
+
+// nextJumpGroup is one taxonomic Order in the Taxonomy "Jump to" selector,
+// holding its families in displayed order (decisions.orderByTaxonomy).
+type nextJumpGroup struct {
+	Order string
+	Items []nextJumpItem
+}
+
+type nextJumpItem struct {
+	Family    string
+	Common    string
+	Color     string
+	TextColor string
+	Count     int
+	URL       template.URL
 }
 
 // nextDetailLink is a bird's species page, carrying only what the page
@@ -762,22 +788,44 @@ func (s *server) nextPage(r *http.Request) nextData {
 	}
 
 	// Order. Sizes smallest first; frequency most often recorded first;
-	// rev=1 reverses either.
+	// taxonomy in AviList sequence; rev=1 reverses any of them.
 	rev := nextReversed(q)
-	key := map[*dataset.Species]float64{}
-	for _, sp := range base {
-		if opt.Metric == view.ByFrequency {
-			key[sp] = -share(sp)
-		} else {
-			key[sp] = opt.Metric.Value(sp)
+	if opt.Metric == view.ByTaxonomy {
+		sort.SliceStable(base, func(i, j int) bool {
+			a, b := base[i], base[j]
+			if a.TaxonSeq != b.TaxonSeq {
+				if a.TaxonSeq == 0 {
+					return rev
+				}
+				if b.TaxonSeq == 0 {
+					return !rev
+				}
+				return (a.TaxonSeq < b.TaxonSeq) != rev
+			}
+			if a.Order != b.Order {
+				return (a.Order < b.Order) != rev
+			}
+			if a.Family != b.Family {
+				return (a.Family < b.Family) != rev
+			}
+			return (a.ScientificName < b.ScientificName) != rev
+		})
+	} else {
+		key := map[*dataset.Species]float64{}
+		for _, sp := range base {
+			if opt.Metric == view.ByFrequency {
+				key[sp] = -share(sp)
+			} else {
+				key[sp] = opt.Metric.Value(sp)
+			}
 		}
+		sort.SliceStable(base, func(i, j int) bool {
+			if key[base[i]] != key[base[j]] {
+				return (key[base[i]] < key[base[j]]) != rev
+			}
+			return base[i].ScientificName < base[j].ScientificName
+		})
 	}
-	sort.SliceStable(base, func(i, j int) bool {
-		if key[base[i]] != key[base[j]] {
-			return (key[base[i]] < key[base[j]]) != rev
-		}
-		return base[i].ScientificName < base[j].ScientificName
-	})
 
 	// Tiers (product.nextView, product.sectionBreakRule):
 	// a size tier spans one step of the scale from its smallest bird, a
@@ -967,17 +1015,33 @@ func (s *server) nextPage(r *http.Request) nextData {
 		// The tiers' headings, in the page's units, with one precision for
 		// all so that neighbors read apart (product.sectionHeadersStateRange).
 		metricLabel := map[view.Metric]string{view.ByFrequency: "Frequency", view.ByLength: "Length",
-			view.ByWingspan: "Wingspan", view.ByMass: "Mass", view.ByBill: "Bill", view.ByTail: "Tail"}[opt.Metric]
+			view.ByWingspan: "Wingspan", view.ByMass: "Mass", view.ByBill: "Bill", view.ByTail: "Tail",
+			view.ByTaxonomy: "Taxonomy"}[opt.Metric]
 		page.Tiers = make([]nextTier, len(secs))
 		spans := make([]tierSpan, len(secs))
 		for i, sec := range secs {
-			page.Tiers[i] = nextTier{Index: i + 1, Label: metricLabel, Count: len(sec.Species)}
-			if opt.Metric == view.ByFrequency {
-				page.Tiers[i].Min, page.Tiers[i].Max, page.Tiers[i].Note = frequencyBand(sec.Min, sec.Max, opt.Decades)
+			t := nextTier{Index: i + 1, Anchor: nextTierAnchor(i + 1), Label: metricLabel, Count: len(sec.Species)}
+			switch opt.Metric {
+			case view.ByFrequency:
+				t.Min, t.Max, t.Note = frequencyBand(sec.Min, sec.Max, opt.Decades)
+			case view.ByTaxonomy:
+				sp := sec.Species[0]
+				t.Anchor = "fam-" + sp.Family
+				t.Family = sp.Family
+				t.FamilyColor = sp.FamilyColor
+				t.FamilyText = sp.FamilyText
+				t.Note = sp.FamilyCommon
+				if opt.HasSelection && len(opt.Families) == 1 && opt.Families[sp.Family] {
+					t.FamilyOnly = true
+					t.FamilyURL = nextSet(q, "family", "")
+				} else {
+					t.FamilyURL = nextSet(q, "family", sp.Family)
+				}
 			}
+			page.Tiers[i] = t
 			spans[i] = tierSpan{sec.Min, sec.Max, u}
 		}
-		if opt.Metric != view.ByFrequency {
+		if opt.Metric != view.ByFrequency && opt.Metric != view.ByTaxonomy {
 			// Neighbors are neighbors on the scale, whichever way it is shown.
 			asc := slices.Clone(spans)
 			if rev {
@@ -992,22 +1056,6 @@ func (s *server) nextPage(r *http.Request) nextData {
 		for _, pk := range picks {
 			page.Tiers[tierOf[pk.sp]].Drawn = true
 		}
-		// One bar per tier, with an empty bar for each step of the scale no
-		// bird falls in, built in ascending order and then turned to the order
-		// shown.
-		views := make([]sectionView, len(secs))
-		raw := slices.Clone(secs)
-		for i, t := range page.Tiers {
-			views[i] = sectionView{Index: t.Index, Min: t.Min, Max: t.Max, Note: t.Note, Count: t.Count}
-		}
-		if rev {
-			slices.Reverse(views)
-			slices.Reverse(raw)
-		}
-		bars := histogram(metricLabel, views, raw, opt.Metric, opt.Step)
-		if rev {
-			slices.Reverse(bars)
-		}
 		tierFirstIdx := make([]int, len(secs))
 		for i := range tierFirstIdx {
 			tierFirstIdx[i] = -1
@@ -1018,21 +1066,70 @@ func (s *server) nextPage(r *http.Request) nextData {
 				tierFirstIdx[t] = i
 			}
 		}
-		for _, b := range bars {
-			nb := nextBar{histBar: b}
-			if !b.Empty {
-				anchor := template.URL("#" + nextTierAnchor(b.Index))
-				nb.URL = anchor
-				if !page.Tiers[b.Index-1].Drawn {
-					if len(base) > maxUnpaged && tierFirstIdx[b.Index-1] >= 0 {
-						tp := tierFirstIdx[b.Index-1]/pageSize + 1
-						nb.URL = nextPageURL(q, "all", tp) + anchor
-					} else {
-						nb.URL = page.ShowAllURL + anchor
-					}
+		tierURL := func(ti int) template.URL {
+			anchor := template.URL("#" + page.Tiers[ti].Anchor)
+			if page.Tiers[ti].Drawn {
+				return anchor
+			}
+			if len(base) > maxUnpaged && tierFirstIdx[ti] >= 0 {
+				tp := tierFirstIdx[ti]/pageSize + 1
+				return nextPageURL(q, "all", tp) + anchor
+			}
+			return page.ShowAllURL + anchor
+		}
+		if opt.Metric == view.ByTaxonomy {
+			// Replace the histogram with a "Jump to" family selector grouped by
+			// taxonomic Order (decisions.orderByTaxonomy).
+			orderCommon := map[string]string{}
+			for _, f := range s.fams {
+				if f.Order != "" && f.OrderCommon != "" {
+					orderCommon[f.Order] = f.OrderCommon
 				}
 			}
-			page.Histogram = append(page.Histogram, nb)
+			for i, sec := range secs {
+				sp := sec.Species[0]
+				ord := sp.Order
+				ordLbl := ord
+				if c := orderCommon[ord]; c != "" {
+					ordLbl += " (" + c + ")"
+				}
+				if len(page.TaxonJump) == 0 || page.TaxonJump[len(page.TaxonJump)-1].Order != ordLbl {
+					page.TaxonJump = append(page.TaxonJump, nextJumpGroup{Order: ordLbl})
+				}
+				g := &page.TaxonJump[len(page.TaxonJump)-1]
+				g.Items = append(g.Items, nextJumpItem{
+					Family:    sp.Family,
+					Common:    sp.FamilyCommon,
+					Color:     sp.FamilyColor,
+					TextColor: sp.FamilyText,
+					Count:     len(sec.Species),
+					URL:       tierURL(i),
+				})
+			}
+		} else {
+			// One bar per tier, with an empty bar for each step of the scale no
+			// bird falls in, built in ascending order and then turned to the order
+			// shown.
+			views := make([]sectionView, len(secs))
+			raw := slices.Clone(secs)
+			for i, t := range page.Tiers {
+				views[i] = sectionView{Index: t.Index, Min: t.Min, Max: t.Max, Note: t.Note, Count: t.Count}
+			}
+			if rev {
+				slices.Reverse(views)
+				slices.Reverse(raw)
+			}
+			bars := histogram(metricLabel, views, raw, opt.Metric, opt.Step)
+			if rev {
+				slices.Reverse(bars)
+			}
+			for _, b := range bars {
+				nb := nextBar{histBar: b}
+				if !b.Empty {
+					nb.URL = tierURL(b.Index - 1)
+				}
+				page.Histogram = append(page.Histogram, nb)
+			}
 		}
 
 		// The Pinned group leads the page: every pinned bird, in the page's
@@ -1516,7 +1613,7 @@ var nextOrders = []struct {
 	label string
 }{
 	{view.ByFrequency, "Frequency"}, {view.ByLength, "Length"}, {view.ByWingspan, "Wingspan"},
-	{view.ByMass, "Mass"}, {view.ByBill, "Bill"}, {view.ByTail, "Tail"},
+	{view.ByMass, "Mass"}, {view.ByBill, "Bill"}, {view.ByTail, "Tail"}, {view.ByTaxonomy, "Taxonomy"},
 }
 
 // nextOrderLabels names each order, as Order by does.
@@ -1578,6 +1675,12 @@ func nextDirection(m view.Metric, rev bool) string {
 			return "least often recorded first"
 		}
 		return "most often recorded first"
+	}
+	if m == view.ByTaxonomy {
+		if rev {
+			return "reverse taxonomic order"
+		}
+		return "taxonomic order (AviList / eBird)"
 	}
 	if rev {
 		return "largest first"
