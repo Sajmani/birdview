@@ -628,6 +628,31 @@ for Value-added Products:
 
 ---
 
+## `geoboundaries`
+
+| Field | Value |
+| --- | --- |
+| **Origin** | https://www.geoboundaries.org/ — GitHub `https://github.com/wmgeolab/geoBoundaries` (CGAZ ADM2 global composite release 6.0.0) |
+| **Version** | geoBoundaries CGAZ ADM2 release 6.0.0 |
+| **Integrity** | Pending retrieval; SHA-256 will be recorded in `PROVENANCE.md` before generation |
+| **Tier** | mandatory (copyright license) |
+| **Import style** | By reference, **pinned by hash, not vendored**: `cmd/birdview-boundaries` will read the downloaded archive from `fetched/`, verify its SHA-256, map ADM2 polygons to GADM 4.1 `level2gid` codes, and emit sharded `<= 200 KB` compressed boundary packs ([tech.regionBoundaries](../local/tech/delivery.md#regionboundaries)) |
+| **Scope** | Worldwide admin-2 (county/district/municipality) boundaries outside the United States and Canada for `Here` Stage-3 lookup ([product.hereSelectsLocalRegion](../local/product/filtering.md#hereselectslocalregion)) |
+| **Adopted parts** | CGAZ ADM2 geometries outside USA and CAN (US Census and Statistics Canada remain authoritative for USA and CAN) |
+| **Exclusions** | Raw source archives (never committed); any upstream country file whose per-file metadata carries non-CC-BY-compatible restrictions |
+| **Owner** | William & Mary geoLab |
+| **Status** | **Vetted 2026-12-12** for #26 (`tech.recordBeforeConsuming`). Pending archive retrieval, SHA-256 pinning, and GADM level-2 crosswalk. |
+
+Licensed under **CC BY 4.0** (Creative Commons Attribution 4.0 International), permitting
+redistribution and adaptation with attribution. Required attribution: link to
+[www.geoboundaries.org](https://www.geoboundaries.org) and credit the William & Mary geoLab;
+standard citation: Runfola, D., Anderson, A., Baier, H., Crittenden, M., Dowker, E., Fuhrig, S.,
+et al. (2020). *geoBoundaries: A global database of political administrative boundaries.* PLoS ONE
+15(4): e0231866, `https://doi.org/10.1371/journal.pone.0231866`. Per geoBoundaries guidance, check
+bundled source-level metadata for upstream attribution notes when adopting files.
+
+---
+
 ## `bbl`
 
 | Field | Value |
