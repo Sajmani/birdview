@@ -80,6 +80,10 @@ checkout layout; use repository-relative paths and canonical URLs.
 **Deploy only when Sameer asks**, as `docs/building.md` (*Deploying*) describes, and run
 `birdview-smoke` after.
 
+**Close GitHub issues only after the fix is verified live on the site**: reference issues with
+`Refs #<N>` (not `Closes #<N>` or `Fixes #<N>`) in commit messages and pull requests, and close
+them with `gh issue close` only after the deployment is live and `birdview-smoke` passes.
+
 In prose, use American English and the Oxford comma. But **never edit a quotation or a vendored
 document**, and keep formatters away from `third_party/`, `river/requirements/imported/`,
 and `.agents/skills/river/`.
