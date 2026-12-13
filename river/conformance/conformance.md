@@ -1627,9 +1627,12 @@ Criterion: [app.overlayModeComparesPinnedBirds](../requirements/composed/interna
 Guardrails: `cmd/birdview/overlay_test.go:TestOverlayShowRowAndPinBounds`;
   `cmd/birdview/overlay_test.go:TestOverlayGeometryAlignmentAndURL`;
   `cmd/birdview/overlay_test.go:TestOverlayInTheBrowser`;
+  `cmd/birdview/overlay_test.go:TestOverlayLegendEBirdLinks`;
   `cmd/birdview/phone_test.go:TestShowRowFitsAPhone`
 
 Gates: yes, in `go test ./...` (CI and image build; browser check skips without Chrome)
+
+Watched failing: 2026-12-13, before adding `.ov-actions > a.ebird` to `web/static/next.html` (`TestOverlayLegendEBirdLinks`: `greblu overlay row missing eBird link`; `TestOverlayInTheBrowser`: `desktop: .ov-row amecro missing .ov-actions > a.ebird`, `after drag, amecro .ov-zero right=0.0, a.ebird left=0.0, gap=0`, and `phone 360px: .ov-row amecro missing .ov-actions > a.ebird`).
 
 Watched failing: 2026-11-23, across 10 mutations:
 - disabling the `>8` pin check in `cmd/birdview/next.go` failed `TestOverlayShowRowAndPinBounds` (`9 pins: Show row did not disable Overlay`);

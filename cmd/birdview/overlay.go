@@ -87,6 +87,7 @@ type overlayBird struct {
 	ColorIdx   int
 	Label      string
 	DetailURL  template.URL
+	EBirdURL   string
 	PinURL     template.URL
 
 	Length string
@@ -511,6 +512,7 @@ func (s *server) buildOverlay(q url.Values, species []*dataset.Species, pinOrder
 			ColorIdx:    it.idx,
 			Label:       strconv.Itoa(i + 1),
 			DetailURL:   nextDetailLink(q, sp.ID),
+			EBirdURL:    ebirdURL(sp),
 			PinURL:      nextPin(q, sp.ID),
 			Length:      u.format(sp.TotalLength.Value, view.ByLength),
 			Wing:        u.format(sp.Wingspan.Value, view.ByWingspan),

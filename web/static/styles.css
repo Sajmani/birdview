@@ -668,5 +668,5 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .ov-stats { color: var(--dim); font-size: 13px; }
 .ov-detail { font-size: 13px; text-decoration: none; }
 .ov-detail:hover { text-decoration: underline; }
-.ov-zero { margin-left: auto; }
+.ov-actions { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 

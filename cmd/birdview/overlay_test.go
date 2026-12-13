@@ -586,6 +586,16 @@ window.addEventListener("load", function () {
       var billLink = document.querySelector('.ov-bar .ov-align a[href*="align=bill-tip"]');
       out.billHrefAfterDrag = billLink ? billLink.getAttribute("href") : "";
       out.tagAfterDrag = tagBox(".ov-tag.ov-wtag", "amecro");
+      var crowRow = document.querySelector('.ov-row[data-id="amecro"]');
+      var crowEb = crowRow ? crowRow.querySelector(".ov-actions > a.ebird") : null;
+      if (crowRow && zeroCrow && crowEb) {
+        var rrr = crowRow.getBoundingClientRect();
+        var zr = zeroCrow.getBoundingClientRect();
+        var er = crowEb.getBoundingClientRect();
+        out.crowZeroRightAfterDrag = zr.right;
+        out.crowEbirdLeftAfterDrag = er.left;
+        out.crowEbirdGapAfterDrag = Math.round(rrr.right - er.right);
+      }
     }
     document.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowLeft", shiftKey: true, bubbles: true}));
     document.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowUp", shiftKey: true, bubbles: true}));
@@ -601,6 +611,20 @@ window.addEventListener("load", function () {
       out.resetHiddenAfterReset = resetBtn.hasAttribute("hidden");
       out.tagAfterReset = tagBox(".ov-tag.ov-wtag", "amecro");
     }
+    out.rowEbird = [];
+    document.querySelectorAll(".ov-legend .ov-row[data-id]").forEach(function (row) {
+      var id = row.getAttribute("data-id");
+      var eb = row.querySelector(".ov-actions > a.ebird");
+      var rr = row.getBoundingClientRect();
+      var er = eb ? eb.getBoundingClientRect() : null;
+      out.rowEbird.push({
+        id: id,
+        present: !!eb,
+        rightGap: er ? Math.round(rr.right - er.right) : -1,
+        fontSize: er ? parseFloat(getComputedStyle(eb).fontSize) : 0,
+        insideRow: er ? (er.left >= rr.left && er.right <= rr.right + 1 && er.top >= rr.top && er.bottom <= rr.bottom + 1) : false
+      });
+    });
     document.documentElement.setAttribute("data-ovprobe", JSON.stringify(out));
   }, 150);
 });`
@@ -650,35 +674,46 @@ window.addEventListener("load", function () {
 		FontSize float64 `json:"fontSize"`
 		Inside   bool    `json:"inside"`
 	}
+	type ovRowEbirdBox struct {
+		ID        string  `json:"id"`
+		Present   bool    `json:"present"`
+		RightGap  int     `json:"rightGap"`
+		FontSize  float64 `json:"fontSize"`
+		InsideRow bool    `json:"insideRow"`
+	}
 	type ovProbeResult struct {
-		Width                 int        `json:"width"`
-		ScrollW               int        `json:"scrollW"`
-		ShowTops              []int      `json:"showTops"`
-		BarTops               []int      `json:"barTops"`
-		OverflowRight         int        `json:"overflowRight"`
-		UnselHasSel           bool       `json:"unselHasSel"`
-		UnselDragX            string     `json:"unselDragX"`
-		UnselDragY            string     `json:"unselDragY"`
-		UnselURL              string     `json:"unselURL"`
-		SelectedLast          string     `json:"selectedLast"`
-		HasSel                bool       `json:"hasSel"`
-		AfterDragX            string     `json:"afterDragX"`
-		AfterDragY            string     `json:"afterDragY"`
-		AfterDragURL          string     `json:"afterDragURL"`
-		ResetHiddenAfterDrag  bool       `json:"resetHiddenAfterDrag"`
-		ZeroHiddenAfterDrag   bool       `json:"zeroHiddenAfterDrag"`
-		BillHrefAfterDrag     string     `json:"billHrefAfterDrag"`
-		AfterKeyX             string     `json:"afterKeyX"`
-		AfterKeyY             string     `json:"afterKeyY"`
-		AfterResetX           string     `json:"afterResetX"`
-		AfterResetY           string     `json:"afterResetY"`
-		AfterResetURL         string     `json:"afterResetURL"`
-		ResetHiddenAfterReset bool       `json:"resetHiddenAfterReset"`
-		TagRects              []ovTagBox `json:"tagRects"`
-		CubeTagRects          []ovTagBox `json:"cubeTagRects"`
-		TagBeforeDrag         *ovTagBox  `json:"tagBeforeDrag"`
-		TagAfterDrag          *ovTagBox  `json:"tagAfterDrag"`
-		TagAfterReset         *ovTagBox  `json:"tagAfterReset"`
+		Width                  int             `json:"width"`
+		ScrollW                int             `json:"scrollW"`
+		ShowTops               []int           `json:"showTops"`
+		BarTops                []int           `json:"barTops"`
+		OverflowRight          int             `json:"overflowRight"`
+		UnselHasSel            bool            `json:"unselHasSel"`
+		UnselDragX             string          `json:"unselDragX"`
+		UnselDragY             string          `json:"unselDragY"`
+		UnselURL               string          `json:"unselURL"`
+		SelectedLast           string          `json:"selectedLast"`
+		HasSel                 bool            `json:"hasSel"`
+		AfterDragX             string          `json:"afterDragX"`
+		AfterDragY             string          `json:"afterDragY"`
+		AfterDragURL           string          `json:"afterDragURL"`
+		ResetHiddenAfterDrag   bool            `json:"resetHiddenAfterDrag"`
+		ZeroHiddenAfterDrag    bool            `json:"zeroHiddenAfterDrag"`
+		BillHrefAfterDrag      string          `json:"billHrefAfterDrag"`
+		AfterKeyX              string          `json:"afterKeyX"`
+		AfterKeyY              string          `json:"afterKeyY"`
+		AfterResetX            string          `json:"afterResetX"`
+		AfterResetY            string          `json:"afterResetY"`
+		AfterResetURL          string          `json:"afterResetURL"`
+		ResetHiddenAfterReset  bool            `json:"resetHiddenAfterReset"`
+		TagRects               []ovTagBox      `json:"tagRects"`
+		CubeTagRects           []ovTagBox      `json:"cubeTagRects"`
+		TagBeforeDrag          *ovTagBox       `json:"tagBeforeDrag"`
+		TagAfterDrag           *ovTagBox       `json:"tagAfterDrag"`
+		TagAfterReset          *ovTagBox       `json:"tagAfterReset"`
+		RowEbird               []ovRowEbirdBox `json:"rowEbird"`
+		CrowZeroRightAfterDrag float64         `json:"crowZeroRightAfterDrag"`
+		CrowEbirdLeftAfterDrag float64         `json:"crowEbirdLeftAfterDrag"`
+		CrowEbirdGapAfterDrag  int             `json:"crowEbirdGapAfterDrag"`
 	}
 	checkTags := func(label string, tags []ovTagBox, wantCount int) {
 		t.Helper()
@@ -788,6 +823,31 @@ window.addEventListener("load", function () {
 			t.Errorf("amecro .ov-tag did not return on Reset drags: before=%+v reset=%+v", res.TagBeforeDrag, res.TagAfterReset)
 		}
 	}
+	checkRowEbird := func(label string, rows []ovRowEbirdBox) {
+		t.Helper()
+		if len(rows) != 3 {
+			t.Errorf("%s: got %d .ov-row entries, want 3", label, len(rows))
+		}
+		for _, r := range rows {
+			if !r.Present {
+				t.Errorf("%s: .ov-row %s missing .ov-actions > a.ebird", label, r.ID)
+				continue
+			}
+			if !r.InsideRow || r.RightGap < 0 || r.RightGap > 12 {
+				t.Errorf("%s: .ov-row %s a.ebird not at right end of mini-tile: %+v", label, r.ID, r)
+			}
+			if r.FontSize < 13 {
+				t.Errorf("%s: .ov-row %s a.ebird fontSize = %.1fpx, want >= 13px", label, r.ID, r.FontSize)
+			}
+		}
+	}
+	checkRowEbird("desktop", res.RowEbird)
+	if res.CrowZeroRightAfterDrag <= 0 || res.CrowEbirdLeftAfterDrag <= 0 ||
+		res.CrowZeroRightAfterDrag > res.CrowEbirdLeftAfterDrag ||
+		res.CrowEbirdGapAfterDrag < 0 || res.CrowEbirdGapAfterDrag > 12 {
+		t.Errorf("after drag, amecro .ov-zero right=%.1f, a.ebird left=%.1f, gap=%d; want .ov-zero before right-aligned a.ebird",
+			res.CrowZeroRightAfterDrag, res.CrowEbirdLeftAfterDrag, res.CrowEbirdGapAfterDrag)
+	}
 
 	// Close-wingtip de-overlap check (thimur 726mm & blasti 750mm with Spread ↕ off).
 	closeOut, err := exec.CommandContext(ctx, chrome, "--headless", "--disable-gpu",
@@ -841,4 +901,68 @@ window.addEventListener("load", function () {
 		t.Errorf("Show row control reached right=%dpx past %dpx", res.OverflowRight, res.Width)
 	}
 	checkCubeTags("phone 360px [annhum,amecro,greblu]", res.CubeTagRects, pinnedOrder("/?show=pinned&pin=annhum&pin=amecro&pin=greblu"))
+	checkRowEbird("phone 360px", res.RowEbird)
+}
+
+// TestOverlayLegendEBirdLinks checks that each mini-tile row in Overlay's
+// legend carries an eBird link at its right end whenever the species has an
+// eBird code, and omits it when the species has none (decisions.overlayLegendEbirdLinks).
+//
+// Verifies: app.overlayModeComparesPinnedBirds, app.ebirdLinkOnTilesAndPages.
+func TestOverlayLegendEBirdLinks(t *testing.T) {
+	ds := testDataset()
+	for i := range ds.Species {
+		if ds.Species[i].ID == "blasti" {
+			ds.Species[i].SpeciesCode = ""
+		}
+	}
+	s, err := newServer(ds, nil)
+	if err != nil {
+		t.Fatalf("newServer: %v", err)
+	}
+	_, body := get(t, s, "/?show=overlay&pin=greblu&pin=amerob&pin=blasti&drag=amecro:0,0&drag=amerob:20,10")
+	reRow := regexp.MustCompile(`(?s)<div class="ov-row"[^>]*data-id="([^"]+)"[^>]*>(.*?)</div>`)
+	rows := map[string]string{}
+	for _, m := range reRow.FindAllStringSubmatch(body, -1) {
+		rows[m[1]] = m[2]
+	}
+	reLink := regexp.MustCompile(`<a class="ebird" href="([^"]*)"[^>]*rel="noopener noreferrer"[^>]*title="([^"]*)"[^>]*aria-label="([^"]*)"[^>]*>([^<]*)</a>`)
+	for id, name := range map[string]string{"greblu": "Great Blue Heron", "amerob": "American Robin"} {
+		row, ok := rows[id]
+		if !ok {
+			t.Fatalf("overlay legend missing row for %s", id)
+		}
+		m := reLink.FindStringSubmatch(row)
+		if m == nil {
+			t.Errorf("%s overlay row missing eBird link:\n%s", id, row)
+			continue
+		}
+		if want := "https://ebird.org/species/" + id; m[1] != want {
+			t.Errorf("%s overlay eBird href = %q, want %q", id, m[1], want)
+		}
+		if wantLabel := name + " on eBird"; m[2] != wantLabel || m[3] != wantLabel {
+			t.Errorf("%s overlay eBird title/aria-label = (%q, %q), want %q", id, m[2], m[3], wantLabel)
+		}
+		if m[4] != "eBird" {
+			t.Errorf("%s overlay eBird text = %q, want \"eBird\"", id, m[4])
+		}
+		detIdx := strings.Index(row, `class="ov-detail"`)
+		actIdx := strings.Index(row, `class="ov-actions"`)
+		zeroIdx := strings.Index(row, `class="btn ov-zero"`)
+		ebIdx := strings.Index(row, `class="ebird"`)
+		if detIdx < 0 || actIdx < 0 || zeroIdx < 0 || ebIdx < 0 {
+			t.Errorf("%s overlay row missing expected controls (detail=%d actions=%d zero=%d ebird=%d)",
+				id, detIdx, actIdx, zeroIdx, ebIdx)
+		} else if !(detIdx < actIdx && actIdx < zeroIdx && zeroIdx < ebIdx) {
+			t.Errorf("%s overlay row control order wrong (detail=%d actions=%d zero=%d ebird=%d), want Details < ov-actions < ov-zero < eBird",
+				id, detIdx, actIdx, zeroIdx, ebIdx)
+		}
+	}
+	stiltRow, ok := rows["blasti"]
+	if !ok {
+		t.Fatalf("overlay legend missing row for blasti")
+	}
+	if strings.Contains(stiltRow, `class="ebird"`) || strings.Contains(stiltRow, "ebird.org/species") {
+		t.Errorf("blasti has no eBird code, yet its overlay row links to eBird:\n%s", stiltRow)
+	}
 }
