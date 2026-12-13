@@ -30,10 +30,12 @@ Project-specific spec checks are Go tests in `river/check/` (including `TestNoUn
 its test-oracle allowlist in `river/check/deadcode_test.go`). `TestRenderedTextContrast` and
 `TestPagesFitAPhone` skip without Chrome (`BIRDVIEW_CHROME`); a skip is not a pass.
 
-**End every turn with a freshly built server on <http://localhost:8080>**, started from the repo
-root: `go build -o /tmp/birdview-serve ./cmd/birdview`, stop the old one, then start it **detached**
-so the command returns: `nohup /tmp/birdview-serve > /tmp/birdview-serve.log 2>&1 &`. Never leave
-it running as a foreground or tracked background task; that holds the turn open.
+**In local interactive sessions, end every turn with a freshly built server on
+<http://localhost:8080>** (skip this in headless or remote PR runs where nobody is viewing
+`localhost:8080`), started from the repo root: `go build -o /tmp/birdview-serve ./cmd/birdview`,
+stop the old one, then start it **detached** so the command returns:
+`nohup /tmp/birdview-serve > /tmp/birdview-serve.log 2>&1 &`. Never leave it running as a
+foreground or tracked background task; that holds the turn open.
 
 ## Making a change
 
