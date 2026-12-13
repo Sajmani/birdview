@@ -634,14 +634,14 @@ for Value-added Products:
 | --- | --- |
 | **Origin** | https://www.geoboundaries.org/ — GitHub `https://github.com/wmgeolab/geoBoundaries` (CGAZ ADM2 global composite release 6.0.0) |
 | **Version** | geoBoundaries CGAZ ADM2 release 6.0.0 |
-| **Integrity** | Pending retrieval; SHA-256 will be recorded in `PROVENANCE.md` before generation |
+| **Integrity** | [river/requirements/imported/geoboundaries.org/cgaz-adm2/PROVENANCE.md](../imported/geoboundaries.org/cgaz-adm2/PROVENANCE.md) |
 | **Tier** | mandatory (copyright license) |
 | **Import style** | By reference, **pinned by hash, not vendored**: `cmd/birdview-boundaries` will read the downloaded archive from `fetched/`, verify its SHA-256, map ADM2 polygons to GADM 4.1 `level2gid` codes, and emit sharded `<= 200 KB` compressed boundary packs ([tech.regionBoundaries](../local/tech/delivery.md#regionboundaries)) |
 | **Scope** | Worldwide admin-2 (county/district/municipality) boundaries outside the United States and Canada for `Here` Stage-3 lookup ([product.hereSelectsLocalRegion](../local/product/filtering.md#hereselectslocalregion)) |
 | **Adopted parts** | CGAZ ADM2 geometries outside USA and CAN (US Census and Statistics Canada remain authoritative for USA and CAN) |
 | **Exclusions** | Raw source archives (never committed); any upstream country file whose per-file metadata carries non-CC-BY-compatible restrictions |
 | **Owner** | William & Mary geoLab |
-| **Status** | **Vetted 2026-12-12** for #26 (`tech.recordBeforeConsuming`). Pending archive retrieval, SHA-256 pinning, and GADM level-2 crosswalk. |
+| **Status** | **Adopted 2026-12-12** for #26 ([decisions.worldwideAdmin2Rollout](../decisions/decisions.md#worldwideadmin2rollout)). Retrieved, SHA-256 pinned, matched to GADM level-2 units, and credited in the home page footer. |
 
 Licensed under **CC BY 4.0** (Creative Commons Attribution 4.0 International), permitting
 redistribution and adaptation with attribution. Required attribution: link to

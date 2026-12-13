@@ -240,8 +240,8 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 		leaks          []string
 	}{
 		{"Brooklyn NY (3-stage county)", "#probe=1&click=40.6501,-73.9496", "/?by=mass&month=May&region=USA.33.24_1", []string{s.countyBoundaryPrefix + "USA.json", s.countyBoundaryPrefix + "USA.33_1.json"}, []string{"40.65", "73.94"}},
-		{"São Paulo BRA", "#probe=1&click=-23.5505,-46.6333", "/?by=mass&month=May&region=BRA.25_1", []string{s.countyBoundaryPrefix + "BRA.json"}, []string{"23.55", "46.63"}},
-		{"London UK", "#probe=1&click=51.5074,-0.1278", "/?by=mass&month=May&region=GBR.1_1", []string{s.countyBoundaryPrefix + "GBR.json"}, []string{"51.50", "0.12"}},
+		{"São Paulo BRA (3-stage admin-2)", "#probe=1&click=-23.5505,-46.6333", "/?by=mass&month=May&region=BRA.25.565_2", []string{s.countyBoundaryPrefix + "BRA.json", s.countyBoundaryPrefix + "BRA.25_1.json"}, []string{"23.55", "46.63"}},
+		{"London UK (Stage-3 fallback to England)", "#probe=1&click=51.5074,-0.1278", "/?by=mass&month=May&region=GBR.1_1", []string{s.countyBoundaryPrefix + "GBR.json", s.countyBoundaryPrefix + "GBR.1_1.json"}, []string{"51.50", "0.12"}},
 		{"Cayenne GUF", "#probe=1&click=4.9224,-52.3135", "/?by=mass&month=May&region=GUF", nil, []string{"4.92", "52.31"}},
 		{"Singapore SGP", "#probe=1&click=1.3521,103.8198", "/?by=mass&month=May&region=SGP", nil, []string{"1.35", "103.81"}},
 	} {
@@ -292,7 +292,7 @@ func TestWorldPlaceSearchRedirectsAndHere(t *testing.T) {
 			var pages, stage2 []string
 			for _, q := range requests {
 				switch {
-				case strings.HasPrefix(q, "/static/"), q == s.boundaryURL:
+				case strings.HasPrefix(q, "/static/"), q == s.boundaryURL, q == s.placeMapURL, q == "/places.json":
 				case strings.HasPrefix(q, "/boundaries/"):
 					stage2 = append(stage2, q)
 				default:

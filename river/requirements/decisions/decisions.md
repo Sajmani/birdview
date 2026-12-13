@@ -6335,6 +6335,36 @@ Kind: Direct — refines Overlay alignment anchors, control layout, and URL para
 
 `Center` alignment did not correspond to a meaningful anatomical comparison, whereas aligning by `Bill base` or `Tail base` lines up the two directly measured vertical segments (`Bill` and `Tail`) across birds. Renaming `spread`/`shift` to `hspread`/`vspread` matches the horizontal and vertical arrow icons on the Spread buttons, and `bill-tip`/`tail-tip` distinguish tips from bases unambiguously.
 
+---
+
+## worldwideAdmin2Rollout
+
+**Worldwide admin-2 subdivisions use a uniform 10-year multi-year listing rule (Rule C), a 100-record unit floor, an indexed on-demand presence store, and geoBoundaries CGAZ ADM2 boundaries outside US/Canada**
+
+Date: 2026-12-12
+
+Decided by: Sameer ([#26](https://github.com/Sajmani/birdview/issues/26))
+
+Status: accepted
+
+Affects: [countyListingRule](#countylistingrule), [worldwideAdmin2OnDemand](#worldwideadmin2ondemand), [herePinpointsCountyTwoStage](#herepinpointscountytwostage), [product.regionAndMonthFilter](../local/product/filtering.md#regionandmonthfilter), [tech.regionBoundaries](../local/tech/delivery.md#regionboundaries), [tech.selfContainedServer](../local/tech/delivery.md#selfcontainedserver)
+
+Subject: `regions.worldwide_admin2`
+
+Kind: Direct — extends admin-2 presence and Stage-3 Here boundaries globally and recalibrates US/Canada with the same rule
+
+### Decided
+
+1. **Uniform admin-2 listing rule (Rule C, `countyFloorRevisit`).** Across all countries worldwide (including recalibrating US counties and Canadian census divisions), a species is listed in an admin-2 unit when: (a) it clears the `1 in 1,000,000` share bar (`measure`), (b) its parent admin-1 unit lists it, (c) it has at least `5` records in the unit, (d) it was recorded in at least `2` distinct calendar years (`first_year < last_year` or `max_month_years >= 2`), and (e) its most recent record is within the 10-year sliding window anchored to the GBIF download's year (`last_year >= downloadYear - 10`, e.g., `>= 2016` for the 2026 download).
+2. **Sparse-unit floor.** Admin-2 units with fewer than `100` total records are omitted from the admin-2 catalog so readers are not offered nearly unbirded districts with a handful of checklists.
+3. **Indexed on-demand presence loading.** `data/world-admin2-index.tsv` records `(level2gid, level1gid, name)` so server startup registers all worldwide admin-2 units in one read without opening thousands of gzip files; per-admin-1 `.tsv.gz` presence tables load lazily on demand into the bounded LRU cache (`admin2CacheMax = 8`), reusing `data/county-presence/` for US/Canada without duplication.
+4. **Openly licensed global ADM2 boundaries.** Outside `USA` and `CAN` (which keep U.S. Census Bureau and Statistics Canada), Stage-3 `Here` boundaries derive from **geoBoundaries CGAZ ADM2 release 6.0.0** (CC BY 4.0, pinned by SHA-256 in `river/requirements/imported/geoboundaries.org/cgaz-adm2/PROVENANCE.md`), assigned to parent GADM `level1gid` via spatial lookup against `data/world-admin1-boundaries/` and matched to GADM `level2gid` by normalized name, emitted as compressed `<= 200 KB` per-admin-1 packs.
+
+### Why
+
+Empirical calibration on the 35.6M-row worldwide admin-2 GBIF download (`10.15468/dl.v7xsp2`) showed that the old all-time `n >= 5` floor admitted single-year chaseable mega-vagrants (e.g., Brooklyn's 2021 Gray-breasted Martin, 2024 Rufous Hummingbird, and 2007 Western Reef-Heron) as well as decades-old historical records (e.g., Brooklyn's 1946–1952 Bewick's Wren and 1938–2000 Barred Owl). Requiring `>= 2` distinct years and a 10-year sliding recency window cleanly removes both while preserving regular species across high- and low-effort regions worldwide.
+
+
 
 
 

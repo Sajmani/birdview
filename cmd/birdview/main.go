@@ -222,13 +222,14 @@ type server struct {
 	regions *region.Catalog
 	// boundariesData, subBoundaryFS, and subBoundaryDir hold the active Stage-1
 	// and Stage-2 Here boundary assets.
-	boundariesData []byte
-	rangeMap       *rangeMapBase
-	placeMapData   []byte
-	placeMapURL    string
-	subBoundaryFS  fs.FS
-	subBoundaryDir string
-	world          bool
+	boundariesData         []byte
+	rangeMap               *rangeMapBase
+	placeMapData           []byte
+	placeMapURL            string
+	subBoundaryFS          fs.FS
+	subBoundaryDir         string
+	worldAdmin2BoundaryDir string
+	world                  bool
 	// ds is what the home page draws: every species except the exotics
 	// (product.escapedBirdsListed). all is the whole dataset, for the detail pages and the lists
 	// that must name every bird.
@@ -674,6 +675,7 @@ func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) 
 	// with a bounded LRU cache so existing county URLs and 3-stage Here keep
 	// working without loading every county eagerly (decisions.worldwideAdmin2OnDemand).
 	if world {
+		s.worldAdmin2BoundaryDir = findWorldAdmin2BoundaryDir("")
 		if a2Dir := findCountyPresenceDir(""); a2Dir != "" {
 			a2, err := newAdmin2Store(a2Dir)
 			if err != nil {
@@ -2049,9 +2051,12 @@ func (s *server) boundaries(w http.ResponseWriter, r *http.Request) {
 		if ok && state != "" && !strings.Contains(state, "/") {
 			gzBytes, err := fs.ReadFile(s.subBoundaryFS, s.subBoundaryDir+"/"+state+".json.gz")
 			if err != nil && s.world {
-				// Stage 3 under -world: US state and Canadian province county boundaries
-				// (decisions.worldwideAdmin2OnDemand).
+				// Stage 3 under -world: US/Canada county boundaries, then worldwide
+				// geoBoundaries ADM2 packs (decisions.worldwideAdmin2Rollout).
 				gzBytes, err = fs.ReadFile(data.CountyBoundaries, "county-boundaries/"+state+".json.gz")
+				if err != nil && s.worldAdmin2BoundaryDir != "" {
+					gzBytes, err = os.ReadFile(filepath.Join(s.worldAdmin2BoundaryDir, state+".json.gz"))
+				}
 			}
 			if err == nil {
 				gr, err := gzip.NewReader(bytes.NewReader(gzBytes))

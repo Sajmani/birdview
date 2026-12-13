@@ -139,11 +139,10 @@
         return loadCounties(hit.region).then(function (children) {
           var next = children && lookupLandObj(children, lat, lon);
           if (!next) return hit.region;
-          // Stage 3 under -world: when Stage 2 resolves a US state or Canadian
-          // province, drill into its county boundaries locally (decisions.worldwideAdmin2OnDemand).
-          if (next.region !== hit.region &&
-              (next.region.indexOf("USA.") === 0 || next.region.indexOf("CAN.") === 0) &&
-              next.region.split(".").length === 2) {
+          // Stage 3 under -world: when Stage 2 resolves an admin-1 unit
+          // (e.g. USA.33_1, GBR.1_1, BRA.25_1), drill into its admin-2
+          // boundary pack locally when available (decisions.worldwideAdmin2Rollout).
+          if (next.region !== hit.region && next.region.indexOf(".") > 0 && next.region.split(".").length === 2) {
             return loadCounties(next.region).then(function (counties) {
               return (counties && lookupLand(counties, lat, lon)) || next.region;
             });

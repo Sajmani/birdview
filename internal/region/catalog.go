@@ -28,11 +28,12 @@ import (
 // catalog on the instance avoids shared mutable package state across tests and
 // North America vs -world servers.
 type Catalog struct {
-	all     map[string]Region
-	bySlug  map[string]Region
-	retired map[string]Region
-	zones   []string
-	world   bool
+	all      map[string]Region
+	bySlug   map[string]Region
+	retired  map[string]Region
+	children map[string][]Region // lazy parent -> sorted children index; cleared on mutation
+	zones    []string
+	world    bool
 }
 
 // IsWorld reports whether this catalog is a loaded worldwide Country -> Admin-1 catalog.
@@ -100,29 +101,51 @@ func (c *Catalog) LandIDs() []string {
 // units under countries worldwide, or EEZ/High Seas parts under IHO sea areas),
 // sorted by name then ID.
 func (c *Catalog) ChildrenOf(parent string) []Region {
-	var out []Region
-	for _, r := range c.all {
-		if (r.Kind == County || r.Kind == Admin1 || r.Kind == SeaSub) && r.Parent == parent {
-			out = append(out, r)
+	if c.children == nil {
+		idx := make(map[string][]Region)
+		for _, r := range c.all {
+			if (r.Kind == County || r.Kind == Admin1 || r.Kind == SeaSub) && r.Parent != "" {
+				idx[r.Parent] = append(idx[r.Parent], r)
+			}
 		}
+		for p, list := range idx {
+			sort.Slice(list, func(i, j int) bool {
+				if list[i].Name != list[j].Name {
+					return list[i].Name < list[j].Name
+				}
+				return list[i].ID < list[j].ID
+			})
+			idx[p] = list
+		}
+		c.children = idx
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].ID < out[j].ID
-	})
-	return out
+	list := c.children[parent]
+	if len(list) == 0 {
+		return nil
+	}
+	return append([]Region(nil), list...)
 }
 
 // Label is how a page names the region: a county with its state's postal code
-// ("Kings, NY"), an admin-1 subdivision with its country ("São Paulo, Brazil"),
-// or the region's own name for countries, states, islands, and seas.
+// ("Kings, NY"), a non-US/CA admin-2 with its admin-1 and country ("Oxfordshire,
+// England, United Kingdom"), an admin-1 subdivision with its country ("São Paulo,
+// Brazil"), or the region's own name for countries, states, islands, and seas.
 func (c *Catalog) Label(r Region) string {
 	switch r.Kind {
 	case County:
-		if p, ok := c.all[r.Parent]; ok && p.Code != "" {
-			return r.Name + ", " + p.Code
+		if p, ok := c.all[r.Parent]; ok {
+			if p.Code != "" {
+				return r.Name + ", " + p.Code
+			}
+			if p.Name != "" && !strings.EqualFold(r.Name, p.Name) {
+				if gp, ok := c.all[p.Parent]; ok && gp.Name != "" && !strings.EqualFold(p.Name, gp.Name) {
+					return r.Name + ", " + p.Name + ", " + gp.Name
+				}
+				return r.Name + ", " + p.Name
+			}
+			if gp, ok := c.all[p.Parent]; ok && gp.Name != "" {
+				return r.Name + ", " + gp.Name
+			}
 		}
 	case Admin1:
 		if p, ok := c.all[r.Parent]; ok && p.Name != "" && !strings.EqualFold(r.Name, p.Name) {
@@ -185,6 +208,7 @@ func (c *Catalog) AddSubdivision(id, name, parent string, kind Kind) error {
 	r := Region{ID: id, Name: name, Kind: kind, Parent: parent}
 	c.all[id] = r
 	c.bySlug[r.Slug()] = r
+	c.children = nil
 	return nil
 }
 

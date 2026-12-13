@@ -60,13 +60,23 @@ type admin2Store struct {
 	cache map[string]*list.Element // admin-1 ID -> element in order
 }
 
-// newAdmin2Store scans only the #region header comments of every *.tsv.gz file
-// in dir (never decompressing the species rows at startup) and returns a store
-// ready to register those subdivisions and load their presence on demand.
-// Returns (nil, nil) if dir does not exist or contains no *.tsv.gz files.
+// newAdmin2Store registers worldwide level-2 subdivisions at startup and loads
+// each admin-1 unit's gzipped presence table lazily on demand into a bounded
+// LRU cache (decisions.worldwideAdmin2OnDemand, decisions.worldwideAdmin2Rollout).
+//
+// When a sibling world-admin2-index.tsv exists alongside dir (e.g. data/county-presence
+// + data/world-admin2-index.tsv + data/world-admin2-presence), startup reads
+// that single index file instead of opening thousands of gzip files. Otherwise
+// it scans the #region headers of every *.tsv.gz file in dir.
 func newAdmin2Store(dir string) (*admin2Store, error) {
 	if dir == "" {
 		return nil, nil
+	}
+	parentDir := filepath.Dir(dir)
+	indexPath := filepath.Join(parentDir, "world-admin2-index.tsv")
+	worldDir := filepath.Join(parentDir, "world-admin2-presence")
+	if st, err := loadAdmin2StoreFromIndex(indexPath, dir, worldDir); err == nil && st != nil {
+		return st, nil
 	}
 	paths, err := filepath.Glob(filepath.Join(dir, "*.tsv.gz"))
 	if err != nil || len(paths) == 0 {
@@ -93,6 +103,49 @@ func newAdmin2Store(dir string) (*admin2Store, error) {
 			st.stateOf[m.id] = parent
 			st.meta = append(st.meta, m)
 		}
+	}
+	if len(st.meta) == 0 {
+		return nil, nil
+	}
+	sort.Slice(st.meta, func(i, j int) bool { return st.meta[i].id < st.meta[j].id })
+	return st, nil
+}
+
+func loadAdmin2StoreFromIndex(indexPath, countyDir, worldDir string) (*admin2Store, error) {
+	f, err := os.Open(indexPath)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st := &admin2Store{
+		files:   map[string]string{},
+		stateOf: map[string]string{},
+		order:   list.New(),
+		cache:   map[string]*list.Element{},
+	}
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fs := strings.Split(line, "\t")
+		if len(fs) < 3 {
+			continue
+		}
+		gid2, gid1, name := fs[0], fs[1], fs[2]
+		if _, ok := st.files[gid1]; !ok {
+			if strings.HasPrefix(gid1, "USA.") || strings.HasPrefix(gid1, "CAN.") {
+				st.files[gid1] = filepath.Join(countyDir, gid1+".tsv.gz")
+			} else {
+				st.files[gid1] = filepath.Join(worldDir, gid1+".tsv.gz")
+			}
+		}
+		st.stateOf[gid2] = gid1
+		st.meta = append(st.meta, admin2Meta{id: gid2, name: name, parent: gid1})
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
 	}
 	if len(st.meta) == 0 {
 		return nil, nil
@@ -290,6 +343,22 @@ func findCountyPresenceDir(dataPath string) string {
 	candidates = append(candidates, filepath.Join("data", "county-presence"), filepath.Join("..", "..", "data", "county-presence"), "/data/county-presence")
 	for _, dir := range candidates {
 		if matches, _ := filepath.Glob(filepath.Join(dir, "*.tsv.gz")); len(matches) > 0 {
+			return dir
+		}
+	}
+	return ""
+}
+
+// findWorldAdmin2BoundaryDir locates the directory of Stage-3 non-US/CA
+// geoBoundaries ADM2 packs (decisions.worldwideAdmin2Rollout).
+func findWorldAdmin2BoundaryDir(dataPath string) string {
+	candidates := []string{}
+	if dataPath != "" {
+		candidates = append(candidates, filepath.Join(filepath.Dir(dataPath), "world-admin2-boundaries"))
+	}
+	candidates = append(candidates, filepath.Join("data", "world-admin2-boundaries"), filepath.Join("..", "..", "data", "world-admin2-boundaries"), "/data/world-admin2-boundaries")
+	for _, dir := range candidates {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
 			return dir
 		}
 	}

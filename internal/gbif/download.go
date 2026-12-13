@@ -167,8 +167,12 @@ func (c DownloadClient) Fetch(ctx context.Context, key string, w io.Writer) (str
 		return "", fmt.Errorf("fetching %s: HTTP %d", key, resp.StatusCode)
 	}
 	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(w, h), resp.Body); err != nil {
+	n, err := io.Copy(io.MultiWriter(w, h), resp.Body)
+	if err != nil {
 		return "", err
+	}
+	if resp.ContentLength > 0 && n != resp.ContentLength {
+		return "", fmt.Errorf("fetching %s: truncated (%d of %d bytes)", key, n, resp.ContentLength)
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }

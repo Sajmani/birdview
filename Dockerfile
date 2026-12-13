@@ -93,7 +93,10 @@ COPY --from=ingest  /out/counties.gob.gz     /data/counties.gob.gz
 # decisions.worldwideAdmin2OnDemand).
 COPY --from=ingest  /out/world.json          /data/world.json
 COPY --from=ingest  /out/world-admin1.gob.gz /data/world-admin1.gob.gz
-COPY --from=ingest  /src/data/county-presence /data/county-presence
+COPY --from=ingest  /src/data/county-presence         /data/county-presence
+COPY --from=ingest  /src/data/world-admin2-index.tsv  /data/world-admin2-index.tsv
+COPY --from=ingest  /src/data/world-admin2-presence   /data/world-admin2-presence
+COPY --from=ingest  /src/data/world-admin2-boundaries /data/world-admin2-boundaries
 
 EXPOSE 8080
 

@@ -81,7 +81,18 @@ func main() {
 	worldCatalog := flag.String("world-catalog", "data/world-regions.tsv", "with -world: path to the worldwide region catalog")
 	worldOut := flag.String("world-out", "data/world-region-boundaries.json", "with -world: Stage-1 country boundary file")
 	worldAdmin1Dir := flag.String("world-admin1-dir", "data/world-admin1-boundaries", "with -world: directory for per-country Stage-2 admin-1 files")
+	worldAdmin2 := flag.Bool("world-admin2", false, "generate worldwide Stage-3 admin-2 boundary packs outside US/CA from geoBoundaries CGAZ ADM2")
+	gbArchive := flag.String("geoboundaries", "fetched/geoboundaries/geoBoundariesCGAZ_ADM2.zip", "with -world-admin2: path to hash-pinned geoBoundariesCGAZ_ADM2.zip")
+	admin2Index := flag.String("admin2-index", "data/world-admin2-index.tsv", "with -world-admin2: path to data/world-admin2-index.tsv")
+	worldAdmin2Dir := flag.String("world-admin2-dir", "data/world-admin2-boundaries", "with -world-admin2: output directory for per-admin1 Stage-3 packs")
 	flag.Parse()
+
+	if *worldAdmin2 {
+		if err := runWorldAdmin2(*gbArchive, *admin2Index, *worldAdmin1Dir, *worldAdmin2Dir, int32(*tolerance)); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	if *world {
 		if err := runWorld(*admin0, *archive, *worldCatalog, *worldOut, *worldAdmin1Dir); err != nil {

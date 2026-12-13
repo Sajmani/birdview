@@ -106,15 +106,16 @@ flowchart LR
     region ·
     date window ·`"]
     DL["`GBIF SQL download
-    *world-regions.sql and county downloads; recorded in data/gbif-downloads.tsv, kept in fetched/*
+    *world-regions.sql, world-admin2.sql, and county downloads; recorded in data/gbif-downloads.tsv, kept in fetched/*
     ─────────────
     datasetkey · *which source*
-    level0gid · *under -world-download: the country*
-    level1gid · *under -world-download: admin-1 subdivision*
-    level2gid · *under -counties: the county*
+    level0gid · *under -world-download / -world-admin2: the country*
+    level1gid · *under -world-download / -world-admin2: admin-1 subdivision*
+    level2gid · *under -counties / -world-admin2: admin-2 unit*
     month ·
     v_scientificname · *the name as published*
-    n · *records*`"]
+    n · *records*
+    years, first_year, last_year · *under -world-admin2: 10-year multi-year Rule C*`"]
     OFFDL["`GBIF SQL download: offshore cells
     *offshore-cells.sql (NA) and world-offshore.sql (global); kept in fetched/*
     ─────────────
@@ -518,8 +519,11 @@ the U.S. Census Bureau and Statistics Canada) used for Here's second-stage looku
 and with `-world` writes `data/world-region-boundaries.json` (country and territory outlines from
 Natural Earth 1:10m Admin 0 countries and Admin 1 states/provinces) and
 `data/world-admin1-boundaries/<country>.json.gz` (per-country admin-1 outlines from Natural Earth
-1:10m Admin 1 states/provinces) used for Here's two-stage worldwide lookup under `-world`.
-The server embeds and serves them directly; nothing in the dataset depends on them.
+1:10m Admin 1 states/provinces) used for Here's Stage-1/Stage-2 worldwide lookup under `-world`;
+and with `-world-admin2` writes `data/world-admin2-boundaries/<admin1>.json.gz` (per-admin-1
+subdivision outlines outside US/Canada from geoBoundaries CGAZ ADM2 release 6.0.0, CC BY 4.0) used
+for Here's Stage-3 worldwide lookup under `-world`.
+The server embeds or serves them directly; nothing in the dataset depends on them.
 
 ## Where to go next
 

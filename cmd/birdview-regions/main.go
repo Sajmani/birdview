@@ -125,21 +125,26 @@ func main() {
 			"resumable cache of the raw land facets; delete to refetch")
 		counties = flag.String("counties", "",
 			"build one state's county table from this recorded GBIF download, instead of querying GBIF")
-		state           = flag.String("state", "USA.33_1", "with -counties: the state's GADM code, or all for every state the download covers")
-		countyOut       = flag.String("county-out", filepath.Join("data", "county-presence"), "with -counties: the directory each <state>.tsv.gz is written to")
-		worldCatalog    = flag.Bool("world-catalog", false, "generate data/world-regions.tsv from GBIF's GADM API and Natural Earth admin-0 zones")
-		neAdmin0        = flag.String("ne-admin0", "", "optional local path to hash-checked ne_10m_admin_0_countries.zip")
-		worldCatalogOut = flag.String("world-catalog-out", "data/world-regions.tsv", "where -world-catalog writes the catalog")
-		worldDownload   = flag.String("world-download", "", "build global country and admin-1 presence tables from a world-regions.sql download zip")
-		worldOut        = flag.String("world-out", "data/world-country-presence.tsv.gz", "with -world-download: output country presence file")
-		worldAdmin1Out  = flag.String("world-admin1-out", filepath.Join("data", "world-admin1-presence"), "with -world-download: directory of per-country <country>.tsv.gz files")
-		seas            = flag.Bool("seas", false, "build global Marine Regions sea catalog and presence tables from Intersect_EEZ_IHO_v5 + world-offshore.sql")
-		mrZip           = flag.String("mr-zip", filepath.Join("fetched", "marine-regions", "Intersect_EEZ_IHO_v5_20241010.zip"), "with -seas: path to hash-pinned Intersect_EEZ_IHO_v5_20241010.zip")
-		neDir           = flag.String("ne-dir", filepath.Join("fetched", "natural-earth"), "with -seas: directory containing hash-pinned ne_10m_land.zip and ne_10m_minor_islands.zip")
-		seasDownload    = flag.String("seas-download", filepath.Join("fetched", "gbif", "0027754-261118162104854.zip"), "with -seas: path to world-offshore.sql GBIF download zip")
-		seasCatalogOut  = flag.String("seas-catalog-out", filepath.Join("data", "world-seas.tsv"), "with -seas: output sea catalog file")
-		seasOut         = flag.String("seas-out", filepath.Join("data", "world-sea-presence.tsv.gz"), "with -seas: output top-level IHO sea presence file")
-		seaSubOut       = flag.String("seasub-out", filepath.Join("data", "world-seasub-presence.tsv.gz"), "with -seas: output EEZ/High Seas presence file")
+		state            = flag.String("state", "USA.33_1", "with -counties: the state's GADM code, or all for every state the download covers")
+		countyOut        = flag.String("county-out", filepath.Join("data", "county-presence"), "with -counties: the directory each <state>.tsv.gz is written to")
+		worldCatalog     = flag.Bool("world-catalog", false, "generate data/world-regions.tsv from GBIF's GADM API and Natural Earth admin-0 zones")
+		neAdmin0         = flag.String("ne-admin0", "", "optional local path to hash-checked ne_10m_admin_0_countries.zip")
+		worldCatalogOut  = flag.String("world-catalog-out", "data/world-regions.tsv", "where -world-catalog writes the catalog")
+		worldDownload    = flag.String("world-download", "", "build global country and admin-1 presence tables from a world-regions.sql download zip")
+		worldOut         = flag.String("world-out", "data/world-country-presence.tsv.gz", "with -world-download: output country presence file")
+		worldAdmin1Out   = flag.String("world-admin1-out", filepath.Join("data", "world-admin1-presence"), "with -world-download: directory of per-country <country>.tsv.gz files")
+		worldAdmin2      = flag.String("world-admin2", "", "build worldwide admin-2 presence tables (Rule C) from a world-admin2.sql download zip")
+		worldAdmin2Out   = flag.String("world-admin2-out", filepath.Join("data", "world-admin2-presence"), "with -world-admin2: directory of non-US/CA per-admin1 <admin1>.tsv.gz files")
+		worldAdmin2Index = flag.String("world-admin2-index", filepath.Join("data", "world-admin2-index.tsv"), "with -world-admin2: startup index file listing all admin-2 units")
+		worldAdmin2Names = flag.String("world-admin2-names", filepath.Join("fetched", "gadm-admin2-names.tsv"), "with -world-admin2: resumable cache of GADM level-2 names from GBIF")
+		worldAdmin2Year  = flag.Int("world-admin2-year", 0, "with -world-admin2: download year for 10-year recency window (0 = read from data/gbif-downloads.tsv)")
+		seas             = flag.Bool("seas", false, "build global Marine Regions sea catalog and presence tables from Intersect_EEZ_IHO_v5 + world-offshore.sql")
+		mrZip            = flag.String("mr-zip", filepath.Join("fetched", "marine-regions", "Intersect_EEZ_IHO_v5_20241010.zip"), "with -seas: path to hash-pinned Intersect_EEZ_IHO_v5_20241010.zip")
+		neDir            = flag.String("ne-dir", filepath.Join("fetched", "natural-earth"), "with -seas: directory containing hash-pinned ne_10m_land.zip and ne_10m_minor_islands.zip")
+		seasDownload     = flag.String("seas-download", filepath.Join("fetched", "gbif", "0027754-261118162104854.zip"), "with -seas: path to world-offshore.sql GBIF download zip")
+		seasCatalogOut   = flag.String("seas-catalog-out", filepath.Join("data", "world-seas.tsv"), "with -seas: output sea catalog file")
+		seasOut          = flag.String("seas-out", filepath.Join("data", "world-sea-presence.tsv.gz"), "with -seas: output top-level IHO sea presence file")
+		seaSubOut        = flag.String("seasub-out", filepath.Join("data", "world-seasub-presence.tsv.gz"), "with -seas: output EEZ/High Seas presence file")
 	)
 	flag.Parse()
 
@@ -161,6 +166,26 @@ func main() {
 
 	if *worldCatalog {
 		if err := generateWorldCatalog(context.Background(), *neAdmin0, *worldCatalogOut); err != nil {
+			log.Fatalf("birdview-regions: %v", err)
+		}
+		return
+	}
+	if *worldAdmin2 != "" {
+		dataOverride := false
+		flag.Visit(func(f *flag.Flag) {
+			if f.Name == "data" {
+				dataOverride = true
+			}
+		})
+		if !dataOverride {
+			*dataPath = "web/data/world.json"
+		}
+		ds, err := loadSpecies(*dataPath)
+		if err != nil {
+			log.Fatalf("birdview-regions: %v", err)
+		}
+		if err := processWorldAdmin2Download(context.Background(), *worldAdmin2, filepath.Join("data", "gbif-downloads.tsv"),
+			*worldAdmin2Year, ds, *worldAdmin1Out, *countyOut, *worldAdmin2Out, *worldAdmin2Index, *worldAdmin2Names); err != nil {
 			log.Fatalf("birdview-regions: %v", err)
 		}
 		return

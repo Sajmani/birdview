@@ -51,7 +51,6 @@ var testOracles = map[string]bool{
 	"birdview/internal/palette.(Swatch).ContrastWith":  true,
 	"birdview/internal/palette.DeltaE76":               true,
 	"birdview/internal/palette.AlternatesLightAndDark": true,
-	"birdview/internal/boundary.(*File).Lookup":        true,
 	"birdview/internal/dataset.(*Species).AllMetrics":  true,
 	"birdview/internal/dataset.(*Undrawn).Measured":    true,
 }
