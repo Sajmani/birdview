@@ -273,7 +273,10 @@
         </button>
         <span class="ov-stats">Length {{.Length}} &middot; Wingspan {{.Wing}} &middot; Mass {{.Mass}}</span>
         <a class="ov-detail" href="{{.DetailURL}}">Details</a>
-        <a class="btn ov-zero"{{if not .Zero}} hidden{{end}} href="{{if .Zero}}{{.Zero}}{{else}}#{{end}}" rel="nofollow" title="Reset {{.Name}} drag" aria-label="Reset {{.Name}} drag">&times;</a>
+        <span class="ov-actions">
+          <a class="btn ov-zero"{{if not .Zero}} hidden{{end}} href="{{if .Zero}}{{.Zero}}{{else}}#{{end}}" rel="nofollow" title="Reset {{.Name}} drag" aria-label="Reset {{.Name}} drag">&times;</a>
+          {{if .EBirdURL}}<a class="ebird" href="{{.EBirdURL}}" rel="noopener noreferrer" title="{{.Name}} on eBird" aria-label="{{.Name}} on eBird">eBird</a>{{end}}
+        </span>
       </div>{{end}}
     </div>
   </div>

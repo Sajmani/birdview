@@ -6364,6 +6364,34 @@ Kind: Direct — extends admin-2 presence and Stage-3 Here boundaries globally a
 
 Empirical calibration on the 35.6M-row worldwide admin-2 GBIF download (`10.15468/dl.v7xsp2`) showed that the old all-time `n >= 5` floor admitted single-year chaseable mega-vagrants (e.g., Brooklyn's 2021 Gray-breasted Martin, 2024 Rufous Hummingbird, and 2007 Western Reef-Heron) as well as decades-old historical records (e.g., Brooklyn's 1946–1952 Bewick's Wren and 1938–2000 Barred Owl). Requiring `>= 2` distinct years and a 10-year sliding recency window cleanly removes both while preserving regular species across high- and low-effort regions worldwide.
 
+---
+
+## overlayLegendEbirdLinks
+
+**Every mini-tile row in Overlay mode carries an eBird link at its right end**
+
+Date: 2026-12-13
+
+Decided by: Sameer ([#66](https://github.com/Sajmani/birdview/issues/66))
+
+Status: accepted
+
+Affects: [overlayMode](#overlaymode), [product.ebirdLink](../local/product/presentation.md#ebirdlink)
+
+Subject: `presentation.overlay_legend`
+
+Kind: Direct — extends [product.ebirdLink](../local/product/presentation.md#ebirdlink) to Overlay mode's legend rows (`.ov-row`)
+
+### Decided
+
+1. **eBird link at the right end of each Overlay legend row.** Each `.ov-row` mini-tile in `.ov-legend` carries `<a class="ebird" href="https://ebird.org/species/<code>" rel="noopener noreferrer" title="<Name> on eBird" aria-label="<Name> on eBird">eBird</a>` whenever the species has an eBird code, matching [product.ebirdLink](../local/product/presentation.md#ebirdlink) on regular tiles (words, never a logo; omitted if a species has no code).
+2. **Right-aligned trailing actions.** The eBird link sits at the right end of the row inside a trailing `.ov-actions` flex group (after the optional per-bird `×` drag-reset button `.ov-zero`, with `margin-left: auto`), so the eBird link stays anchored at the right edge whether or not the bird has been dragged and wraps cleanly on a 360px phone.
+
+### Why
+
+Overlay mode hides the regular tile grid, leaving readers in Overlay mode with only `Details` and no direct one-click link to a bird's eBird photos, sounds, and range map ([#66](https://github.com/Sajmani/birdview/issues/66)). Keeping `×` before `eBird` inside a right-aligned action group prevents the eBird link from shifting when a bird is dragged.
+
+
 
 
 
