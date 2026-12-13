@@ -1344,10 +1344,24 @@ func nextList(names []string) string {
 }
 
 func (s *server) regionNames(sel map[string]bool) []string {
+	if len(sel) == 0 {
+		return nil
+	}
 	cat := s.regions
+	// Only descend into ancestors that actually hold a selected region,
+	// avoiding a full 32,000-node catalog walk on every request.
+	hasDesc := map[string]bool{}
+	for id := range sel {
+		for _, anc := range cat.Ancestors(id) {
+			hasDesc[anc] = true
+		}
+	}
 	var out []string
 	var visit func(parentID string)
 	visit = func(parentID string) {
+		if !hasDesc[parentID] {
+			return
+		}
 		for _, c := range cat.ChildrenOf(parentID) {
 			if sel[c.ID] {
 				out = append(out, cat.Label(c))

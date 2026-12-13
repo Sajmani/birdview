@@ -20,6 +20,7 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // Catalog holds a complete set of filterable places — either the North American
@@ -28,12 +29,27 @@ import (
 // catalog on the instance avoids shared mutable package state across tests and
 // North America vs -world servers.
 type Catalog struct {
-	all      map[string]Region
-	bySlug   map[string]Region
-	retired  map[string]Region
-	children map[string][]Region // lazy parent -> sorted children index; cleared on mutation
-	zones    []string
-	world    bool
+	mu        sync.RWMutex
+	all       map[string]Region
+	bySlug    map[string]Region
+	retired   map[string]Region
+	children  map[string][]Region // lazy parent -> sorted children index; cleared on mutation
+	byZone    map[string][]Region // lazy zone -> sorted top-level regions; cleared on mutation
+	landIDs   []string            // lazy sorted top-level land IDs; cleared on mutation
+	topLen    int                 // lazy top-level region count; cleared on mutation
+	topLenSet bool
+	zones     []string
+	world     bool
+}
+
+func (c *Catalog) invalidateCache() {
+	c.mu.Lock()
+	c.children = nil
+	c.byZone = nil
+	c.landIDs = nil
+	c.topLen = 0
+	c.topLenSet = false
+	c.mu.Unlock()
 }
 
 // IsWorld reports whether this catalog is a loaded worldwide Country -> Admin-1 catalog.
@@ -64,36 +80,87 @@ func (c *Catalog) Retired(v string) (Region, bool) {
 // Len is how many top-level regions "every region" means: countries, states,
 // territories, and seas, excluding counties, admin-1, and EEZ/High Seas subdivisions inside them.
 func (c *Catalog) Len() int {
-	n := 0
-	for _, r := range c.all {
-		if r.Kind != County && r.Kind != Admin1 && r.Kind != SeaSub {
-			n++
-		}
+	c.mu.RLock()
+	if c.topLenSet {
+		n := c.topLen
+		c.mu.RUnlock()
+		return n
 	}
-	return n
+	c.mu.RUnlock()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.topLenSet {
+		n := 0
+		for _, r := range c.all {
+			if r.Kind != County && r.Kind != Admin1 && r.Kind != SeaSub {
+				n++
+			}
+		}
+		c.topLen = n
+		c.topLenSet = true
+	}
+	return c.topLen
 }
 
 // InZone lists the top-level regions of one zone, sorted by name.
 func (c *Catalog) InZone(zone string) []Region {
-	var out []Region
-	for _, r := range c.all {
-		if r.zone == zone {
-			out = append(out, r)
+	c.mu.RLock()
+	if c.byZone != nil {
+		list := c.byZone[zone]
+		c.mu.RUnlock()
+		if len(list) == 0 {
+			return nil
 		}
+		return append([]Region(nil), list...)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
+	c.mu.RUnlock()
+
+	c.mu.Lock()
+	if c.byZone == nil {
+		idx := make(map[string][]Region, len(c.zones))
+		for _, r := range c.all {
+			if r.zone != "" {
+				idx[r.zone] = append(idx[r.zone], r)
+			}
+		}
+		for z, list := range idx {
+			sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+			idx[z] = list
+		}
+		c.byZone = idx
+	}
+	list := c.byZone[zone]
+	c.mu.Unlock()
+	if len(list) == 0 {
+		return nil
+	}
+	return append([]Region(nil), list...)
 }
 
 // LandIDs lists every top-level land region ID, sorted.
 func (c *Catalog) LandIDs() []string {
-	var out []string
-	for id, r := range c.all {
-		if r.Kind == Land {
-			out = append(out, id)
-		}
+	c.mu.RLock()
+	if c.landIDs != nil {
+		out := append([]string(nil), c.landIDs...)
+		c.mu.RUnlock()
+		return out
 	}
-	sort.Strings(out)
+	c.mu.RUnlock()
+
+	c.mu.Lock()
+	if c.landIDs == nil {
+		var out []string
+		for id, r := range c.all {
+			if r.Kind == Land {
+				out = append(out, id)
+			}
+		}
+		sort.Strings(out)
+		c.landIDs = out
+	}
+	out := append([]string(nil), c.landIDs...)
+	c.mu.Unlock()
 	return out
 }
 
@@ -101,6 +168,18 @@ func (c *Catalog) LandIDs() []string {
 // units under countries worldwide, or EEZ/High Seas parts under IHO sea areas),
 // sorted by name then ID.
 func (c *Catalog) ChildrenOf(parent string) []Region {
+	c.mu.RLock()
+	if c.children != nil {
+		list := c.children[parent]
+		c.mu.RUnlock()
+		if len(list) == 0 {
+			return nil
+		}
+		return append([]Region(nil), list...)
+	}
+	c.mu.RUnlock()
+
+	c.mu.Lock()
 	if c.children == nil {
 		idx := make(map[string][]Region)
 		for _, r := range c.all {
@@ -120,6 +199,7 @@ func (c *Catalog) ChildrenOf(parent string) []Region {
 		c.children = idx
 	}
 	list := c.children[parent]
+	c.mu.Unlock()
 	if len(list) == 0 {
 		return nil
 	}
@@ -208,7 +288,7 @@ func (c *Catalog) AddSubdivision(id, name, parent string, kind Kind) error {
 	r := Region{ID: id, Name: name, Kind: kind, Parent: parent}
 	c.all[id] = r
 	c.bySlug[r.Slug()] = r
-	c.children = nil
+	c.invalidateCache()
 	return nil
 }
 
@@ -290,6 +370,7 @@ func LoadWorld(r io.Reader) (*Catalog, error) {
 			}
 			c.all[id] = rg
 			c.bySlug[rg.Slug()] = rg
+			c.invalidateCache()
 		case "S":
 			if len(f) < 5 {
 				return nil, fmt.Errorf("world catalog line %d: S needs 5+ columns, got %d", line, len(f))
@@ -314,6 +395,7 @@ func LoadWorld(r io.Reader) (*Catalog, error) {
 			}
 			c.all[id] = rg
 			c.bySlug[rg.Slug()] = rg
+			c.invalidateCache()
 		default:
 			return nil, fmt.Errorf("world catalog line %d: unknown record kind %q", line, f[0])
 		}
@@ -389,6 +471,7 @@ func (c *Catalog) LoadWorldSeas(r io.Reader) error {
 			}
 			c.all[id] = rg
 			c.bySlug[rg.Slug()] = rg
+			c.invalidateCache()
 		case "E":
 			if len(f) < 4 {
 				return fmt.Errorf("world seas line %d: E needs 4 columns, got %d", line, len(f))
