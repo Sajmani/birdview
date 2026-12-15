@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"html/template"
 	"math"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"slices"
@@ -276,9 +277,11 @@ type nextData struct {
 	HereScript    template.JS
 	OverlayScript template.JS
 	// ResetURL returns every setting to its default and keeps the pins;
-	// ClearPinsURL drops the pins and keeps every setting, empty when
-	// nothing is pinned.
+	// RandomURL jumps to the detail page of a random bird matching the current
+	// filter settings (empty when none match); ClearPinsURL drops the pins
+	// and keeps every setting, empty when nothing is pinned.
 	ResetURL     template.URL
+	RandomURL    template.URL
 	ClearPinsURL template.URL
 
 	// included are the pinned birds.
@@ -519,6 +522,10 @@ func (s *server) next(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, string(nextURL(q)), http.StatusSeeOther)
 		return
 	}
+	if q.Has("random") {
+		http.Redirect(w, r, s.nextRandomBird(r), http.StatusSeeOther)
+		return
+	}
 	if r.URL.RawQuery != "" {
 		release := s.gate.acquire(isLargeNextView(q))
 		if release == nil {
@@ -531,6 +538,23 @@ func (s *server) next(w http.ResponseWriter, r *http.Request) {
 		defer release()
 	}
 	s.render(w, "next.html", s.nextPage(r))
+}
+
+// nextRandomBird picks a random species matching the current filter settings
+// and returns its detail page URL (carrying units and names), or returns the
+// home page URL without random when no species matches
+// (decisions.randomMatchingBirdButton).
+func (s *server) nextRandomBird(r *http.Request) string {
+	q := r.URL.Query()
+	opt := s.nextOptions(r)
+	matched, _ := s.filterSpecies(opt)
+	if len(matched) == 0 {
+		nq := cloneValues(q)
+		nq.Del("random")
+		return string(nextURL(nq))
+	}
+	sp := matched[rand.IntN(len(matched))]
+	return string(nextDetailLink(q, sp.ID))
 }
 
 // canonicalPins rewrites, in place, any pin= value that is one of a species'
@@ -959,6 +983,11 @@ func (s *server) nextPage(r *http.Request) nextData {
 		}
 	}
 	page.ResetURL = nextURL(keep)
+	if len(matched) > 0 {
+		rq := cloneValues(q)
+		rq.Set("random", "1")
+		page.RandomURL = nextURL(rq)
+	}
 	pinSlot := make(map[string]int, len(keep["pin"]))
 	for i, id := range keep["pin"] {
 		pinSlot[id] = i

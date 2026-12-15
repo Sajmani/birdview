@@ -331,9 +331,11 @@ func (s *server) revalidated(h http.Handler) http.Handler {
 		// -dev mode has no fingerprint to trust, and /now answers from the
 		// clock: neither may be stored, and neither gets a validator that
 		// would let a stale answer be confirmed (decisions.hereAndNowCaching).
-		// The home page's month=now redirects by the clock as well (product.nextView).
+		// The home page's month=now and random=1 redirect from the clock or
+		// randomly, so neither may be stored or revalidated
+		// (product.nextView, decisions.randomMatchingBirdButton).
 		if s.build == "" || r.URL.Path == "/now" ||
-			(r.URL.Path == "/" && slices.Contains(r.URL.Query()["month"], "now")) {
+			(r.URL.Path == "/" && (slices.Contains(r.URL.Query()["month"], "now") || r.URL.Query().Has("random"))) {
 			w.Header().Set("Cache-Control", "no-store")
 			h.ServeHTTP(w, r)
 			return

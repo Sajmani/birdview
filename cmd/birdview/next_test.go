@@ -2785,6 +2785,108 @@ func TestOrderByTaxonomy(t *testing.T) {
 	}
 }
 
+// TestNextRandomButton asserts app.randomButtonJumpsToMatchingBird: the green
+// Random button sits after Reset in the count row, jumps via 303 (no-store,
+// no ETag) to the detail page of a random bird matching the current filter
+// settings (carrying units and names), and disables cleanly when 0 birds match.
+//
+// Verifies: app.randomButtonJumpsToMatchingBird
+func TestNextRandomButton(t *testing.T) {
+	s := newTestServer(t)
+	body := mustGet(t, s, "/")
+	resetIdx := strings.Index(body, `>Reset</a>`)
+	randIdx := strings.Index(body, `<a class="random" href="/?random=1" rel="nofollow"`)
+	if resetIdx < 0 || randIdx < 0 || randIdx < resetIdx {
+		t.Fatalf("Random link after Reset missing or misordered: resetIdx=%d randIdx=%d", resetIdx, randIdx)
+	}
+	if !strings.Contains(body[randIdx:], `>Random</a>`) {
+		t.Fatalf("Random link missing label: %q", body[randIdx:min(len(body), randIdx+200)])
+	}
+
+	// Filtered home page preserves filters, units, and names in RandomURL.
+	fbody := mustGet(t, s, "/?family=Corvidae&units=metric&names=world")
+	if !strings.Contains(fbody, `href="/?family=Corvidae&amp;names=world&amp;random=1&amp;units=metric"`) {
+		t.Error("filtered Random link did not preserve family, names, and units")
+	}
+
+	// Requesting /?random=1 returns 303 See Other with Cache-Control: no-store and no ETag.
+	req := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w
+	}
+	w := req("/?family=Corvidae&units=metric&names=world&random=1")
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("GET random Corvidae = %d, want 303", w.Code)
+	}
+	if loc := w.Header().Get("Location"); loc != "/species/amecro?names=world&units=metric" {
+		t.Errorf("Location = %q, want /species/amecro?names=world&units=metric", loc)
+	}
+	if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", cc)
+	}
+	if et := w.Header().Get("ETag"); et != "" {
+		t.Errorf("ETag = %q, want empty on random redirect", et)
+	}
+
+	// Random respects filter settings (even when show=pinned and a non-matching bird is pinned).
+	wPin := req("/?family=Corvidae&show=pinned&pin=annhum&random=1")
+	if wPin.Code != http.StatusSeeOther || wPin.Header().Get("Location") != "/species/amecro" {
+		t.Errorf("show=pinned random = (%d, %q), want (303, /species/amecro)", wPin.Code, wPin.Header().Get("Location"))
+	}
+
+	// Text filter q= narrows the random pool.
+	wQ := req("/?q=robin&random=1")
+	if wQ.Code != http.StatusSeeOther || wQ.Header().Get("Location") != "/species/amerob" {
+		t.Errorf("q=robin random = (%d, %q), want (303, /species/amerob)", wQ.Code, wQ.Header().Get("Location"))
+	}
+
+	// Across repeated draws for California (annhum, amerob, blasti), only matching birds
+	// are returned and every matching bird is reachable.
+	wantCA := map[string]bool{"/species/annhum": true, "/species/amerob": true, "/species/blasti": true}
+	seenCA := map[string]bool{}
+	for i := 0; i < 120; i++ {
+		wc := req("/?region=USA.5_1&random=1")
+		if wc.Code != http.StatusSeeOther {
+			t.Fatalf("CA random draw %d = %d, want 303", i, wc.Code)
+		}
+		loc := wc.Header().Get("Location")
+		if !wantCA[loc] {
+			t.Fatalf("CA random draw %d returned non-matching %q", i, loc)
+		}
+		seenCA[loc] = true
+	}
+	if len(seenCA) != len(wantCA) {
+		t.Errorf("CA random draws only reached %v, want all of %v", seenCA, wantCA)
+	}
+
+	// Zero matching birds (even with a pin): Random renders disabled and direct random=1 redirects back without random.
+	zeroPath := "/?family=Trochilidae&region=USA.2_1&pin=annhum"
+	zbody := mustGet(t, s, zeroPath)
+	if !strings.Contains(zbody, `<span class="random disabled" aria-disabled="true"`) {
+		t.Error("zero-match home page did not render disabled Random button")
+	}
+	if strings.Contains(zbody, `class="random"`) {
+		t.Error("zero-match home page unexpectedly rendered clickable Random link")
+	}
+	wz := req(zeroPath + "&random=1")
+	if wz.Code != http.StatusSeeOther {
+		t.Fatalf("zero-match random = %d, want 303", wz.Code)
+	}
+	if loc := wz.Header().Get("Location"); loc != "/?family=Trochilidae&pin=annhum&region=USA.2_1" {
+		t.Errorf("zero-match random Location = %q, want /?family=Trochilidae&pin=annhum&region=USA.2_1", loc)
+	}
+
+	// Disallowed crawlers are blocked from /?random=1 just like other query URLs.
+	cr := httptest.NewRequest(http.MethodGet, "/?random=1", nil)
+	cr.Header.Set("User-Agent", "GPTBot/1.0")
+	cw := httptest.NewRecorder()
+	s.ServeHTTP(cw, cr)
+	if cw.Code != http.StatusForbidden {
+		t.Errorf("crawler GET /?random=1 = %d, want 403", cw.Code)
+	}
+}
+
 // controlNamed is the count line's setting with that label.
 func controlNamed(t *testing.T, p nextData, label string) nextControl {
 	t.Helper()

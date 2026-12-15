@@ -29,7 +29,7 @@ setting, leaves pinned birds drawn, and appears beside the box as a removable `M
 so the box stays free to quick-pin another bird without losing your filter. **Reset** clears the text
 filter along with the settings while keeping pins; **Clear pins** keeps the text filter.
 
-Under the find box are the settings, then **Reset**. Click a setting to change it. Under them, a
+Under the find box are the settings, then **Reset**, and **Random** (which jumps to a random matching bird's page). Click a setting to change it. Under them, a
 **histogram** has one bar per tier, each linking to its tier, and a line names the order, how
 many birds the histogram counts, and how many are drawn, such as *Length distribution of all 1041
 birds, showing the first 100*. The histogram counts every bird the settings match, even those not
@@ -102,7 +102,7 @@ Every setting that can be all starts its choices with **All**, marked when it is
   pinned stick figures to one scale — align by **Wings**, **Bill**, **Tail**, or **Center**, toggle
   horizontal or vertical **Spread**, and select a bird below to highlight and drag it in any
   direction to compare parts directly. **Clear pins** unpins every bird; **Reset**, after the settings, returns every
-  setting to its default and keeps the pins.
+  setting to its default and keeps the pins; **Random** jumps to a random matching bird's detail page.
 - **Order by:** **Frequency**, how often a bird is recorded, most often first (see
   [below](#sorting-by-how-often-a-bird-is-recorded)), or **Length**, **Wingspan**, **Mass**,
   **Bill**, or **Tail**, smallest first. Choose the order again to reverse it. A Northern Harrier

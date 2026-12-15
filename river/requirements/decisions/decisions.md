@@ -6391,17 +6391,30 @@ Kind: Direct — extends [product.ebirdLink](../local/product/presentation.md#eb
 
 Overlay mode hides the regular tile grid, leaving readers in Overlay mode with only `Details` and no direct one-click link to a bird's eBird photos, sounds, and range map ([#66](https://github.com/Sajmani/birdview/issues/66)). Keeping `×` before `eBird` inside a right-aligned action group prevents the eBird link from shifting when a bird is dragged.
 
+---
 
+## randomMatchingBirdButton
 
+**A green Random button after Reset jumps to the detail page for a random bird matching the current filter settings**
 
+Date: 2026-12-14
 
+Decided by: Sameer ([#68](https://github.com/Sajmani/birdview/issues/68))
 
+Status: accepted
 
+Affects: [product.nextView](../local/product/presentation.md#nextview), [tech.cacheLifetimeStated](../local/tech/delivery.md#cachelifetimestated)
 
+Subject: `presentation.next.random`
 
+Kind: Direct — adds a green **Random** action link after **Reset** on the home page's count row
 
+### Decided
 
+1. **Green Random button after Reset.** On the home page's `.countrow`, **Random** sits directly after **Reset** with the same compact count-row dimensions and the green action palette (`#12321f` background, `#2f8050` border, `--ink` text, `#4ade80` hover border), clearing the 7:1 text contrast floor.
+2. **Server-side redirect via `/?…&random=1`.** Clicking **Random** follows `/?…&random=1` (`rel="nofollow"`), keeping all current query parameters plus `random=1`. The server responds with `303 See Other` and `Cache-Control: no-store` (no `ETag`, matching `month=now`) to `/species/<id>` (carrying active `units=` and `names=` via `nextDetailLink`) for a uniformly random species from `filterSpecies(opt)` — the birds matching the current filter settings (`Family`, `Place`, `Month`, `Habitat`, `Diet`, `Reporting frequency`, `q=`, and `Birds` presets), independent of `Show` (`First`, `All`, `Pinned`, `Overlay`) and `pin=`.
+3. **Zero-match handling.** When no bird matches the current filter settings (`len(matched) == 0`), **Random** renders disabled (`span.random.disabled`, `aria-disabled="true"`), and a direct request to `/?…&random=1` with zero matches redirects `303 See Other` back to the home page with `random` omitted.
 
+### Why
 
-
-
+Readers exploring a region, season, family, or habitat often want to jump straight to a representative bird to inspect its measurements and sources without picking one from the list. Using `/?…&random=1` with `Cache-Control: no-store` works without JavaScript, keeps the home page's HTML deterministic so `ETag` revalidation (`app.honestRevalidation`) stays sound, ensures Back + Random picks a fresh bird instead of hitting a cached redirect, and stays covered by `/robots.txt`'s `Disallow: /*?*` and crawler enforcement.

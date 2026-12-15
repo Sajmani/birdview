@@ -1713,3 +1713,17 @@ Guardrails: `cmd/birdview/world_regions_test.go:TestWorldPlaceSearchRedirectsAnd
 Gates: yes, in `go test ./...` (CI and image build; browser checks skip without Chrome)
 
 Watched failing: 2026-12-01, before `-world` catalog serving, extended Latin folding, and two-stage boundary lookup existed (`TestWorldPlaceSearchRedirectsAndHere` failed with `undefined: newWorldServer`).
+
+## app.randomButtonJumpsToMatchingBird
+
+Criterion: [app.randomButtonJumpsToMatchingBird](../requirements/composed/internal/app/acceptance.md#randombuttonjumpstomatchingbird)
+
+Guardrails: `cmd/birdview/next_test.go:TestNextRandomButton`;
+  `web/contrast_test.go:TestStylesheetContrast`;
+  `cmd/birdview/pages_test.go:TestRenderedTextContrast`;
+  `cmd/birdview/phone_test.go:TestPagesFitAPhone`
+
+Gates: yes, in `go test ./...` (CI and image build; browser checks skip without Chrome)
+
+Watched failing: 2026-12-14, before adding the Random button and `random=1` handler (`TestNextRandomButton`: `Random link after Reset missing or misordered: resetIdx=29347 randIdx=-1`).
+

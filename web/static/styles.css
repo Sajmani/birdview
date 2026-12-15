@@ -469,6 +469,11 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
   padding: 1px 7px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 13px; }
 .showrow .reset { padding: 3px 6px; border-radius: 6px; }
 .reset:hover { border-color: #f87171; }
+/* Random matches Reset's count-row dimensions in green (decisions.randomMatchingBirdButton). */
+.random, .random:visited { background: #12321f; border: 1px solid #2f8050; border-radius: 4px;
+  padding: 1px 7px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 13px; }
+.random:hover { border-color: #4ade80; }
+.random.disabled { border-style: dotted; background: transparent; color: var(--dim); cursor: not-allowed; }
 .finds ul { list-style: none; padding: 0; margin: 8px 0; }
 .finds li { margin: 4px 0; }
 .finds .found { margin: 6px 0 0; color: var(--dim); }
