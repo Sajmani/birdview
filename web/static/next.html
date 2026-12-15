@@ -212,6 +212,7 @@
   </details>
   {{end}}
   <a class="reset" href="{{.ResetURL}}" rel="nofollow" title="Every setting back to its default: birds of every month, most often recorded first. Pins are kept.">Reset</a>
+  {{if .RandomURL}}<a class="random" href="{{.RandomURL}}" rel="nofollow" title="Jump to the detail page for a random bird matching the current filters">Random</a>{{else}}<span class="random disabled" aria-disabled="true" title="No birds match the current filters">Random</span>{{end}}
   </div>
 </div>
 

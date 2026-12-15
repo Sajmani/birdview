@@ -2173,3 +2173,14 @@ Covers: [product.regionAndMonthFilter](../../../local/product/filtering.md#regio
 **Method:** `-world` server handler tests with fixture country + admin-1 presence and headless Chrome browser tests for `next-place.js` and `here.js` two-stage geolocation
 
 **Assertions:** Place search ranks countries ahead of admin-1, folds extended Latin characters (`sao paulo` -> `São Paulo`, `quebec` -> `Québec`, `lodz` -> `Łódź`, `zurich`/`zurigo` -> `Zürich`), matches GADM variants (`alba` -> `Scotland, United Kingdom`) and US/CA postal codes (`ny` -> `New York, United States` ranked cleanly); parent/child toggle replaces `USA` <-> `USA.33_1` identically in Go and JS; retired NA URLs (`/?region=NY`, `/?region=MidwayAtoll`) return `301` redirects; filtering by country or admin-1 updates shares and species pages display country subdivision counts (`United States 2/2`); and Chrome `Here` resolves Brooklyn (`USA.33_1`), São Paulo (`BRA.25_1`), London (`GBR.1_1`), Cayenne (`GUF`), and Singapore (`SGP` with zero Stage-2 fetch).
+
+## randomButtonJumpsToMatchingBird
+
+**The green Random button after Reset jumps to the detail page of a random bird matching the current filter settings**
+
+Covers: [product.nextView](../../../local/product/presentation.md#nextview), [pagesMeetTextContrast](app.md#pagesmeettextcontrast)
+
+**Method:** HTTP handler and template rendering tests over the home page's count row, `/?…&random=1` redirects, zero-match filters, and stylesheet contrast
+
+**Assertions:** the home page places **Random** (`class="random"`) directly after **Reset** in `.countrow` with `rel="nofollow"` and `/?…&random=1`, styled with the green action palette (`#12321f` background, `#2f8050` border, `--ink` text); requesting `/?…&random=1` returns `303 See Other` with `Cache-Control: no-store` and no `ETag` to `/species/<id>` (carrying active `units=` and `names=`) for a species that matches every active filter (`Family`, `Place`, `Month`, `Habitat`, `Diet`, `Reporting frequency`, `q=`) even when `show=pinned` or `pin=` is set; repeated requests can reach every matching species; and when zero birds match the filters, **Random** renders disabled (`aria-disabled="true"`) and `/?…&random=1` redirects `303` back to the home page without `random`.
+

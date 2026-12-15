@@ -989,7 +989,7 @@ home page in those. Its footer carries the full credits, which every other page 
   `· Matching “<text>”` under their settings' labels); the **Show**
   choices and **Clear pins**, on one line (plus **Overlay** once 2 or more birds are pinned, wrapping
   cleanly inside 360px; [decisions.overlayMode](../../decisions/decisions.md#overlaymode)); the pinned birds; the find box (with a removable `Matching “<text>” ×` chip beside it when `q=` is active); the other settings,
-  then **Reset**; the histogram; then a sentence naming the order, what the histogram counts,
+  then **Reset** and **Random**; the histogram; then a sentence naming the order, what the histogram counts,
   and what is drawn ("Length distribution of all 1006 birds, showing the first 100, plus 2
   pins"); then the
   birds. The steps a reader takes to compare birds, show pinned, see the pins, find more, come
@@ -1036,7 +1036,8 @@ home page in those. Its footer carries the full credits, which every other page 
   `Matching “<text>” ×` chip beside the box whose `×` drops only `q`; the box itself stays empty
   when `find=` is absent so another bird can be typed and quick-pinned without losing `q`.
 - **Filters are the count line.** The line under the find box names each setting, then ends with
-  **Reset**, which returns every setting to its default and keeps the pins. (**Clear pins**,
+  **Reset**, which returns every setting to its default and keeps the pins, followed by **Random**,
+  which jumps to the detail page for a random bird matching the current filter settings ([decisions.randomMatchingBirdButton](../../decisions/decisions.md#randommatchingbirdbutton)). (**Clear pins**,
   there when something is pinned, sits after the Show choices; it unpins every bird and keeps the
   settings.) Each setting is a
   control that opens the choices for that one setting directly under itself, as a `<details>`,
@@ -1050,8 +1051,8 @@ home page in those. Its footer carries the full credits, which every other page 
   own month), a rule, and the twelve
   months. On a phone too narrow for them, the months wrap under themselves, beside the rule, as
   Habitat's and Diet's choices do; they no longer scroll sideways (Sameer, 2026-11-09). A **Reset**
-  control, colored apart from the settings, returns to the landing set. **Here and Now, which act
-  rather than choose, are colored apart too, in green** (Sameer, 2026-11-09). Choosing one option selects only it; choosing more adds them; choosing every
+  control, colored apart from the settings, returns to the landing set. **Here, Now, and Random, which act
+  rather than choose, are colored apart too, in green** (Sameer, 2026-11-09; [#68](https://github.com/Sajmani/birdview/issues/68)). **Random** is disabled when no bird matches the current filters. Choosing one option selects only it; choosing more adds them; choosing every
   selected option again returns to all. Nothing selected means all. **Every setting that can be all
   offers All as its first choice, always, marked when it is chosen**, so the choices stay where they
   are when the reader moves between all and a narrower choice (Sameer, 2026-11-07).
@@ -1093,13 +1094,13 @@ home page in those. Its footer carries the full credits, which every other page 
   also leaves Pinned only (keeping `q=`); **Filter list** and submitting the search box set `q=`
   and drop `find=`; the find list's × drops only `find=` (keeping `q=`); the active filter chip's ×
   drops only `q=`; the birds around you now replaces the region and the month and leaves Pinned
-  only. A tile's species page carries only the units and names; its Back returns by history.
+  only; **Random** (`/?…&random=1`, served `Cache-Control: no-store` with no `ETag`) redirects `303` to `/species/<id>` (with `units` and `names`, or back without `random` if none match). A tile's species page carries only the units and names; its Back returns by history.
 - **Short summaries.** Each setting's summary is brief: the order's name and an arrow (↓ largest
   or most often recorded first, ↑ the reverse), months by three letters ("Oct"), "all" for
   every region, "imperial" or "metric", "North Amer" or "world". Units' choices carry the same
   names, **Imperial** and **Metric**.
 - **Stateless.** Every view is its address, and no page reads the clock. Only `month=now`'s
-  redirect does, so it is not stored or revalidated.
+  redirect reads the clock and `/?…&random=1` picks randomly, so neither is stored or revalidated.
 
 Rationale: the first readers and the simulated ones found the index dense and its toggles
 backward, wanted search first, and could not read the comparison on a phone. See the proposal
