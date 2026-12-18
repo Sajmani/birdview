@@ -379,7 +379,7 @@ func TestHereAndNowLink(t *testing.T) {
 			}
 			var pages []string
 			for _, q := range requests {
-				if !strings.HasPrefix(q, "/boundaries/") && !strings.HasPrefix(q, "/static/") {
+				if !strings.HasPrefix(q, "/boundaries/") && !strings.HasPrefix(q, "/static/") && q != "/places.json" {
 					pages = append(pages, q)
 				}
 			}

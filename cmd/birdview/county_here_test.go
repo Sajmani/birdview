@@ -269,7 +269,7 @@ func TestHerePinpointsCountyInTheBrowser(t *testing.T) {
 			var pages, countyFetches []string
 			for _, q := range requests {
 				switch {
-				case strings.HasPrefix(q, "/static/"), q == c.srv.boundaryURL:
+				case strings.HasPrefix(q, "/static/"), q == c.srv.boundaryURL, q == c.srv.placeMapURL, q == "/places.json":
 				case strings.HasPrefix(q, "/boundaries/"):
 					countyFetches = append(countyFetches, q)
 				default:
