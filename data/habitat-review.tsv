@@ -6,8 +6,8 @@
 #
 # scientific name	name	AVONET habitat	status	reviewer	date	additions
 Acanthis flammea	Redpoll	Forest	pending			
-Accipiter nisus	Eurasian Sparrowhawk	Forest	pending			
-Accipiter striatus	Sharp-shinned Hawk	Forest	pending			
+Accipiter nisus	Eurasian Sparrowhawk	Forest	proposed			
+Accipiter striatus	Sharp-shinned Hawk	Forest	proposed			Human Modified: hunts birds around suburban feeders in winter
 Acridotheres cristatellus	Crested Myna	Grassland	pending			
 Acridotheres tristis	Common Myna	Human Modified	pending			
 Acrocephalus dumetorum	Blyth's Reed Warbler	Wetland	pending			
@@ -110,7 +110,7 @@ Aphelocoma wollweberi	Mexican Jay	Forest	pending
 Aphelocoma woodhouseii	Woodhouse's Scrub-Jay	Shrubland	pending			
 Apus apus	Common Swift	Human Modified	pending			
 Apus pacificus	Fork-tailed Swift	Woodland	pending			
-Aquila chrysaetos	Golden Eagle	Grassland	pending			
+Aquila chrysaetos	Golden Eagle	Grassland	proposed			Desert: hunts over arid open country and canyonlands | Rock: nests on cliffs and steep escarpments
 Ara ararauna	Blue-and-yellow Macaw	Forest	pending			
 Ara macao	Scarlet Macaw	Forest	pending			
 Ara militaris	Military Macaw	Forest	pending			
@@ -139,8 +139,8 @@ Artemisiospiza belli	Bell's Sparrow	Shrubland	pending
 Artemisiospiza nevadensis	Sagebrush Sparrow	Shrubland	pending			
 Asio flammeus	Short-eared Owl	Grassland	pending			
 Asio otus	Long-eared Owl	Forest	pending			
-Astur atricapillus	American Goshawk	Forest	pending			
-Astur cooperii	Cooper's Hawk	Woodland	pending			
+Astur atricapillus	American Goshawk	Forest	proposed			
+Astur cooperii	Cooper's Hawk	Woodland	proposed			Human Modified: hunts birds in tree-lined suburbs, parks, and backyards
 Athene cunicularia	Burrowing Owl	Grassland	pending			
 Auriparus flaviceps	Verdin	Shrubland	pending			
 Aythya affinis	Lesser Scaup	Wetland	pending			
@@ -182,18 +182,18 @@ Bucephala albeola	Bufflehead	Wetland	reviewed	Sameer	2026-11-07	Coastal: winters
 Bucephala clangula	Common Goldeneye	Wetland	reviewed	Sameer	2026-11-07	Coastal: winters on bays and harbors
 Bucephala islandica	Barrow's Goldeneye	Wetland	reviewed	Sameer	2026-11-07	Coastal: winters on bays and harbors
 Bulweria bulwerii	Bulwer's Petrel	Marine	pending			
-Buteo albonotatus	Zone-tailed Hawk	Forest	pending			
-Buteo brachyurus	Short-tailed Hawk	Forest	pending			
+Buteo albonotatus	Zone-tailed Hawk	Forest	proposed			Desert: hunts in desert scrub and arid foothills | Riverine: nests and hunts along wooded river corridors
+Buteo brachyurus	Short-tailed Hawk	Forest	proposed			Wetland: uses mangrove and cypress swamps | Grassland: hunts over pastures, prairies, and open savannas
 Buteo jamaicensis	Red-tailed Hawk	Woodland	reviewed	Sameer	2026-11-28	Grassland: hunts in open fields | Human Modified: perches on roadside poles and hunts around farmland, highways, and parks
-Buteo lagopus	Rough-legged Hawk	Grassland	pending			
-Buteo lineatus	Red-shouldered Hawk	Woodland	pending			
-Buteo plagiatus	Gray Hawk	Forest	pending			
-Buteo platypterus	Broad-winged Hawk	Forest	pending			
-Buteo regalis	Ferruginous Hawk	Grassland	pending			
-Buteo solitarius	Hawaiian Hawk	Forest	pending			
-Buteo swainsoni	Swainson's Hawk	Grassland	pending			
-Buteogallus anthracinus	Common Black Hawk	Woodland	pending			
-Buteogallus urubitinga	Great Black Hawk	Woodland	pending			
+Buteo lagopus	Rough-legged Hawk	Grassland	proposed			Wetland: winters over marshes and bogs | Shrubland: winters in shrubsteppe
+Buteo lineatus	Red-shouldered Hawk	Woodland	proposed			Wetland: nests and hunts in flooded swamps and wetland forests | Riverine: uses wooded streamsides and riparian corridors
+Buteo plagiatus	Gray Hawk	Forest	proposed			Riverine: nests along permanent streams | Woodland: uses open riparian woodlands in the Southwest
+Buteo platypterus	Broad-winged Hawk	Forest	proposed			
+Buteo regalis	Ferruginous Hawk	Grassland	proposed			Shrubland: breeds and winters in sagebrush and saltbush steppe | Desert: winters in arid open country
+Buteo solitarius	Hawaiian Hawk	Forest	proposed			Human Modified: uses agricultural lands, pasturelands, and urban areas
+Buteo swainsoni	Swainson's Hawk	Grassland	proposed			Human Modified: forages in hayfields and cultivated fields
+Buteogallus anthracinus	Common Black Hawk	Woodland	proposed			Riverine: hunts and nests along wooded streams | Wetland: uses freshwater swamps, marshes, and flooded forests
+Buteogallus urubitinga	Great Black Hawk	Woodland	proposed			Wetland: inhabits tropical swamps and flooded forests | Grassland: uses open savannas
 Butorides virescens	Green Heron	Wetland	pending			
 Cacatua alba	White Cockatoo	Forest	pending			
 Cacatua galerita	Sulphur-crested Cockatoo	Forest	pending			
@@ -286,7 +286,7 @@ Chlorodrepanis flava	Oahu Amakihi	Forest	pending
 Chlorodrepanis stejnegeri	Kauai Amakihi	Forest	pending			
 Chlorodrepanis virens	Hawaii Amakihi	Forest	pending			
 Chondestes grammacus	Lark Sparrow	Shrubland	pending			
-Chondrohierax uncinatus	Hook-billed Kite	Forest	pending			
+Chondrohierax uncinatus	Hook-billed Kite	Forest	proposed			Riverine: forages along wooded streams and river corridors
 Chordeiles acutipennis	Lesser Nighthawk	Shrubland	pending			
 Chordeiles gundlachii	Antillean Nighthawk	Shrubland	pending			
 Chordeiles minor	Common Nighthawk	Grassland	pending			
@@ -295,7 +295,7 @@ Chroicocephalus ridibundus	Black-headed Gull	Wetland	reviewed	Sameer	2026-11-07	
 Chrysolophus amherstiae	Lady Amherst's Pheasant	Forest	pending			
 Chrysolophus pictus	Golden Pheasant	Forest	pending			
 Cinclus mexicanus	American Dipper	Riverine	pending			
-Circus hudsonius	Northern Harrier	Grassland	pending			
+Circus hudsonius	Northern Harrier	Grassland	proposed			Wetland: nests and forages in marshes and freshwater wetlands | Coastal: winters in salt marshes and coastal wetlands
 Cistothorus palustris	Marsh Wren	Wetland	pending			
 Cistothorus stellaris	Sedge Wren	Grassland	pending			
 Clangula hyemalis	Long-tailed Duck	Wetland	reviewed	Sameer	2026-11-07	Marine: winters on the ocean | Coastal: winters in bays, inlets, and just off beaches
@@ -318,7 +318,7 @@ Contopus pertinax	Greater Pewee	Forest	pending
 Contopus sordidulus	Western Wood-Pewee	Forest	pending			
 Contopus virens	Eastern Wood-Pewee	Forest	pending			
 Copsychus malabaricus	White-rumped Shama	Forest	pending			
-Coragyps atratus	Black Vulture	Human Modified	pending			
+Coragyps atratus	Black Vulture	Human Modified	proposed			Grassland: forages over open country | Woodland: breeds and roosts in wooded areas
 Corthylio calendula	Ruby-crowned Kinglet	Forest	pending			
 Corvus albus	Pied Crow	Shrubland	pending			
 Corvus brachyrhynchos	American Crow	Human Modified	pending			
@@ -378,8 +378,8 @@ Egretta garzetta	Little Egret	Wetland	pending
 Egretta rufescens	Reddish Egret	Coastal	pending			
 Egretta thula	Snowy Egret	Wetland	reviewed	Sameer	2026-11-07	Coastal: salt marsh and tidal flats as much as fresh water
 Egretta tricolor	Tricolored Heron	Coastal	pending			
-Elanoides forficatus	Swallow-tailed Kite	Forest	pending			
-Elanus leucurus	White-tailed Kite	Human Modified	pending			
+Elanoides forficatus	Swallow-tailed Kite	Forest	proposed			Wetland: nests and forages in swamps, marshes, and wet prairies | Riverine: uses riparian forests and river floodplains
+Elanus leucurus	White-tailed Kite	Human Modified	proposed			Grassland: hunts over grasslands and savannas | Wetland: forages in marshes | Woodland: nests in open groves and scattered trees
 Emberiza aureola	Yellow-breasted Bunting	Shrubland	pending			
 Emberiza leucocephalos	Pine Bunting	Forest	pending			
 Emberiza pallasi	Pallas's Bunting	Shrubland	pending			
@@ -459,7 +459,7 @@ Geothlypis tolmiei	MacGillivray's Warbler	Forest	pending
 Geothlypis trichas	Common Yellowthroat	Wetland	pending			
 Geotrygon chrysia	Key West Quail-Dove	Woodland	pending			
 Geotrygon montana	Ruddy Quail-Dove	Forest	pending			
-Geranoaetus albicaudatus	White-tailed Hawk	Grassland	pending			
+Geranoaetus albicaudatus	White-tailed Hawk	Grassland	proposed			Shrubland: uses savannas and open grasslands with scattered shrubs
 Glaucestrilda caerulescens	Lavender Waxbill	Shrubland	pending			
 Glaucidium brasilianum	Ferruginous Pygmy-Owl	Shrubland	pending			
 Glaucidium gnoma	Northern Pygmy-Owl	Forest	pending			
@@ -467,7 +467,7 @@ Gracula religiosa	Common Hill Myna	Forest	pending
 Grus americana	Whooping Crane	Wetland	pending			
 Grus grus	Common Crane	Wetland	pending			
 Gygis candida	Blue-billed White-Tern	Marine	pending			
-Gymnogyps californianus	California Condor	Shrubland	pending			
+Gymnogyps californianus	California Condor	Shrubland	proposed			Grassland: forages over open grasslands and oak savannas | Rock: nests and roosts on cliffs and rocky outcrops | Coastal: forages on beaches along coastal mountains
 Gymnorhinus cyanocephalus	Pinyon Jay	Forest	pending			
 Haematopus bachmani	Black Oystercatcher	Coastal	pending			
 Haematopus ostralegus	Eurasian Oystercatcher	Coastal	pending			
@@ -475,9 +475,9 @@ Haematopus palliatus	American Oystercatcher	Coastal	pending
 Haemorhous cassinii	Cassin's Finch	Forest	pending			
 Haemorhous mexicanus	House Finch	Shrubland	pending			
 Haemorhous purpureus	Purple Finch	Forest	pending			
-Haliaeetus albicilla	White-tailed Eagle	Rock	pending			
+Haliaeetus albicilla	White-tailed Eagle	Rock	proposed			Coastal: forages along coasts and marine intertidal areas | Wetland: hunts over lakes and large freshwater wetlands | Riverine: hunts along rivers and river valleys
 Haliaeetus leucocephalus	Bald Eagle	Wetland	reviewed	Sameer	2026-11-28	Coastal: hunts and scavenges along coastlines | Riverine: hunts and winters along large rivers
-Haliaeetus pelagicus	Steller's Sea-Eagle	Wetland	pending			
+Haliaeetus pelagicus	Steller's Sea-Eagle	Wetland	proposed			Coastal: breeds and winters along sea coasts and estuaries | Riverine: winters along large rivers
 Heliomaster constantii	Plain-capped Starthroat	Woodland	pending			
 Helmitheros vermivorum	Worm-eating Warbler	Forest	pending			
 Helopsaltes ochotensis	Middendorff's Grasshopper Warbler	Shrubland	pending			
@@ -513,7 +513,7 @@ Icterus pectoralis	Spot-breasted Oriole	Woodland	pending
 Icterus pustulatus	Streak-backed Oriole	Woodland	pending			
 Icterus spurius	Orchard Oriole	Forest	pending			
 Icterus wagleri	Black-vented Oriole	Forest	pending			
-Ictinia mississippiensis	Mississippi Kite	Woodland	pending			
+Ictinia mississippiensis	Mississippi Kite	Woodland	proposed			Grassland: nests in windbreaks within prairie landscapes | Riverine: nests in trees along rivers | Human Modified: nests in city parks and golf courses
 Ixoreus naevius	Varied Thrush	Forest	pending			
 Jabiru mycteria	Jabiru	Grassland	pending			
 Jacana spinosa	Northern Jacana	Wetland	pending			
@@ -695,7 +695,7 @@ Padda oryzivora	Java Sparrow	Human Modified	pending
 Pagophila eburnea	Ivory Gull	Marine	pending			
 Palmeria dolei	Akohekohe	Forest	pending			
 Pandion haliaetus	Osprey	Marine	reviewed	Sameer	2026-10-03	Coastal: fishes estuaries and sheltered salt water as well as fresh | Human Modified: nests routinely on poles, pylons, and purpose-built platforms
-Parabuteo unicinctus	Harris's Hawk	Shrubland	pending			
+Parabuteo unicinctus	Harris's Hawk	Shrubland	proposed			Desert: inhabits semi-open desert lowlands and cactus scrub | Human Modified: occurs in suburban and urban areas in parts of its range
 Parkesia motacilla	Louisiana Waterthrush	Forest	pending			
 Parkesia noveboracensis	Northern Waterthrush	Shrubland	pending			
 Paroaria capitata	Yellow-billed Cardinal	Shrubland	pending			
@@ -866,8 +866,8 @@ Ridgwayia pinicola	Aztec Thrush	Forest	pending
 Riparia riparia	Bank Swallow	Riverine	pending			
 Rissa brevirostris	Red-legged Kittiwake	Marine	pending			
 Rissa tridactyla	Black-legged Kittiwake	Marine	pending			
-Rostrhamus sociabilis	Snail Kite	Wetland	pending			
-Rupornis magnirostris	Roadside Hawk	Forest	pending			
+Rostrhamus sociabilis	Snail Kite	Wetland	proposed			
+Rupornis magnirostris	Roadside Hawk	Forest	proposed			Woodland: uses open woodlands and forest edges | Human Modified: perches along roadsides and occurs in agricultural areas and cities
 Rynchops niger	Black Skimmer	Riverine	reviewed	Sameer	2026-11-07	Coastal: North American skimmers are coastal
 Salpinctes obsoletus	Rock Wren	Rock	pending			
 Saucerottia beryllina	Berylline Hummingbird	Forest	pending			
