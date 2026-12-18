@@ -474,3 +474,40 @@ func TestSectionsByTaxonomy(t *testing.T) {
 			secs[1].Species[0].Family, secs[2].Species[0].Family)
 	}
 }
+
+// TestSectionsByCompactness checks that SectionsByCompactness sorts passerines
+// descending by Score across 0.5 SD bands and places non-passerines in one
+// final section with Min=+Inf (decisions.passerineCompactnessMetric).
+//
+// Verifies: app.compactnessOrdering
+func TestSectionsByCompactness(t *testing.T) {
+	in := []*dataset.Species{
+		{ScientificName: "Ardea herodias", Order: "Pelecaniformes"},
+		{ScientificName: "Corvus corax", Order: "Passeriformes", Compactness: &dataset.Compactness{Score: -1.41}},
+		{ScientificName: "Troglodytes pacificus", Order: "Passeriformes", Compactness: &dataset.Compactness{Score: 2.75}},
+		{ScientificName: "Troglodytes hiemalis", Order: "Passeriformes", Compactness: &dataset.Compactness{Score: 2.60}},
+		{ScientificName: "Turdus migratorius", Order: "Passeriformes", Compactness: &dataset.Compactness{Score: 0.12}},
+		{ScientificName: "Calypte anna", Order: "Apodiformes"},
+	}
+	secs := SectionsByCompactness(in)
+	if len(secs) != 4 {
+		t.Fatalf("got %d sections, want 4 ([2.5,3.0), [0.0,0.5), [-1.5,-1.0), non-passerines)", len(secs))
+	}
+	if len(secs[0].Species) != 2 || secs[0].Species[0].ScientificName != "Troglodytes pacificus" ||
+		secs[0].Species[1].ScientificName != "Troglodytes hiemalis" {
+		t.Errorf("band 0 = %+v; want pacificus then hiemalis", secs[0].Species)
+	}
+	if secs[0].Min != 2.60 || secs[0].Max != 2.75 {
+		t.Errorf("band 0 range = [%.2f, %.2f], want [2.60, 2.75]", secs[0].Min, secs[0].Max)
+	}
+	if secs[1].Species[0].ScientificName != "Turdus migratorius" {
+		t.Errorf("band 1 = %q, want Turdus migratorius", secs[1].Species[0].ScientificName)
+	}
+	if secs[2].Species[0].ScientificName != "Corvus corax" {
+		t.Errorf("band 2 = %q, want Corvus corax", secs[2].Species[0].ScientificName)
+	}
+	last := secs[len(secs)-1]
+	if !math.IsInf(last.Min, 1) || len(last.Species) != 2 {
+		t.Errorf("non-passerine section = Min=%v len=%d, want +Inf and 2", last.Min, len(last.Species))
+	}
+}

@@ -44,6 +44,9 @@ const (
 	// ByTaxonomy orders by AviList taxonomic sequence and groups species by
 	// family (decisions.orderByTaxonomy).
 	ByTaxonomy Metric = "taxonomy"
+	// ByCompactness orders Passeriformes descending by composite compactness
+	// score and places non-passerines last (decisions.passerineCompactnessMetric).
+	ByCompactness Metric = "compactness"
 )
 
 // DefaultStepPercent is N in product.sectionThresholdDefault: a new section starts at the first bird more
@@ -62,6 +65,11 @@ func (m Metric) Value(s *dataset.Species) float64 {
 		return s.Segments.Bill.Value
 	case ByTail:
 		return s.Segments.Tail.Value
+	case ByCompactness:
+		if s.Compactness != nil {
+			return s.Compactness.Score
+		}
+		return math.NaN()
 	default:
 		return s.TotalLength.Value
 	}
@@ -185,6 +193,74 @@ func SectionsByTaxonomy(species []*dataset.Species) []Section {
 		cur.Max = float64(s.TaxonSeq)
 	}
 	return append(out, cur)
+}
+
+// SectionsByCompactness orders Passeriformes descending by composite
+// compactness Score in fixed 0.5 SD bands, with non-passerines grouped into
+// one final section carrying Min = +Inf (decisions.passerineCompactnessMetric).
+//
+// Verifies: app.compactnessOrdering.
+func SectionsByCompactness(species []*dataset.Species) []Section {
+	if len(species) == 0 {
+		return nil
+	}
+	sorted := append([]*dataset.Species(nil), species...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		a, b := sorted[i], sorted[j]
+		if (a.Compactness != nil) != (b.Compactness != nil) {
+			return a.Compactness != nil
+		}
+		if a.Compactness != nil {
+			if a.Compactness.Score != b.Compactness.Score {
+				return a.Compactness.Score > b.Compactness.Score
+			}
+		}
+		return a.ScientificName < b.ScientificName
+	})
+
+	bandOf := func(score float64) int {
+		return int(math.Floor(score * 2))
+	}
+	var out []Section
+	var cur Section
+	curBand := 0
+	havePass := false
+	var nonPass []*dataset.Species
+
+	for _, s := range sorted {
+		if s.Compactness == nil {
+			nonPass = append(nonPass, s)
+			continue
+		}
+		sc := s.Compactness.Score
+		b := bandOf(sc)
+		if !havePass {
+			havePass = true
+			curBand = b
+			cur = Section{Species: []*dataset.Species{s}, Min: sc, Max: sc}
+			continue
+		}
+		if b != curBand {
+			out = append(out, cur)
+			curBand = b
+			cur = Section{Species: []*dataset.Species{s}, Min: sc, Max: sc}
+			continue
+		}
+		cur.Species = append(cur.Species, s)
+		if sc < cur.Min {
+			cur.Min = sc
+		}
+		if sc > cur.Max {
+			cur.Max = sc
+		}
+	}
+	if havePass {
+		out = append(out, cur)
+	}
+	if len(nonPass) > 0 {
+		out = append(out, Section{Species: nonPass, Min: math.Inf(1), Max: math.Inf(1)})
+	}
+	return out
 }
 
 // Decade returns the first value in the band above the one holding v: the

@@ -24,6 +24,7 @@ package avonet
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -245,7 +246,7 @@ func at(cells []string, i int) string {
 
 func num(s string) float64 {
 	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
-	if err != nil || v <= 0 {
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
 		return 0
 	}
 	return v

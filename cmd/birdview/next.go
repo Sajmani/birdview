@@ -16,6 +16,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"math"
 	"math/rand/v2"
@@ -668,6 +669,8 @@ func nextTiers(ordered []*dataset.Species, opt options, rev bool, share func(*da
 		secs = view.SectionsBy(asc, oneIn, func(min float64) float64 { return view.Decade(min, opt.Decades) })
 	case view.ByTaxonomy:
 		secs = view.SectionsByTaxonomy(asc)
+	case view.ByCompactness:
+		secs = view.SectionsByCompactness(asc)
 	default:
 		secs = view.Sections(asc, opt.Metric, opt.Step)
 	}
@@ -839,9 +842,16 @@ func (s *server) nextPage(r *http.Request) nextData {
 	} else {
 		key := map[*dataset.Species]float64{}
 		for _, sp := range base {
-			if opt.Metric == view.ByFrequency {
+			switch opt.Metric {
+			case view.ByFrequency:
 				key[sp] = -share(sp)
-			} else {
+			case view.ByCompactness:
+				if sp.Compactness != nil {
+					key[sp] = -sp.Compactness.Score
+				} else {
+					key[sp] = math.Inf(1)
+				}
+			default:
 				key[sp] = opt.Metric.Value(sp)
 			}
 		}
@@ -1047,7 +1057,7 @@ func (s *server) nextPage(r *http.Request) nextData {
 		// all so that neighbors read apart (product.sectionHeadersStateRange).
 		metricLabel := map[view.Metric]string{view.ByFrequency: "Frequency", view.ByLength: "Length",
 			view.ByWingspan: "Wingspan", view.ByMass: "Mass", view.ByBill: "Bill", view.ByTail: "Tail",
-			view.ByTaxonomy: "Taxonomy"}[opt.Metric]
+			view.ByTaxonomy: "Taxonomy", view.ByCompactness: "Compactness"}[opt.Metric]
 		page.Tiers = make([]nextTier, len(secs))
 		spans := make([]tierSpan, len(secs))
 		for i, sec := range secs {
@@ -1055,6 +1065,13 @@ func (s *server) nextPage(r *http.Request) nextData {
 			switch opt.Metric {
 			case view.ByFrequency:
 				t.Min, t.Max, t.Note = frequencyBand(sec.Min, sec.Max, opt.Decades)
+			case view.ByCompactness:
+				if math.IsInf(sec.Min, 1) {
+					t.Note = "Non-passerines (Passeriformes only)"
+				} else {
+					t.Min = fmt.Sprintf("%+.2f SD", sec.Min)
+					t.Max = fmt.Sprintf("%+.2f SD", sec.Max)
+				}
 			case view.ByTaxonomy:
 				sp := sec.Species[0]
 				t.Anchor = "fam-" + sp.Family
@@ -1072,7 +1089,7 @@ func (s *server) nextPage(r *http.Request) nextData {
 			page.Tiers[i] = t
 			spans[i] = tierSpan{sec.Min, sec.Max, u}
 		}
-		if opt.Metric != view.ByFrequency && opt.Metric != view.ByTaxonomy {
+		if opt.Metric != view.ByFrequency && opt.Metric != view.ByTaxonomy && opt.Metric != view.ByCompactness {
 			// Neighbors are neighbors on the scale, whichever way it is shown.
 			asc := slices.Clone(spans)
 			if rev {
@@ -1172,6 +1189,12 @@ func (s *server) nextPage(r *http.Request) nextData {
 			t.DetailURL, t.Anchor = nextDetailLink(q, sp.ID), anchor
 			t.Commonest, t.SameAs = s.shareWithSeams(sp, opt), s.sameMeasurements(sp, opt.Locale)
 			t.PinURL, t.Pinned = nextPin(q, sp.ID), added[sp.ID]
+			if opt.Metric == view.ByCompactness && sp.Compactness != nil {
+				t.CompactnessNote = &seam{
+					Text:  fmt.Sprintf("Compactness %+.2f SD (%s pct)", sp.Compactness.Score, formatOrdinal(int(math.Round(sp.Compactness.Percentile)))),
+					Title: t.CompactnessWhy,
+				}
+			}
 			return t
 		}
 		for _, pk := range picks {
@@ -1659,6 +1682,7 @@ var nextOrders = []struct {
 }{
 	{view.ByFrequency, "Frequency"}, {view.ByLength, "Length"}, {view.ByWingspan, "Wingspan"},
 	{view.ByMass, "Mass"}, {view.ByBill, "Bill"}, {view.ByTail, "Tail"}, {view.ByTaxonomy, "Taxonomy"},
+	{view.ByCompactness, "Compactness"},
 }
 
 // nextOrderLabels names each order, as Order by does.
@@ -1727,6 +1751,12 @@ func nextDirection(m view.Metric, rev bool) string {
 		}
 		return "taxonomic order (AviList / eBird)"
 	}
+	if m == view.ByCompactness {
+		if rev {
+			return "least compact first"
+		}
+		return "most compact first"
+	}
 	if rev {
 		return "largest first"
 	}
@@ -1736,7 +1766,7 @@ func nextDirection(m view.Metric, rev bool) string {
 // nextArrow says which way the chosen order runs: down when the numbers fall
 // down the page (largest or most often recorded first), up when they rise.
 func nextArrow(m view.Metric, rev bool) string {
-	if (m == view.ByFrequency) != rev {
+	if (m == view.ByFrequency || m == view.ByCompactness) != rev {
 		return "\u2193"
 	}
 	return "\u2191"

@@ -18,6 +18,12 @@
 // Verifies: product.provenancePerMetric.
 package dataset
 
+import (
+	"fmt"
+	"math"
+	"sort"
+)
+
 // Kind classifies how well grounded a value is. Every metric BirdView shows
 // carries one, and the interface distinguishes them (product.tileMarksModeled, product.metricProvenanceExplained).
 type Kind string
@@ -281,6 +287,118 @@ type Species struct {
 
 	// Shown in the detail view (product.tileOpensDetail).
 	Segments Segments `json:"segments"`
+
+	// Compactness holds the prototype Passeriformes skeletal/appendage-proportion
+	// proxy metrics computed from AVONET Mass, Tail.Length, and Wing.Length
+	// (decisions.passerineCompactnessMetric). Nil for non-passerines.
+	Compactness *Compactness `json:"compactness,omitempty"`
+}
+
+// Compactness is a structural compactness ("borbiness") proxy for passerines
+// derived from AVONET Mass, Tail.Length, and Wing.Length (decisions.passerineCompactnessMetric).
+type Compactness struct {
+	MassToTail float64    `json:"massToTail"` // Mass^(1/3) / Tail.Length, g^(1/3)/mm
+	MassToWing float64    `json:"massToWing"` // Mass^(1/3) / Wing.Length, g^(1/3)/mm
+	Score      float64    `json:"score"`      // mean z-score of MassToTail and MassToWing within Passeriformes
+	Percentile float64    `json:"percentile"` // 0-100 average-rank percentile of Score within Passeriformes
+	Prov       Provenance `json:"provenance"`
+}
+
+// ComputePasserineCompactness computes MassToTail, MassToWing, standardized
+// composite Score, and Percentile across all Passeriformes species in slice
+// with positive Mass, Tail, and WingChord (decisions.passerineCompactnessMetric).
+// Non-passerines or species lacking positive inputs keep Compactness == nil.
+func ComputePasserineCompactness(species []Species) {
+	type entry struct {
+		idx int
+		rt  float64
+		rw  float64
+	}
+	var pass []entry
+	for i := range species {
+		sp := &species[i]
+		sp.Compactness = nil
+		if sp.Order != "Passeriformes" {
+			continue
+		}
+		m, tail, wing := sp.Mass.Value, sp.Segments.Tail.Value, sp.WingChord.Value
+		if m <= 0 || tail <= 0 || wing <= 0 {
+			continue
+		}
+		m3 := math.Cbrt(m)
+		pass = append(pass, entry{idx: i, rt: m3 / tail, rw: m3 / wing})
+	}
+	n := len(pass)
+	if n == 0 {
+		return
+	}
+	var sumT, sumW float64
+	for _, p := range pass {
+		sumT += p.rt
+		sumW += p.rw
+	}
+	meanT := sumT / float64(n)
+	meanW := sumW / float64(n)
+	var ssT, ssW float64
+	for _, p := range pass {
+		dt := p.rt - meanT
+		dw := p.rw - meanW
+		ssT += dt * dt
+		ssW += dw * dw
+	}
+	var sdT, sdW float64
+	if n > 1 {
+		sdT = math.Sqrt(ssT / float64(n-1))
+		sdW = math.Sqrt(ssW / float64(n-1))
+	}
+
+	scores := make([]float64, n)
+	order := make([]int, n)
+	for i, p := range pass {
+		var zt, zw float64
+		if sdT > 0 {
+			zt = (p.rt - meanT) / sdT
+		}
+		if sdW > 0 {
+			zw = (p.rw - meanW) / sdW
+		}
+		scores[i] = 0.5 * (zt + zw)
+		order[i] = i
+	}
+	sort.Slice(order, func(a, b int) bool { return scores[order[a]] < scores[order[b]] })
+	pcts := make([]float64, n)
+	for i := 0; i < n; {
+		j := i
+		for j+1 < n && scores[order[j+1]] == scores[order[i]] {
+			j++
+		}
+		avgRank := float64(i+j) / 2.0
+		pct := 50.0
+		if n > 1 {
+			pct = 100.0 * avgRank / float64(n-1)
+		}
+		for k := i; k <= j; k++ {
+			pcts[order[k]] = pct
+		}
+		i = j + 1
+	}
+
+	model := fmt.Sprintf(
+		"composite z-score of Mass^(1/3)/Tail.Length (mean %.4f, sd %.4f) and Mass^(1/3)/Wing.Length (mean %.4f, sd %.4f) across %d Passeriformes; skeletal/appendage proxy only (confounded in photos by feather fluffing/piloerection, specimen shrinkage ~1-3%% in unflattened chord/tail, and separately compiled species-mean masses)",
+		meanT, sdT, meanW, sdW, n)
+	for i, p := range pass {
+		species[p.idx].Compactness = &Compactness{
+			MassToTail: math.Round(p.rt*10000) / 10000,
+			MassToWing: math.Round(p.rw*10000) / 10000,
+			Score:      math.Round(scores[i]*1000) / 1000,
+			Percentile: math.Round(pcts[i]*10) / 10,
+			Prov: Provenance{
+				Kind:   Modeled,
+				Source: "AVONET v7 (Mass, Tail.Length, Wing.Length)",
+				Model:  model,
+			},
+		}
+	}
 }
 
 // Name returns the English name for a locale, falling back to the world name.

@@ -2184,3 +2184,14 @@ Covers: [product.nextView](../../../local/product/presentation.md#nextview), [pa
 
 **Assertions:** the home page places **Random** (`class="random"`) directly after **Reset** in `.countrow` with `rel="nofollow"` and `/?…&random=1`, styled with the green action palette (`#12321f` background, `#2f8050` border, `--ink` text); requesting `/?…&random=1` returns `303 See Other` with `Cache-Control: no-store` and no `ETag` to `/species/<id>` (carrying active `units=` and `names=`) for a species that matches every active filter (`Family`, `Place`, `Month`, `Habitat`, `Diet`, `Reporting frequency`, `q=`) even when `show=pinned` or `pin=` is set; repeated requests can reach every matching species; and when zero birds match the filters, **Random** renders disabled (`aria-disabled="true"`) and `/?…&random=1` redirects `303` back to the home page without `random`.
 
+## compactnessOrdering
+
+**Order by includes Compactness (`by=compactness`), sorting passerines most compact first in `0.5 SD` tiers with non-passerines last, and detail pages show the passerine compactness metric and its definition**
+
+Covers: [product.oneSelectedMetric](../../../local/product/ordering.md#oneselectedmetric), [product.ascendingOrder](../../../local/product/ordering.md#ascendingorder), [product.sectionBreakRule](../../../local/product/ordering.md#sectionbreakrule), [product.sectionHeadersStateRange](../../../local/product/ordering.md#sectionheadersstaterange), [product.tierHistogram](../../../local/product/ordering.md#tierhistogram), [product.everydayDefinitions](../../../local/product/measurements.md#everydaydefinitions), [product.labeledDetailDiagram](../../../local/product/measurements.md#labeleddetaildiagram), [product.nextView](../../../local/product/presentation.md#nextview)
+
+**Method:** unit tests on `view.SectionsByCompactness`, HTTP handler and template rendering tests over `/?by=compactness` (forward and `rev=1`) and passerine vs. non-passerine `/species/<code>` pages, and `TestTooltipsSayWhatEachMeasures` / Chrome layout checks
+
+**Assertions:** `Order by` offers `Compactness` (`by=compactness`, summary `compactness ↓`); `/?by=compactness` places Passeriformes ahead of non-passerines sorted descending by `score` across `0.5 SD` bands with matching histogram bars and empty-band gaps, and places non-passerines in one final tier labeled `Non-passerines (Passeriformes only)`; `/?by=compactness&rev=1` reverses the order (`compactness ↑`); passerine tiles on `/?by=compactness` carry the score, percentile, and component ratios in `.notes` without shifting row alignment; passerine species pages (`/species/amerob`) show `Compactness` with `~` on the `.big` tile and in `Measurements and sources` leading with `product.everydayDefinitions`'s plain sentence, while non-passerine species pages (`/species/greblu`) omit `Compactness`.
+
+

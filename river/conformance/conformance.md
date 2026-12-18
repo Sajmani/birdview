@@ -1727,3 +1727,30 @@ Gates: yes, in `go test ./...` (CI and image build; browser checks skip without 
 
 Watched failing: 2026-12-14, before adding the Random button and `random=1` handler (`TestNextRandomButton`: `Random link after Reset missing or misordered: resetIdx=29347 randIdx=-1`).
 
+## dataset.passerineCompactnessComputed
+
+Criterion: [dataset.passerineCompactnessComputed](../requirements/composed/internal/dataset/acceptance.md#passerinecompactnesscomputed)
+
+Guardrails: `internal/avonet/avonet_test.go:TestNumMissingAndNonPositiveHandling`;
+  `internal/avonet/avonet_test.go:TestAVONET2PasseriformesColumnsAndMissingValues`;
+  `cmd/birdview-ingest/main_test.go:TestPasserineCompactness`;
+  `cmd/birdview-ingest/main_test.go:TestCompactnessReport`
+
+Gates: yes, in `go test ./...` (CI and image build)
+
+Watched failing: 2026-12-18, before fixing `avonet.num()` `NaN` handling (`TestNumMissingAndNonPositiveHandling`: `num("NaN") = NaN, want 0`) and before adding `dataset.ComputePasserineCompactness` and `-compactness-report` (`TestPasserineCompactness` and `TestCompactnessReport` failed compilation with `undefined: Compactness`, `undefined: ComputePasserineCompactness`, `undefined: buildCompactnessReport`).
+
+## app.compactnessOrdering
+
+Criterion: [app.compactnessOrdering](../requirements/composed/internal/app/acceptance.md#compactnessordering)
+
+Guardrails: `internal/view/view_test.go:TestSectionsByCompactness`;
+  `cmd/birdview/next_test.go:TestOrderByCompactness`;
+  `cmd/birdview/main_test.go:TestTooltipsSayWhatEachMeasures`;
+  `cmd/birdview/pages_test.go:TestRenderedTextContrast`;
+  `cmd/birdview/phone_test.go:TestPagesFitAPhone`
+
+Gates: yes, in `go test ./...` (CI and image build; browser checks skip without Chrome)
+
+Watched failing: 2026-12-18, before adding `view.ByCompactness`, `view.SectionsByCompactness`, `by=compactness` UI ordering/sections, and passerine detail display (`TestSectionsByCompactness` failed compilation with `undefined: Compactness` / `undefined: SectionsByCompactness`; `TestOrderByCompactness` failed compilation and assertion checks before `by=compactness` and the `"Compactness"` everyday definition existed).
+

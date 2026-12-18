@@ -6418,3 +6418,38 @@ Kind: Direct — adds a green **Random** action link after **Reset** on the home
 ### Why
 
 Readers exploring a region, season, family, or habitat often want to jump straight to a representative bird to inspect its measurements and sources without picking one from the list. Using `/?…&random=1` with `Cache-Control: no-store` works without JavaScript, keeps the home page's HTML deterministic so `ETag` revalidation (`app.honestRevalidation`) stays sound, ensures Back + Random picks a fresh bird instead of hitting a cached redirect, and stays covered by `/robots.txt`'s `Disallow: /*?*` and crawler enforcement.
+
+---
+
+## passerineCompactnessMetric
+
+**Order by includes Compactness (`by=compactness`), prototyping a Passeriformes skeletal/appendage-proportion proxy from AVONET `Mass`, `Tail.Length`, and `Wing.Length`**
+
+Date: 2026-12-18
+
+Decided by: Sameer ([#70](https://github.com/Sajmani/birdview/issues/70))
+
+Status: accepted
+
+Affects: [product.oneSelectedMetric](../local/product/ordering.md#oneselectedmetric), [product.ascendingOrder](../local/product/ordering.md#ascendingorder), [product.sectionBreakRule](../local/product/ordering.md#sectionbreakrule), [product.sectionHeadersStateRange](../local/product/ordering.md#sectionheadersstaterange), [product.tierHistogram](../local/product/ordering.md#tierhistogram), [product.everydayDefinitions](../local/product/measurements.md#everydaydefinitions), [product.labeledDetailDiagram](../local/product/measurements.md#labeleddetaildiagram), [product.provenancePerMetric](../local/product/measurements.md#provenancepermetric), [product.nextView](../local/product/presentation.md#nextview)
+
+Subject: `ordering.compactness`
+
+Kind: Direct — prototypes a passerine compactness ("borbiness") proxy in `birdview-ingest` and exposes `by=compactness` sorting, sectioning, and diagnostic reporting
+
+### Decided
+
+1. **Passeriformes-only AVONET structural proxy (`Compactness`).** In `birdview-ingest`, species in `Passeriformes` with positive `Mass`, `Tail.Length`, and `Wing.Length` (verified across `AVONET2_eBird`, `AVONET1_BirdLife`, and `AVONET3_BirdTree`: 0 missing/non-positive values among passerines, with explicit `> 0` guards) carry a `compactness` record:
+   - `massToTail`: `Mass^(1/3) / Tail.Length` (`g^(1/3)/mm`, capturing short-tailed compact proportions)
+   - `massToWing`: `Mass^(1/3) / Wing.Length` (`g^(1/3)/mm`, capturing stubby-winged vs. long-winged proportions)
+   - `score`: composite z-score `0.5 * (z(massToTail) + z(massToWing))`, standardized within the dataset's drawn `Passeriformes`
+   - `percentile`: `0`–`100` average-rank percentile of `score` within `Passeriformes`
+   - Non-passerines omit `compactness` (`nil`) because flightless ratites (e.g., kiwis with placeholder `0.1 mm` wing/tail) and penguins distort linear appendage ratios.
+2. **Honest provenance and measurement caveats.** `Compactness` carries `kind: "modeled"` naming AVONET v7 (`Mass`, `Tail.Length`, `Wing.Length`) and explicitly documents caveats: this is a skeletal/appendage-proportion proxy rather than literal plumage roundness (confounded in photos by feather fluffing/piloerection and hemisphere/family sampling bias), museum-skin `Wing.Length` (unflattened chord) and `Tail.Length` undergo ~1–3% specimen shrinkage and reflect feather wear/ornamental streamers, and `Mass` is a separately compiled species mean (including literature/inferred/genus-average estimates in AVONET's `Mass.Source` and `Inference=YES` for 498 of 6,411 `AVONET2_eBird` passerines). Unlike ratios to `TotalLength`, `massToTail` and `massToWing` rely strictly on AVONET trait inputs and introduce no BirdView-modeled length dependency.
+3. **`Order by → Compactness` (`by=compactness`), `0.5 SD` tiers, and tile/detail presentation.** `Order by` offers `Compactness` after `Tail`, defaulting to *most compact first* (`↓`, highest `score` first; `rev=1` reverses to *least compact first* `↑`). Passerines group into fixed `0.5 SD` `score` bands with empty-band gaps in the histogram, and non-passerines sit together in one final tier (`Non-passerines (Passeriformes only)`). On `/?by=compactness`, each passerine tile displays its score, percentile, and component ratios in `.notes` (preserving above-drawing row alignment); on `/species/<code>`, passerines report `Compactness` on the `.big` detail tile and in `Measurements and sources` with its everyday definition.
+4. **Family and Old World vs. New World diagnostic report (`-compactness-report`).** `birdview-ingest -compactness-report` prints passerine summary statistics, per-family compactness distributions, and an Old World vs. New World comparison controlling for shared families (measured on `world.json`: `n = 6,532` Passeriformes, New World `n = 2,517` mean `z = +0.140` vs. Old World `n = 3,730` mean `z = -0.088`, driven largely by Neotropical suboscines such as `Conopophagidae`, `Grallariidae`, `Rhinocryptidae` and Hawaiian `Fringillidae` vs. Old World `Campephagidae`, `Monarchidae`, `Rhipiduridae`, `Dicruridae`, while shared families like `Sittidae` (`-0.02` vs. `-0.01`) and `Paridae` (`-0.32` vs. `-0.52`) remain closely aligned).
+
+### Why
+
+Birders comparing songbird silhouettes ("borbiness") need an honest, reproducible structural proxy grounded in AVONET's measured traits rather than subjective plumage roundness. Standardizing `Mass^(1/3)/Tail.Length` and `Mass^(1/3)/Wing.Length` via z-scores within `Passeriformes` prevents the tail ratio (3× wider variance than wing chord) from dominating the composite, while fixed `0.5 SD` histogram bands preserve the bell-curve distribution and extreme compact tail (`Xenicus`, `Pnoepyga`, `Grallaria`, `Troglodytes`) without breaking `view.Sections`'s positive-number ratio rule.
+

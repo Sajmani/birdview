@@ -253,6 +253,7 @@ func testDataset() *dataset.Dataset {
 			sp[i].CodeAliases = []string{"grbher3"}
 		}
 	}
+	dataset.ComputePasserineCompactness(sp)
 	return &dataset.Dataset{Families: fams, Species: sp, RegionTotals: totals,
 		Undrawn: undrawnFixture()}
 }

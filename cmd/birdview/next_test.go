@@ -2898,3 +2898,67 @@ func controlNamed(t *testing.T, p nextData, label string) nextControl {
 	t.Fatalf("the count line has no %s setting", label)
 	return nextControl{}
 }
+
+// TestOrderByCompactness checks by=compactness sorting (most compact
+// Passeriformes first, non-passerines in one final tier), 0.5 SD tiers,
+// rev=1 reversal, tile notes, and passerine vs. non-passerine detail pages
+// (decisions.passerineCompactnessMetric).
+//
+// Verifies: app.compactnessOrdering
+func TestOrderByCompactness(t *testing.T) {
+	s := newTestServer(t)
+	p := nextAt(s, "/?by=compactness&month=all&show=all")
+	if p.OrderLabel != "Compactness" {
+		t.Fatalf("OrderLabel = %q, want Compactness", p.OrderLabel)
+	}
+	if v := controlNamed(t, p, "Order by").Value; v != "compactness \u2193" {
+		t.Errorf("Order by summary = %q, want \"compactness ↓\"", v)
+	}
+	if len(p.Tiers) < 2 {
+		t.Fatalf("got %d tiers, want passerine tier(s) + non-passerine tier", len(p.Tiers))
+	}
+	// Passerines precede non-passerines and descend by Score.
+	seenNonPass := false
+	prevScore := math.Inf(1)
+	for _, tl := range p.Tiles {
+		if tl.S.Compactness == nil {
+			seenNonPass = true
+			continue
+		}
+		if seenNonPass {
+			t.Errorf("passerine %s appeared after a non-passerine", tl.S.ID)
+		}
+		if tl.S.Compactness.Score > prevScore {
+			t.Errorf("%s score %.3f > previous %.3f", tl.S.ID, tl.S.Compactness.Score, prevScore)
+		}
+		prevScore = tl.S.Compactness.Score
+	}
+	lastTier := p.Tiers[len(p.Tiers)-1]
+	if !strings.Contains(lastTier.Note, "Non-passerines") {
+		t.Errorf("last tier Note = %q, want Non-passerines note", lastTier.Note)
+	}
+	// Reversing flips the order cleanly.
+	pr := nextAt(s, "/?by=compactness&rev=1&month=all&show=all")
+	if v := controlNamed(t, pr, "Order by").Value; v != "compactness \u2191" {
+		t.Errorf("rev=1 Order by summary = %q, want \"compactness ↑\"", v)
+	}
+	if pr.Tiles[0].S != p.Tiles[len(p.Tiles)-1].S {
+		t.Errorf("rev=1 first tile = %s, want %s", pr.Tiles[0].S.ID, p.Tiles[len(p.Tiles)-1].S.ID)
+	}
+	// Passerine home tiles carry compactness info in .notes under by=compactness.
+	homeBody := mustGet(t, s, "/?by=compactness&month=all&show=all")
+	if !strings.Contains(homeBody, "Compactness ") || !strings.Contains(homeBody, "pct") {
+		t.Errorf("by=compactness home page missing Compactness tile notes")
+	}
+	// Detail page shows Compactness on passerines (tile + table, leading with everyday definition)
+	// and omits it on non-passerines.
+	defs := definitionsFromRequirement(t)
+	passDetail := mustGet(t, s, "/species/amerob?units=metric")
+	if !strings.Contains(passDetail, "Compactness") || !strings.Contains(passDetail, defs["Compactness"]) {
+		t.Errorf("passerine /species/amerob missing Compactness or its everyday definition %q", defs["Compactness"])
+	}
+	nonPassDetail := mustGet(t, s, "/species/greblu?units=metric")
+	if strings.Contains(nonPassDetail, "Compactness") {
+		t.Errorf("non-passerine /species/greblu unexpectedly includes Compactness")
+	}
+}

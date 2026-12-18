@@ -920,6 +920,8 @@ func parseOptions(r *http.Request) options {
 		o.Metric = view.ByFrequency
 	case view.ByTaxonomy:
 		o.Metric = view.ByTaxonomy
+	case view.ByCompactness:
+		o.Metric = view.ByCompactness
 	}
 	// One `step` parameter, read differently by the two sectioning rules
 	// (decisions.frequencyMetric): under Frequency it is a band width in
@@ -1089,6 +1091,11 @@ type tile struct {
 	// measurement line also carries head, neck, and body (product.tileOpensDetail, product.labeledDetailDiagram).
 	Big                       bool
 	HeadStr, NeckStr, BodyStr string
+	// CompactnessStr and CompactnessWhy hold the formatted passerine compactness
+	// proxy and tooltip on species detail pages; CompactnessNote renders on home
+	// tiles when ordered by Compactness (decisions.passerineCompactnessMetric).
+	CompactnessStr, CompactnessWhy string
+	CompactnessNote                *seam
 }
 
 // ebirdURL is the species' page on eBird, by the eBird code it carries from
@@ -1162,7 +1169,27 @@ func newTile(sp *dataset.Species, g view.Geometry, box view.Box, u units, loc da
 			Title: "AviList v2025b records this species as " + strings.ToLower(lbl) + ".",
 		}
 	}
+	if c := sp.Compactness; c != nil {
+		t.CompactnessStr = fmt.Sprintf("%+.2f~ (%s pct)", c.Score, formatOrdinal(int(math.Round(c.Percentile))))
+		t.CompactnessWhy = defined("Compactness", provenanceTip(c.Prov, sp.ScientificName))
+	}
 	return t
+}
+
+func formatOrdinal(n int) string {
+	if n%100 >= 11 && n%100 <= 13 {
+		return fmt.Sprintf("%dth", n)
+	}
+	switch n % 10 {
+	case 1:
+		return fmt.Sprintf("%dst", n)
+	case 2:
+		return fmt.Sprintf("%dnd", n)
+	case 3:
+		return fmt.Sprintf("%drd", n)
+	default:
+		return fmt.Sprintf("%dth", n)
+	}
 }
 
 // innerSpan is the crossbar between the chord ticks, the wingspan less two chords, in mm; false
@@ -1477,6 +1504,14 @@ func (s *server) detail(w http.ResponseWriter, r *http.Request) {
 		row("Body", sp.Segments.Body, view.ByLength, one),
 		row("Tail", sp.Segments.Tail, view.ByLength, one),
 	}...)
+	if c := sp.Compactness; c != nil {
+		rows = append(rows, metricRow{
+			Label:  "Compactness",
+			Value:  fmt.Sprintf("%+.2f (%s pct; M^(1/3)/Tail %.4f, M^(1/3)/Wing %.4f)", c.Score, formatOrdinal(int(math.Round(c.Percentile))), c.MassToTail, c.MassToWing),
+			Kind:   string(c.Prov.Kind),
+			Detail: provenanceTip(c.Prov, sp.ScientificName),
+		})
+	}
 	// Each row says what it measures before where it came from (product.everydayDefinitions).
 	for i := range rows {
 		name := rows[i].Label
@@ -1924,10 +1959,19 @@ func histogram(metric string, secs []sectionView, raw []view.Section, m view.Met
 	out := make([]histBar, 0, len(secs))
 	step := 1 + stepPercent/100
 	for i, sv := range secs {
-		if m != view.ByFrequency && i > 0 && i < len(raw) {
-			gap := math.Floor(math.Log(raw[i].Min/(raw[i-1].Min*step)) / math.Log(step))
-			for k := 0; k < int(gap); k++ {
-				out = append(out, histBar{Empty: true})
+		if i > 0 && i < len(raw) {
+			if m == view.ByCompactness {
+				if !math.IsInf(raw[i-1].Min, 1) && !math.IsInf(raw[i].Min, 1) {
+					gap := int(math.Floor(raw[i-1].Min*2)) - int(math.Floor(raw[i].Min*2)) - 1
+					for k := 0; k < gap; k++ {
+						out = append(out, histBar{Empty: true})
+					}
+				}
+			} else if m != view.ByFrequency {
+				gap := math.Floor(math.Log(raw[i].Min/(raw[i-1].Min*step)) / math.Log(step))
+				for k := 0; k < int(gap); k++ {
+					out = append(out, histBar{Empty: true})
+				}
 			}
 		}
 		var span string
@@ -2113,16 +2157,17 @@ var funcs = template.FuncMap{
 // (product.everydayDefinitions). The requirement's table is the source; TestTooltipsSayWhatEachMeasures reads it and
 // holds these to it word for word.
 var definitions = map[string]string{
-	"Length":   "From the tip of the bill to the tip of the tail.",
-	"Bill":     "From the tip of the bill to where it meets the skull.",
-	"Tail":     "From where the tail leaves the body to the tip of its longest feather.",
-	"Wingspan": "From the tip of one wing to the tip of the other, across the body, with both wings fully extended.",
-	"Chord":    "One folded wing, from the bend of the wing to its tip.",
-	"Inner":    "The middle of the wingspan, between the bends of the two wings: the body and the inner wings.",
-	"Mass":     "How much the bird weighs; the cube is the water that weighs the same.",
-	"Head":     "The parts of the length between the bill and the tail.",
-	"Neck":     "The parts of the length between the bill and the tail.",
-	"Body":     "The parts of the length between the bill and the tail.",
+	"Length":      "From the tip of the bill to the tip of the tail.",
+	"Bill":        "From the tip of the bill to where it meets the skull.",
+	"Tail":        "From where the tail leaves the body to the tip of its longest feather.",
+	"Wingspan":    "From the tip of one wing to the tip of the other, across the body, with both wings fully extended.",
+	"Chord":       "One folded wing, from the bend of the wing to its tip.",
+	"Inner":       "The middle of the wingspan, between the bends of the two wings: the body and the inner wings.",
+	"Mass":        "How much the bird weighs; the cube is the water that weighs the same.",
+	"Head":        "The parts of the length between the bill and the tail.",
+	"Neck":        "The parts of the length between the bill and the tail.",
+	"Body":        "The parts of the length between the bill and the tail.",
+	"Compactness": "A structural compactness proxy for passerines combining mass relative to tail and wing chord, not plumage fluffiness.",
 }
 
 // defined puts a measurement's definition before what is said about its value, as one or more

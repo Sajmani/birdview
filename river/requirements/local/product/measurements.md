@@ -123,6 +123,7 @@ explanations described how values were calculated "rather than what they actuall
 | Inner | The middle of the wingspan, between the bends of the two wings: the body and the inner wings. | derived, the wingspan less two chords ([labeledDetailDiagram](#labeleddetaildiagram)) |
 | Mass | How much the bird weighs; the cube is the water that weighs the same. | AVONET body mass |
 | Head, Neck, Body | The parts of the length between the bill and the tail. | modeled ([diagram.segmentComposition](diagram.md#segmentcomposition)) |
+| Compactness | A structural compactness proxy for passerines combining mass relative to tail and wing chord, not plumage fluffiness. | modeled composite z-score of AVONET `Mass^(1/3)/Tail.Length` and `Mass^(1/3)/Wing.Length` within `Passeriformes` ([decisions.passerineCompactnessMetric](../../decisions/decisions.md#passerinecompactnessmetric)) |
 
 The definitions say what a value represents, not how it was obtained; the provenance that follows
 says that, and an estimate keeps its `~`.
@@ -181,7 +182,7 @@ means adding it to the tile. It is a rule rather than a list because a list let 
 
 The detail view's tile is the home page's tile, larger ([tileOpensDetail](presentation.md#tileopensdetail)), and its measurement lines
 carry every segment: **length, bill, head, neck, body, and tail**, then **wingspan, inner span, and
-wing chord**, named Wingspan, Inner, and Chord. An estimated value carries the same `~` as everywhere else. The drawing itself carries
+wing chord**, named Wingspan, Inner, and Chord (plus **Compactness** for passerines, carrying `~` as modeled; [decisions.passerineCompactnessMetric](../../decisions/decisions.md#passerinecompactnessmetric)). An estimated value carries the same `~` as everywhere else. The drawing itself carries
 one label, the mass beside its cube, as on the home page ([decisions.textSizeFloor](../../decisions/decisions.md#textsizefloor)).
 
 **A measurement's name is set in its part's color** ([oneDiagramVocabulary](diagram.md#onediagramvocabulary)): **Bill** amber, **Tail**

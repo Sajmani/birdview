@@ -61,6 +61,7 @@ Hover over a number to see what it measures and where it came from.
 - **Mass:** How much the bird weighs; the cube is the water that weighs the same.
 - **Head, neck, and body**, on a bird's own page: The parts of the length between the bill and the tail.
   They are estimated, not measured.
+- **Compactness**, for passerines (order Passeriformes): A structural compactness proxy for passerines combining mass relative to tail and wing chord, not plumage fluffiness.
 
 ### The figure
 
@@ -105,7 +106,8 @@ Every setting that can be all starts its choices with **All**, marked when it is
   setting to its default and keeps the pins; **Random** jumps to a random matching bird's detail page.
 - **Order by:** **Frequency**, how often a bird is recorded, most often first (see
   [below](#sorting-by-how-often-a-bird-is-recorded)), or **Length**, **Wingspan**, **Mass**,
-  **Bill**, or **Tail**, smallest first. Choose the order again to reverse it. A Northern Harrier
+  **Bill**, or **Tail**, smallest first, **Taxonomy**, in AviList order, or **Compactness** for
+  passerines, most compact first. Choose the order again to reverse it. A Northern Harrier
   and a Cooper's Hawk sort close together by length and mass, and far apart by wingspan.
 - **Month:** **All**, the default, is every month; **Now** is this month, by your device's clock.
   A bird with too few records to tell is shown in every month, and says so.

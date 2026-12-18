@@ -55,6 +55,15 @@ Cocos and Brown Booby, and Vega and American Herring Gull.
 Counts are over all 1082 species in the dataset. Mass is in grams, lengths in millimeters. The
 five segments sum to total length; mass and wingspan are not part of the sum.
 
+For **Passeriformes** only, BirdView also computes a prototype structural **compactness** proxy from
+`Mass^(1/3) / Tail.Length` and `Mass^(1/3) / Wing.Length`, standardized as their mean z-score
+across all passerines in the dataset (grouped into `0.5 SD` bands under **Order by →
+Compactness**). It captures body mass relative to tail and folded-wing length rather than plumage
+fluffiness; AVONET `Tail.Length` and `Wing.Length` are measured primarily on museum skins
+(subject to post-mortem feather/soft-tissue shrinkage and dry vs. relaxed wing flattening), while
+`Mass` comes from published literature and ~8% inferred/modeled AVONET sources
+([the decision record](../river/requirements/decisions/decisions.md#passerinecompactnessmetric)).
+
 ### Why every length is modeled
 
 AVONET, the only openly licensed morphology dataset with this coverage, **has no body length and

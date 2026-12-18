@@ -1066,8 +1066,8 @@ home page in those. Its footer carries the full credits, which every other page 
 - **One scale.** Every bird shown is drawn to the scale of the longest. Its length, wingspan, and
   mass are text under the drawing.
 - **Order.** By how often recorded (the default, most often first), or by length, wingspan,
-  mass, bill, or tail (smallest first). Choosing the chosen order again reverses it (`rev=1`).
-  Order by is the first setting on the count line after Birds ([birdPresets](#birdpresets)).
+  mass, bill, or tail (smallest first), or by passerine compactness (most compact first, non-passerines last; [decisions.passerineCompactnessMetric](../../decisions/decisions.md#passerinecompactnessmetric)), or by taxonomy ([decisions.orderByTaxonomy](../../decisions/decisions.md#orderbytaxonomy)). Choosing the chosen order again reverses it (`rev=1`).
+  Order by is the first setting on the count line after Birds ([birdPresets](#birdpresets)). Under `by=compactness`, each passerine tile displays its compactness score, percentile, and component ratios in `.notes` (preserving above-drawing row alignment).
 - **Show.** Which birds are drawn is one setting with three answers, always in view under the
   heading, and one parameter, `show`: **First [100]** draws the first 100 of the order plus
   any pinned birds past them (`show=<n>`; 100 is the default, which the address leaves out), and

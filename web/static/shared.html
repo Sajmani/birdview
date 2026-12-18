@@ -58,6 +58,7 @@
       <span{{if ne .S.Wingspan.Prov.Kind "measured"}} class="est"{{end}} title="{{tip "Wingspan" .S.Wingspan.Prov .S.ScientificName}}">Wingspan {{.Wing}}</span>
       {{with .InnerStr}}<span class="est" title="{{$.InnerWhy}}"><span class="k k-wing">Inner</span> {{.}}</span>
       {{end}}{{with .ChordStr}}<span{{if ne $.S.WingChord.Prov.Kind "measured"}} class="est"{{end}} title="{{tip "Chord" $.S.WingChord.Prov $.S.ScientificName}}"><span class="k k-chord">Chord</span> {{.}}</span>{{end}}
+      {{if .Big}}{{with .CompactnessStr}}<span class="est" title="{{$.CompactnessWhy}}">Compactness {{.}}</span>{{end}}{{end}}
     </div>
     {{/* How much of the species observations held by the regions currently
          on screen (product.shareOfRecords). It answers the question the filtered page is
@@ -92,7 +93,8 @@
       <span class="sn">{{.S.ScientificName}}</span>
     </div>
   </div>
-  {{if or .ExtinctNote (and .Commonest .Commonest.Seams) .SameAs}}<div class="notes">{{with .ExtinctNote}}<span class="seam"
+  {{if or .ExtinctNote .CompactnessNote (and .Commonest .Commonest.Seams) .SameAs}}<div class="notes">{{with .ExtinctNote}}<span class="seam"
+    title="{{.Title}}">{{.Text}}</span>{{end}}{{with .CompactnessNote}}<span class="seam"
     title="{{.Title}}">{{.Text}}</span>{{end}}{{with .Commonest}}{{range .Seams}}<span class="seam"
     title="{{.Title}}">{{.Text}}</span>{{end}}{{end}}{{range .SameAs}}<span class="seam"
     title="{{.Title}}">{{.Text}}</span>{{end}}</div>{{end}}

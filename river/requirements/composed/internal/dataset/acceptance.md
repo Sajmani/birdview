@@ -582,3 +582,14 @@ Covers: [product.regionAndMonthFilter](../../../local/product/filtering.md#regio
 **Method:** unit tests over `data/world-regions.tsv`, `data/world-region-boundaries.json`, `data/world-admin1-boundaries/*.json.gz`, and synthetic `world-regions.sql` download archives in `cmd/birdview-regions`
 
 **Assertions:** `data/world-regions.tsv` holds `>= 250` GADM `level0` countries/territories (excluding `XCA`, with full fixed display names for `HMD`, `SGS`, `SHN`, and `UMI`), `>= 3,000` `level1` subdivisions, a clean geographic-zone partition over all countries, unique slugs with preserved NA codes/postal abbreviations and retired NA redirects (`NY` -> `USA.33_1`, `MidwayAtoll` -> `UMI.6_1`); Stage-1 `data/world-region-boundaries.json` and every Stage-2 `data/world-admin1-boundaries/<country>.json.gz` is `<= 200 * 1024` bytes gzipped, every Stage-1 `Land` with `Sub: true` has its matching `<country>.json.gz`, and Stage-1 -> Stage-2 point lookups resolve major countries, admin-1 units, overseas territories (`GUF`, `REU`, `SJM`, `BES`, `UMI`), and country-only microstates (`SGP`) cleanly; and `birdview-regions` processes a `world-regions.sql` zip deterministically into country and parent-gated per-country admin-1 tables preserving withheld iNaturalist and below-bar counts.
+
+## passerineCompactnessComputed
+
+**`AVONET2_eBird` parsing handles missing/non-positive values cleanly, and `birdview-ingest` computes `Compactness` (`massToTail`, `massToWing`, `score`, `percentile`) for every Passeriformes species with well-formed `modeled` provenance**
+
+Covers: [product.traitsFromAvonet](../../../local/product/dataset.md#traitsfromavonet), [product.traitsPerSpecies](../../../local/product/dataset.md#traitsperspecies), [product.provenancePerMetric](../../../local/product/measurements.md#provenancepermetric)
+
+**Method:** unit tests in `internal/avonet` on `AVONET2_eBird` column names and missing-value parsing, property tests over `birdview-ingest` output for both North American and `-world` builds, and diagnostic report tests
+
+**Assertions:** `internal/avonet` reads `Order2`, `Mass`, `Tail.Length`, and `Wing.Length` from `AVONET2_eBird` and converts missing/`NA`/non-positive cells to `0` while verifying `0` missing/non-positive `Mass`, `Tail.Length`, and `Wing.Length` across all Passeriformes in the vendored workbook; every drawn `Passeriformes` species carries `Compactness != nil` with positive `MassToTail = Mass^(1/3)/Tail` and `MassToWing = Mass^(1/3)/WingChord`, finite `Score` (`0.5*(z_tail + z_wing)` with mean ~0 across passerines), `Percentile` in `[0, 100]`, and `modeled` provenance naming AVONET v7 and measurement caveats; every non-Passeriformes species has `Compactness == nil`; and the diagnostic report computes per-family distributions and Old World vs. New World clade summaries without crashing on zero-match or missing-region inputs.
+

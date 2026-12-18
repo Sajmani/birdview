@@ -1366,3 +1366,72 @@ func TestWorldBuildCoversAviList(t *testing.T) {
 			nonExtinctUndrawn, extantDenominator, maxUnmatchedFraction)
 	}
 }
+
+// Verifies: dataset.passerineCompactnessComputed
+func TestPasserineCompactness(t *testing.T) {
+	ds := load(t)
+	passerines := 0
+	sumScore := 0.0
+	bySci := map[string]*dataset.Species{}
+	for i := range ds.Species {
+		sp := &ds.Species[i]
+		bySci[sp.ScientificName] = sp
+		if sp.Order != "Passeriformes" {
+			if sp.Compactness != nil {
+				t.Errorf("non-passerine %s (%s) unexpectedly has Compactness", sp.ScientificName, sp.Order)
+			}
+			continue
+		}
+		passerines++
+		c := sp.Compactness
+		if c == nil {
+			t.Errorf("passerine %s missing Compactness", sp.ScientificName)
+			continue
+		}
+		wantTail := math.Cbrt(sp.Mass.Value) / sp.Segments.Tail.Value
+		wantWing := math.Cbrt(sp.Mass.Value) / sp.WingChord.Value
+		if math.Abs(c.MassToTail-wantTail) > 5e-4 {
+			t.Errorf("%s MassToTail = %.4f, want %.4f", sp.ScientificName, c.MassToTail, wantTail)
+		}
+		if math.Abs(c.MassToWing-wantWing) > 5e-4 {
+			t.Errorf("%s MassToWing = %.4f, want %.4f", sp.ScientificName, c.MassToWing, wantWing)
+		}
+		if math.IsNaN(c.Score) || math.IsInf(c.Score, 0) {
+			t.Errorf("%s invalid Score = %v", sp.ScientificName, c.Score)
+		}
+		if c.Percentile < 0 || c.Percentile > 100 {
+			t.Errorf("%s Percentile = %v, want [0, 100]", sp.ScientificName, c.Percentile)
+		}
+		if c.Prov.Kind != dataset.Modeled || !strings.Contains(c.Prov.Source, "AVONET") ||
+			!strings.Contains(c.Prov.Model, "Mass^(1/3)") || !strings.Contains(c.Prov.Model, "piloerection") {
+			t.Errorf("%s Compactness provenance incomplete: %+v", sp.ScientificName, c.Prov)
+		}
+		sumScore += c.Score
+	}
+	if passerines < 400 {
+		t.Fatalf("Passeriformes count = %d, want >= 400", passerines)
+	}
+	if mean := sumScore / float64(passerines); math.Abs(mean) > 1e-2 {
+		t.Errorf("Passeriformes mean Score = %.4f, want ~0", mean)
+	}
+	wren := bySci["Troglodytes pacificus"]
+	flycatcher := bySci["Tyrannus forficatus"]
+	if wren == nil || flycatcher == nil || wren.Compactness.Score <= flycatcher.Compactness.Score {
+		t.Errorf("expected Pacific Wren (%v) to score higher than Scissor-tailed Flycatcher (%v)", wren, flycatcher)
+	}
+}
+
+// Verifies: dataset.passerineCompactnessComputed
+func TestCompactnessReport(t *testing.T) {
+	ds := load(t)
+	report := buildCompactnessReport(ds, nil)
+	for _, want := range []string{"Passeriformes", "Mass^(1/3)/Tail.Length", "Mass^(1/3)/Wing.Length", "Troglodytidae", "Caveats"} {
+		if !strings.Contains(report, want) {
+			t.Errorf("compactness report missing %q:\n%s", want, report)
+		}
+	}
+	// Empty dataset must not panic.
+	if empty := buildCompactnessReport(&dataset.Dataset{}, nil); !strings.Contains(empty, "0 Passeriformes") {
+		t.Errorf("empty dataset report = %q, want 0 Passeriformes", empty)
+	}
+}
