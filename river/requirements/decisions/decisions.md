@@ -6421,6 +6421,7 @@ Readers exploring a region, season, family, or habitat often want to jump straig
 
 ---
 
+<<<<<<< HEAD
 ## wingspanModelGlobalScope
 
 **The wingspan model's claims, Fox's geographic scope, and candidate datasets reviewed under worldwide expansion**
@@ -6483,3 +6484,32 @@ Kind: Direct — adds genus-level drill-down inside Family filter popover and in
 ### Why
 
 Birders comparing birds or looking for specific clades often want to narrow by genus without needing to inspect each species or filter by full family. Pairing each genus with its most-reported species makes Latin genus names immediately intelligible, lazy-loading via `/genera.json` keeps the home page fast, and anchoring each dropdown beneath its clicked chip keeps large orders like Passeriformes usable. Providing genus and family chips directly on tiles lets readers pivot directly from a bird of interest to its closest relatives with a single click.
+
+---
+
+## speciesPageRegionSubregions
+
+**Species page region chips with subdivisions expand to list their subregions, highlighting where the bird appears**
+
+Date: 2026-12-21
+
+Decided by: Sameer ([#72](https://github.com/Sajmani/birdview/issues/72))
+
+Status: accepted
+
+Affects: [speciesPageRegionListAndMap](#speciespageregionlistandmap), [placeChipSubregionDrilldown](#placechipsubregiondrilldown), [product.categoryProvenance](../local/product/measurements.md#categoryprovenance)
+
+Subject: `presentation.detail_view.region_subregions`
+
+Kind: Direct — turns species page region chips with subdivisions into expandable controls listing subregions
+
+### Decided
+
+1. **Expandable region chip with dropdown (`▾`).** In the species page's `Regions (N)` list, each region chip with subdivisions in the active dataset (`Country -> Admin-1`, `Admin-1 -> County`, or `IHO Sea Area -> EEZ/High Seas`) renders as a split control (`.chipwrap.regchip-wrap`) with a trailing dropdown arrow (`▾`, `summary.subtrig.regsubtrig`) toggling an inline subregion menu (`.subpop`) inside `<details class="subdrop" name="subdrop">`.
+2. **Lazy population from `data-subs` and anchored placement.** Where the species page embeds `.rm-box[data-subs]` for the range map, each chip's `.subpop` is populated lazily on `<details>` `toggle` from that existing JSON (falling back to inline server rendering only when no range map `data-subs` is present), avoiding duplicating thousands of subdivision links in the HTML. Opening a dropdown anchors `.subpop` directly below the clicked chip rather than at the bottom of a tall region group.
+3. **Subregions listed with presence highlighting.** Expanding the dropdown lists `All birds in <Region>` plus every child subdivision of that region in alphabetical order. Subdivisions where the species appears (at least 5 records, not below bar) are highlighted with `.btn.on`, and each subregion links to the home page filtered to that subregion (`/?region=<slug>`), matching the Place filter and range map drawer conventions.
+4. **Plain chips for regions without subdivisions.** Regions without registered subdivisions in the active dataset remain plain clickable links to `/?region=<slug>`.
+
+### Why
+
+On species pages at worldwide or county scale, the `Regions (N)` row lists regions with their subdivision fraction (e.g. `Brazil 2/27`), but clicking the chip navigated away to the entire country, leaving readers with no way in the list to discover which specific subregions the bird appears in ([#72](https://github.com/Sajmani/birdview/issues/72)). Reusing the range map's `data-subs` JSON avoids doubling page HTML on widespread species, and anchoring `.subpop` directly below the clicked chip keeps long lists (like Seas or Africa) usable.

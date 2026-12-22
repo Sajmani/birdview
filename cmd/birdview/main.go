@@ -2350,12 +2350,13 @@ func provenanceTip(p dataset.Provenance, own string) string {
 }
 
 // regionChip is one non-wrapping clickable region pill on a species page
-// (decisions.speciesPageRegionListAndMap).
+// (decisions.speciesPageRegionListAndMap, decisions.speciesPageRegionSubregions).
 type regionChip struct {
 	Name  string
 	Frac  string
 	Title string
 	URL   template.URL
+	Sub   *nextSubMenu
 }
 
 // regionZoneGroup groups a species' regions by geographic zone.
@@ -2452,6 +2453,7 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 		var groups []regionZoneGroup
 		var plain []string
 		hasFrac := false
+		rm := s.buildSpeciesRangeMap(sp, opt, counties)
 		for _, z := range cat.Zones() {
 			var chips []regionChip
 			for _, rg := range cat.InZone(z) {
@@ -2471,11 +2473,46 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 					}
 				}
 				plain = append(plain, plainItem)
+				var sub *nextSubMenu
+				if opt.Counties != nil {
+					kids := cat.ChildrenOf(rg.ID)
+					if len(kids) > 0 {
+						sub = &nextSubMenu{
+							ID:      rg.ID,
+							Title:   "Choose subregions of " + rg.Name,
+							AllURL:  nextURL(rq),
+							AllName: "All birds in " + rg.Name,
+						}
+						// When the range map already embeds this region's
+						// subdivisions in data-subs, detail.html populates
+						// .subpop lazily on toggle to avoid duplicating the
+						// list in HTML (decisions.speciesPageRegionSubregions).
+						if rm == nil || !rm.SubIDs[rg.ID] {
+							for _, kid := range kids {
+								kq := cloneValues(baseQ)
+								kq.Set("region", kid.Slug())
+								e, found := opt.Counties.entry(sp, kid.ID)
+								on := found && !e.Below()
+								choiceTitle := "Not listed in " + kid.Name + " — view birds"
+								if on {
+									choiceTitle = "Present in " + kid.Name + " — view birds"
+								}
+								sub.Choices = append(sub.Choices, nextChoice{
+									Label: kid.Name,
+									Title: choiceTitle,
+									On:    on,
+									URL:   nextURL(kq),
+								})
+							}
+						}
+					}
+				}
 				chips = append(chips, regionChip{
 					Name:  rg.Name,
 					Frac:  frac,
 					Title: title,
 					URL:   nextURL(rq),
+					Sub:   sub,
 				})
 			}
 			if len(chips) > 0 {
@@ -2497,7 +2534,7 @@ func (s *server) categories(sp *dataset.Species, opt options) []categoryRow {
 			DocLabel:     "how regions are decided",
 			RegionGroups: groups,
 			RegionCount:  len(plain),
-			RangeMap:     s.buildSpeciesRangeMap(sp, opt, counties),
+			RangeMap:     rm,
 			MapURL:       ebirdMapURL(sp),
 		})
 	}

@@ -100,7 +100,8 @@ type speciesRangeMap struct {
 	Absent  []string
 	Present []rangeMapHit
 	Seas    []rangeMapSea
-	SubJSON string // JSON map of regionID -> subregion drawer data for clickable regions
+	SubJSON string          // JSON map of regionID -> subregion drawer data for clickable regions
+	SubIDs  map[string]bool // region IDs present in SubJSON (not serialized)
 }
 
 type rangeMapHit struct {
@@ -433,7 +434,8 @@ func (s *server) buildSpeciesRangeMap(sp *dataset.Species, opt options, counties
 		for _, kid := range kids {
 			kq := cloneValues(baseQ)
 			kq.Set("region", kid.Slug())
-			_, on := opt.Counties.entry(sp, kid.ID)
+			e, found := opt.Counties.entry(sp, kid.ID)
+			on := found && !e.Below()
 			if on {
 				onCount++
 			}
@@ -535,6 +537,10 @@ func (s *server) buildSpeciesRangeMap(sp *dataset.Species, opt options, counties
 		return nil
 	}
 	if len(subDrawers) > 0 {
+		rm.SubIDs = make(map[string]bool, len(subDrawers))
+		for id := range subDrawers {
+			rm.SubIDs[id] = true
+		}
 		if b, err := json.Marshal(subDrawers); err == nil {
 			rm.SubJSON = string(b)
 		}

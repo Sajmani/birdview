@@ -248,8 +248,8 @@ Curlew, reach the bar nowhere; their pages show no Regions row.
 
 **Counties, where BirdView serves them, list a bird under a stricter rule**: its state must list it,
 and it needs at least 5 records in the county as well as 1 per million of the county's records. A
-bird's page does not name every county. After each state or province it says how many of its
-counties list the bird out of how many it has: *TX 254/254* for American Robin.
+bird's page does not name every county in the main row. After each state, province, or country it says how many of its
+counties or subdivisions list the bird out of how many it has: *TX 254/254* for American Robin, with a dropdown arrow (▾) expanding to list the subregions.
 
 **The ocean boxes are approximate**: disjoint coordinate rectangles, so a record falls in at most
 one, drawn to separate the birds rather than to follow any published maritime limit.
