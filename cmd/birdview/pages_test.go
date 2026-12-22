@@ -149,6 +149,7 @@ var noPages = map[string]string{
 	"/boundaries/": "the region boundary file, JSON",
 	"/birds.json":  "the names the home page's find box searches, JSON",
 	"/places.json": "the places the home page's Place box searches, JSON",
+	"/genera.json": "the genera the Family popover lazy-loads, JSON",
 }
 
 // TestEveryKindOfPageIsDiscovered checks the discovery the other page checks

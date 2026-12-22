@@ -1565,6 +1565,7 @@ func TestNextKeepsEveryParameter(t *testing.T) {
 			case len(changed) == 0:
 			case len(changed) == 1:
 			case len(changed) == 2 && changed[0] == "by" && changed[1] == "rev":
+			case len(changed) == 2 && changed[0] == "family" && changed[1] == "genus":
 			default:
 				t.Errorf("%s changes %v; a control may change only its own setting", href, changed)
 			}
@@ -2884,6 +2885,202 @@ func TestNextRandomButton(t *testing.T) {
 	s.ServeHTTP(cw, cr)
 	if cw.Code != http.StatusForbidden {
 		t.Errorf("crawler GET /?random=1 = %d, want 403", cw.Code)
+	}
+}
+
+// TestGenusFilters verifies genus filtering, toggling and replacement semantics,
+// Family control dropdown menus and parent control chips, and bird tile chips
+// (decisions.genusFilters).
+//
+// Verifies: app.genusFilters
+func TestGenusFilters(t *testing.T) {
+	s := newTestServerReal(t)
+	fixNextClock(t, time.October)
+
+	// 1. Filtering by genus alone
+	p := nextAt(s, "/?genus=Corvus&show=all")
+	if len(p.Tiles) == 0 {
+		t.Fatal("no birds found for ?genus=Corvus")
+	}
+	for _, tile := range p.Tiles {
+		if tile.Genus != "Corvus" {
+			t.Errorf("bird %s has genus %s, want Corvus", tile.S.ID, tile.Genus)
+		}
+	}
+
+	// 2. Multi-value genus filtering
+	pMulti := nextAt(s, "/?genus=Corvus&genus=Cyanocitta&show=all")
+	if len(pMulti.Tiles) <= len(p.Tiles) {
+		t.Errorf("expected more birds with Corvus and Cyanocitta than Corvus alone (%d <= %d)", len(pMulti.Tiles), len(p.Tiles))
+	}
+	hasCorvus := false
+	hasCyano := false
+	for _, tile := range pMulti.Tiles {
+		if tile.Genus == "Corvus" {
+			hasCorvus = true
+		} else if tile.Genus == "Cyanocitta" {
+			hasCyano = true
+		} else {
+			t.Errorf("unexpected genus %s for bird %s", tile.Genus, tile.S.ID)
+		}
+	}
+	if !hasCorvus || !hasCyano {
+		t.Errorf("expected both Corvus and Cyanocitta: got corvus=%v cyano=%v", hasCorvus, hasCyano)
+	}
+
+	// 3. Composing family and genus
+	pFamOnly := nextAt(s, "/?family=Turdidae&show=all")
+	pComposed := nextAt(s, "/?family=Turdidae&genus=Corvus&show=all")
+	if len(pComposed.Tiles) != len(pFamOnly.Tiles)+len(p.Tiles) {
+		t.Errorf("composed Turdidae + Corvus count = %d, want %d (%d + %d)",
+			len(pComposed.Tiles), len(pFamOnly.Tiles)+len(p.Tiles), len(pFamOnly.Tiles), len(p.Tiles))
+	}
+
+	// 4. Toggle and replacement semantics
+	// Selecting a genus deselects its parent family if selected
+	qFam := url.Values{"family": {"Corvidae"}}
+	toGenus := s.genusToggle(qFam, "Corvidae", "Corvus")
+	uGenus, _ := url.Parse(string(toGenus))
+	if uGenus.Query().Get("family") != "" {
+		t.Errorf("genusToggle retained family: %v", uGenus.Query().Get("family"))
+	}
+	if uGenus.Query().Get("genus") != "Corvus" {
+		t.Errorf("genusToggle did not add genus: %v", uGenus.Query().Get("genus"))
+	}
+
+	// Selecting a family deselects any of its selected descendant genuses
+	qGenuses := url.Values{"genus": {"Corvus", "Cyanocitta", "Turdus"}}
+	toFam := s.familyToggle(qGenuses, "Corvidae")
+	uFam, _ := url.Parse(string(toFam))
+	if uFam.Query().Get("family") != "Corvidae" {
+		t.Errorf("familyToggle did not add family: %v", uFam.Query().Get("family"))
+	}
+	remainingGenuses := uFam.Query()["genus"]
+	if slices.Contains(remainingGenuses, "Corvus") || slices.Contains(remainingGenuses, "Cyanocitta") {
+		t.Errorf("familyToggle did not remove descendant genuses: %v", remainingGenuses)
+	}
+	if !slices.Contains(remainingGenuses, "Turdus") {
+		t.Errorf("familyToggle removed unrelated genus Turdus: %v", remainingGenuses)
+	}
+
+	// Deselecting an already selected genus removes it
+	qTwoGenuses := url.Values{"genus": {"Corvus", "Cyanocitta"}}
+	toOneGenus := s.genusToggle(qTwoGenuses, "Corvidae", "Corvus")
+	uOneGenus, _ := url.Parse(string(toOneGenus))
+	if uOneGenus.Query().Get("genus") != "Cyanocitta" || len(uOneGenus.Query()["genus"]) != 1 {
+		t.Errorf("genusToggle did not remove selected genus: %v", uOneGenus.Query()["genus"])
+	}
+
+	// Deselecting the last genus returns to All
+	qSingleGenus := url.Values{"genus": {"Corvus"}}
+	toAll := s.genusToggle(qSingleGenus, "Corvidae", "Corvus")
+	uAll, _ := url.Parse(string(toAll))
+	if len(uAll.Query()["genus"]) != 0 || len(uAll.Query()["family"]) != 0 {
+		t.Errorf("genusToggle did not return to All: %v", uAll.Query())
+	}
+
+	// Clear taxon URL clears both family and genus
+	qMixed := url.Values{"family": {"Turdidae"}, "genus": {"Corvus"}}
+	toCleared := s.clearTaxonURL(qMixed)
+	uCleared, _ := url.Parse(string(toCleared))
+	if len(uCleared.Query()["family"]) != 0 || len(uCleared.Query()["genus"]) != 0 {
+		t.Errorf("clearTaxonURL did not clear taxa: %v", uCleared.Query())
+	}
+
+	// 5. Family control UI structure
+	fc := controlNamed(t, p, "Family")
+	if fc.Value != "Corvus" {
+		t.Errorf("fc.Value = %q, want Corvus", fc.Value)
+	}
+	if fc.AllOn {
+		t.Error("fc.AllOn should be false when genus is selected")
+	}
+	if fc.GeneraURL != "/genera.json" {
+		t.Errorf("fc.GeneraURL = %q, want /genera.json", fc.GeneraURL)
+	}
+	// Selected row groups Corvidae parent chip directly before its selected genus Corvus
+	if len(fc.Selected) != 2 || !fc.Selected[0].ParentOnly || fc.Selected[0].Label != "Corvidae" || fc.Selected[0].Sub == nil {
+		t.Fatalf("fc.Selected[0] = %+v, want colored Corvidae parent chip", fc.Selected)
+	}
+	parent := fc.Selected[0].Sub
+	if parent.ID != "Corvidae" || len(parent.Choices) == 0 {
+		t.Fatalf("parent chip sub = %+v, want Corvidae with genus choices", parent)
+	}
+	foundSelectedInParent := false
+	for _, ch := range parent.Choices {
+		if ch.Label == "Corvus" && ch.On && ch.Italic && ch.Desc != "" {
+			foundSelectedInParent = true
+		}
+	}
+	if !foundSelectedInParent {
+		t.Errorf("parent chip does not show Corvus as selected with italic label and description")
+	}
+	if fc.Selected[1].Label != "Corvus" || !fc.Selected[1].On || !fc.Selected[1].Italic {
+		t.Errorf("fc.Selected[1] = %+v, want italic selected Corvus", fc.Selected[1])
+	}
+
+	// Member genera in fc.Groups lazy-load via /genera.json (multi-genus only)
+	var corvidaeGroupChoice *nextChoice
+	for _, grp := range fc.Groups {
+		for i := range grp.Choices {
+			if grp.Choices[i].Label == "Corvidae" {
+				corvidaeGroupChoice = &grp.Choices[i]
+				break
+			}
+		}
+	}
+	if corvidaeGroupChoice == nil || corvidaeGroupChoice.Sub == nil {
+		t.Fatal("Corvidae choice in fc.Groups missing Sub dropdown")
+	}
+	if corvidaeGroupChoice.Sub.Lazy != "genera" || len(corvidaeGroupChoice.Sub.Choices) != 0 {
+		t.Errorf("Corvidae Sub dropdown = %+v, want Lazy=genera with 0 inline choices", corvidaeGroupChoice.Sub)
+	}
+	if !corvidaeGroupChoice.HasSub {
+		t.Error("Corvidae in fc.Groups should have HasSub=true when Corvus is selected")
+	}
+
+	// /genera.json serves multi-genus families with top-species descriptions
+	_, genBody := get(t, s, "/genera.json")
+	var genMap map[string][][3]string
+	if err := json.Unmarshal([]byte(genBody), &genMap); err != nil {
+		t.Fatalf("decode /genera.json: %v", err)
+	}
+	if len(genMap["Corvidae"]) < 2 {
+		t.Errorf("/genera.json Corvidae = %v, want >= 2 genera", genMap["Corvidae"])
+	}
+	// Selected family keeps its common name (not "Remove ...") and heading distinguishes Genus vs Family
+	pFam := nextAt(s, "/?family=Corvidae")
+	fcFam := controlNamed(t, pFam, "Family")
+	if len(fcFam.Selected) != 1 || strings.HasPrefix(fcFam.Selected[0].Title, "Remove ") || fcFam.Selected[0].Title == "" {
+		t.Errorf("selected family chip title = %q, want family common name", fcFam.Selected[0].Title)
+	}
+	if !strings.Contains(p.Title, "Genus: Corvus") {
+		t.Errorf("genus-only title = %q, want Genus: Corvus", p.Title)
+	}
+	if !strings.Contains(pFam.Title, "Family: Corvidae") {
+		t.Errorf("family-only title = %q, want Family: Corvidae", pFam.Title)
+	}
+
+	// 6. Bird tile links in HTML (no .on outline on tiles)
+	body := mustGet(t, s, "/?genus=Corvus")
+	crow := tileOf(t, body, "amecro")
+	if !strings.Contains(crow, `class="badge"`) {
+		t.Error("crow tile missing family badge")
+	}
+	if !strings.Contains(crow, `class="chip genus"`) {
+		t.Error("crow tile missing genus chip (class=\"chip genus\")")
+	}
+	if strings.Contains(crow, `class="chip genus on"`) {
+		t.Error("crow tile should not carry .on outline when filtered")
+	}
+	if !strings.Contains(crow, `rel="nofollow"`) {
+		t.Error("crow tile chips missing rel=\"nofollow\"")
+	}
+
+	// Species detail page tile
+	detailBody := mustGet(t, s, "/species/amecro")
+	if !strings.Contains(detailBody, `class="badge"`) || !strings.Contains(detailBody, `class="chip genus"`) {
+		t.Error("species detail page tile missing badge or genus chip")
 	}
 }
 

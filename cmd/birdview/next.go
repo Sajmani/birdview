@@ -58,6 +58,7 @@ var nextFindLimit = 10
 type nextChoice struct {
 	Label string
 	Title string
+	Desc  string // optional inline description (e.g. top species for a genus)
 	On    bool
 	URL   template.URL
 	// Sep draws a rule before the choice, setting it apart from those before.
@@ -65,23 +66,32 @@ type nextChoice struct {
 	// Color and TextColor draw the choice as the family's badge, with its
 	// description beside its name, as on the tiles.
 	Color, TextColor string
+	// Italic renders Label in italics (used for genus names).
+	Italic bool
+	// HasSub marks a family chip in the main list when one or more of its
+	// genera are selected while the family itself is not.
+	HasSub bool
+	// ParentOnly renders a selected-row parent dropdown chip (<Family> (N) ▾)
+	// inline with its selected child chips instead of as a split link+trigger.
+	ParentOnly bool
 	// Now marks Month's Now, whose month=now here.js replaces with the
 	// browser's month.
 	Now bool
-	// Sub attaches a subregion drill-down disclosure to a selected Place chip
-	// when that region has subdivisions (decisions.placeChipSubregionDrilldown).
+	// Sub attaches a subregion or genus drill-down disclosure
+	// (decisions.placeChipSubregionDrilldown, decisions.genusFilters).
 	Sub *nextSubMenu
 }
 
-// nextSubMenu is a subregion drill-down disclosure attached to a selected Place
-// chip or a parent control chip (decisions.placeChipSubregionDrilldown).
+// nextSubMenu is a subregion or genus drill-down disclosure attached to a chip
+// or a parent control chip (decisions.placeChipSubregionDrilldown, decisions.genusFilters).
 type nextSubMenu struct {
-	ID      string       // region slug, used to reopen the disclosure across clicks
+	ID      string       // region slug or family name, used to reopen across clicks
 	Label   string       // parent control label (e.g. "United States (2)")
 	Title   string       // tooltip / aria-label
 	AllURL  template.URL // non-empty on parent control chips: "All of <name>"
 	AllName string       // e.g. "All of United States"
-	Choices []nextChoice // direct children of this region
+	Lazy    string       // non-empty ("genera") when next-place.js populates Choices on open
+	Choices []nextChoice // direct children of this region or family
 }
 
 // nextChoiceGroup is a labeled run of choices, such as the regions of one zone.
@@ -144,6 +154,9 @@ type nextControl struct {
 	// FamilySearch adds a "Find a family" dynamic filter input inside the Family
 	// popover (decisions.familySearchBox).
 	FamilySearch bool
+	// GeneraURL is the /genera.json endpoint lazy-loaded when opening a family's
+	// genus dropdown (decisions.genusFilters).
+	GeneraURL string
 	// BrowseLabel places Groups inside a collapsed disclosure below the search box.
 	BrowseLabel string
 }
@@ -334,6 +347,95 @@ func nextToggle(q url.Values, key, v string) template.URL {
 	return nextURL(q)
 }
 
+// familyToggle toggles family under decisions.genusFilters: selecting a family
+// adds it and deselects any of its selected descendant genuses; deselecting an
+// already-selected family removes it; removing the last returns to All.
+func (s *server) familyToggle(q url.Values, fam string) template.URL {
+	nq := cloneValues(q)
+	nq.Del("page")
+	curFams := nextValues(nq, "family")
+	curGenuses := nextValues(nq, "genus")
+	var nextFams []string
+	found := false
+	for _, f := range curFams {
+		if f == fam {
+			found = true
+			continue
+		}
+		nextFams = append(nextFams, f)
+	}
+	if !found {
+		nextFams = append(nextFams, fam)
+		// Deselect any selected descendant genuses of this family
+		var nextGenuses []string
+		for _, g := range curGenuses {
+			if s.genusFamily[g] != fam {
+				nextGenuses = append(nextGenuses, g)
+			}
+		}
+		curGenuses = nextGenuses
+	}
+	nq.Del("family")
+	for _, f := range nextFams {
+		nq.Add("family", f)
+	}
+	nq.Del("genus")
+	for _, g := range curGenuses {
+		nq.Add("genus", g)
+	}
+	return nextURL(nq)
+}
+
+// genusToggle toggles genus under decisions.genusFilters: selecting a genus
+// adds it and deselects its parent family if selected; deselecting an
+// already-selected genus removes it; removing the last returns to All.
+func (s *server) genusToggle(q url.Values, fam, genus string) template.URL {
+	nq := cloneValues(q)
+	nq.Del("page")
+	curFams := nextValues(nq, "family")
+	curGenuses := nextValues(nq, "genus")
+	var nextGenuses []string
+	found := false
+	for _, g := range curGenuses {
+		if g == genus {
+			found = true
+			continue
+		}
+		nextGenuses = append(nextGenuses, g)
+	}
+	if !found {
+		nextGenuses = append(nextGenuses, genus)
+		if fam == "" {
+			fam = s.genusFamily[genus]
+		}
+		var nextFams []string
+		for _, f := range curFams {
+			if f != fam {
+				nextFams = append(nextFams, f)
+			}
+		}
+		curFams = nextFams
+	}
+	nq.Del("family")
+	for _, f := range curFams {
+		nq.Add("family", f)
+	}
+	nq.Del("genus")
+	for _, g := range nextGenuses {
+		nq.Add("genus", g)
+	}
+	return nextURL(nq)
+}
+
+// clearTaxonURL clears both family and genus filter parameters, returning to All (decisions.genusFilters).
+func (s *server) clearTaxonURL(q url.Values) template.URL {
+	nq := cloneValues(q)
+	nq.Del("page")
+	nq.Del("family")
+	nq.Del("genus")
+	return nextURL(nq)
+}
+
 // leavePinnedOnly drops show=pinned and show=overlay (and overlay-only query
 // parameters) while keeping any other show: for Clear pins and #here-and-now.
 func leavePinnedOnly(q url.Values) {
@@ -458,6 +560,9 @@ func nextOptions(r *http.Request) options {
 	opt := parseOptions(r)
 	if len(opt.Families) == 0 {
 		opt.HasSelection = false
+	}
+	if len(opt.Genuses) == 0 {
+		opt.HasGenuses = false
 	}
 	if len(opt.Regions) == 0 {
 		opt.HasRegions = false
@@ -1172,6 +1277,20 @@ func (s *server) nextPage(r *http.Request) nextData {
 			t.DetailURL, t.Anchor = nextDetailLink(q, sp.ID), anchor
 			t.Commonest, t.SameAs = s.shareWithSeams(sp, opt), s.sameMeasurements(sp, opt.Locale)
 			t.PinURL, t.Pinned = nextPin(q, sp.ID), added[sp.ID]
+			t.FamilyURL = s.familyToggle(q, sp.Family)
+			t.GenusURL = s.genusToggle(q, sp.Family, t.Genus)
+			t.FamilyOn = opt.HasSelection && opt.Families[sp.Family]
+			t.GenusOn = opt.HasGenuses && opt.Genuses[t.Genus]
+			if t.FamilyOn {
+				t.FamilyTitle = "Remove " + sp.Family + " from filter"
+			} else {
+				t.FamilyTitle = "Filter by " + sp.Family
+			}
+			if t.GenusOn {
+				t.GenusTitle = "Remove " + t.Genus + " from filter"
+			} else {
+				t.GenusTitle = "Filter by " + t.Genus
+			}
 			return t
 		}
 		for _, pk := range picks {
@@ -1323,14 +1442,27 @@ func (s *server) nextTitle(opt options, pinnedOnly bool) string {
 	} else {
 		b.WriteString(" in every month")
 	}
-	if opt.HasSelection && preset == nil {
+	if (opt.HasSelection || opt.HasGenuses) && preset == nil {
 		var fs []string
 		for _, f := range s.fams {
 			if opt.Families[f.Name] {
 				fs = append(fs, f.Name)
 			}
 		}
-		b.WriteString(" · Family: " + nextList(fs))
+		var gs []string
+		for g := range opt.Genuses {
+			gs = append(gs, g)
+		}
+		sort.Strings(gs)
+		switch {
+		case len(fs) > 0 && len(gs) > 0:
+			all := append(append([]string(nil), fs...), gs...)
+			b.WriteString(" · Taxon: " + nextList(all))
+		case len(gs) > 0:
+			b.WriteString(" · Genus: " + nextList(gs))
+		default:
+			b.WriteString(" · Family: " + nextList(fs))
+		}
 	}
 	if opt.HasHabitats && preset == nil {
 		b.WriteString(" · Habitat: " + nextList(habitatNames(opt.Habitats)))
@@ -1468,9 +1600,62 @@ func (s *server) nextControls(q url.Values, opt options) []nextControl {
 	hc.Groups = []nextChoiceGroup{{Choices: hcs, OneLine: true}}
 	out = append(out, hc)
 
-	fc := nextControl{Label: "Family", Value: "all", FamilySearch: true}
+	generaURL := "/genera.json"
+	if opt.Locale == dataset.LocaleWorld {
+		generaURL = "/genera.json?names=world"
+	}
+	fc := nextControl{Label: "Family", Value: "all", FamilySearch: true, GeneraURL: generaURL}
 	var fnames []string
 	var order string
+
+	// Collect active genera and map them by family in URL order.
+	selGenusesByFam := map[string][]string{}
+	var selGenusesSorted []string
+	var famsWithGenusesOrder []string
+	seenFam := map[string]bool{}
+	seenGenus := map[string]bool{}
+	for _, g := range nextValues(q, "genus") {
+		if !opt.Genuses[g] || seenGenus[g] {
+			continue
+		}
+		seenGenus[g] = true
+		fam := s.genusFamily[g]
+		if fam == "" {
+			continue
+		}
+		selGenusesByFam[fam] = append(selGenusesByFam[fam], g)
+		if !seenFam[fam] {
+			seenFam[fam] = true
+			famsWithGenusesOrder = append(famsWithGenusesOrder, fam)
+		}
+	}
+	for g := range opt.Genuses {
+		selGenusesSorted = append(selGenusesSorted, g)
+	}
+	sort.Strings(selGenusesSorted)
+
+	famByName := make(map[string]*familyOption, len(s.fams))
+	for i := range s.fams {
+		famByName[s.fams[i].Name] = &s.fams[i]
+	}
+
+	buildGenusChoices := func(fam string) []nextChoice {
+		genera := s.familyGenera[fam]
+		choices := make([]nextChoice, 0, len(genera))
+		for _, g := range genera {
+			gOn := opt.HasGenuses && opt.Genuses[g.Name]
+			choices = append(choices, nextChoice{
+				Label:  g.Name,
+				Desc:   g.desc(opt.Locale),
+				Title:  g.tip(opt.Locale),
+				Italic: true,
+				On:     gOn,
+				URL:    s.genusToggle(q, fam, g.Name),
+			})
+		}
+		return choices
+	}
+
 	for _, f := range s.fams {
 		if f.Order != order || len(fc.Groups) == 0 {
 			order = f.Order
@@ -1484,13 +1669,95 @@ func (s *server) nextControls(q url.Values, opt options) []nextControl {
 		if on {
 			fnames = append(fnames, f.Name)
 		}
+		ch := nextChoice{
+			Label:     f.Name,
+			Title:     f.Common,
+			On:        on,
+			HasSub:    !on && len(selGenusesByFam[f.Name]) > 0,
+			URL:       s.familyToggle(q, f.Name),
+			Color:     f.Color,
+			TextColor: f.TextColor,
+		}
+		// Only multi-genus families get a drill-down arrow; choices lazy-load
+		// from /genera.json when opened (decisions.genusFilters).
+		if len(s.familyGenera[f.Name]) > 1 {
+			ch.Sub = &nextSubMenu{
+				ID:      f.Name,
+				Title:   "Narrow " + f.Name + " to genera",
+				AllURL:  s.familyToggle(q, f.Name),
+				AllName: "All of " + f.Name,
+				Lazy:    "genera",
+			}
+		}
 		last := &fc.Groups[len(fc.Groups)-1]
-		last.Choices = append(last.Choices, nextChoice{Label: f.Name, Title: f.Common, On: on,
-			URL: nextToggle(q, "family", f.Name), Color: f.Color, TextColor: f.TextColor})
+		last.Choices = append(last.Choices, ch)
 	}
-	fc.AllURL, fc.AllOn = nextSet(q, "family", ""), !opt.HasSelection
-	if opt.HasSelection {
-		fc.Value = nextList(fnames)
+
+	// Selected row in the popover: group each parent family chip (<Family> (N) ▾)
+	// directly before its own selected genera, followed by selected whole families.
+	for _, fam := range famsWithGenusesOrder {
+		if opt.HasSelection && opt.Families[fam] {
+			continue
+		}
+		fOpt := famByName[fam]
+		if fOpt != nil && len(s.familyGenera[fam]) > 1 {
+			fc.Selected = append(fc.Selected, nextChoice{
+				Label:      fOpt.Name,
+				Title:      "(" + strconv.Itoa(len(selGenusesByFam[fam])) + ")",
+				Color:      fOpt.Color,
+				TextColor:  fOpt.TextColor,
+				ParentOnly: true,
+				Sub: &nextSubMenu{
+					ID:      fam,
+					Title:   "Choose genera of " + fam,
+					AllURL:  s.familyToggle(q, fam),
+					AllName: "All of " + fam,
+					Choices: buildGenusChoices(fam),
+				},
+			})
+		}
+		for _, g := range selGenusesByFam[fam] {
+			fc.Selected = append(fc.Selected, nextChoice{
+				Label:  g,
+				Title:  "Remove " + g,
+				Italic: true,
+				On:     true,
+				URL:    s.genusToggle(q, fam, g),
+			})
+		}
+	}
+
+	for _, famName := range fnames {
+		fOpt := famByName[famName]
+		if fOpt == nil {
+			continue
+		}
+		ch := nextChoice{
+			Label:     fOpt.Name,
+			Title:     fOpt.Common,
+			On:        true,
+			URL:       s.familyToggle(q, fOpt.Name),
+			Color:     fOpt.Color,
+			TextColor: fOpt.TextColor,
+		}
+		if len(s.familyGenera[fOpt.Name]) > 1 {
+			ch.Sub = &nextSubMenu{
+				ID:      fOpt.Name,
+				Title:   "Narrow " + fOpt.Name + " to genera",
+				AllURL:  s.familyToggle(q, fOpt.Name),
+				AllName: "All of " + fOpt.Name,
+				Lazy:    "genera",
+			}
+		}
+		fc.Selected = append(fc.Selected, ch)
+	}
+
+	fc.AllURL, fc.AllOn = s.clearTaxonURL(q), !opt.HasSelection && !opt.HasGenuses
+	if opt.HasSelection || opt.HasGenuses {
+		var allTaxa []string
+		allTaxa = append(allTaxa, fnames...)
+		allTaxa = append(allTaxa, selGenusesSorted...)
+		fc.Value = nextList(allTaxa)
 	}
 	out = append(out, fc)
 

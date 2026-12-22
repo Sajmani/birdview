@@ -444,7 +444,6 @@ func TestTileShowsHeaderAndMetrics(t *testing.T) {
 		{"the share line", `<div class="share">`},
 		{"the drawing", `<svg class="dia"`},
 		{"the mass, beside the cube", `<span class="ml`},
-		{"the family badge", `class="badge"`},
 		{"the scientific name", "Corvus brachyrhynchos"},
 	}
 	last := -1
@@ -461,9 +460,12 @@ func TestTileShowsHeaderAndMetrics(t *testing.T) {
 	}
 	// The short badge: the family's scientific name, its common name only as
 	// the tooltip.
-	if m := regexp.MustCompile(`(?s)<span class="badge"[^>]*>(.*?)</span>`).FindStringSubmatch(crow); m == nil ||
+	if m := regexp.MustCompile(`(?s)<(?:span|a) class="badge"[^>]*>(.*?)</(?:span|a)>`).FindStringSubmatch(crow); m == nil ||
 		strings.TrimSpace(m[1]) != "Corvidae" {
 		t.Errorf("the crow's badge reads %q; on a tile it is the family's scientific name alone", m)
+	}
+	if !strings.Contains(crow, `class="chip genus"`) {
+		t.Error("the crow's tile has no genus chip")
 	}
 }
 
@@ -1378,7 +1380,7 @@ func TestDetailTileNamesEverySegment(t *testing.T) {
 	}
 	// The full badge, with the family's common name, which the home page's tile leaves to its
 	// tooltip (product.tileContents).
-	if m := regexp.MustCompile(`(?s)<span class="badge"[^>]*>(.*?)</span>`).FindStringSubmatch(body); m == nil ||
+	if m := regexp.MustCompile(`(?s)<(?:span|a) class="badge"[^>]*>(.*?)</(?:span|a)>`).FindStringSubmatch(body); m == nil ||
 		!strings.Contains(m[1], "<em>Ardeidae family</em>") {
 		t.Errorf("the species page's badge is %q; it carries the family's common name", m)
 	}

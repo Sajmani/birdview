@@ -6453,3 +6453,33 @@ Kind: Direct — reviews the fitted wingspan model, provenance claims, and sourc
 ### Why
 
 Issue [#73](https://github.com/Sajmani/birdview/issues/73) asked whether expanding BirdView to cover global species affects the modeled wingspan claim, whether Fox covers wingspans beyond North America, and whether other public datasets should be considered. Documenting these findings in the decision record and source imports ensures that future reviews do not re-litigate the geographic origin of Fox or search for wingspan columns in datasets that lack them.
+
+---
+
+## genusFilters
+
+**Enable filtering the index by genus via Family filter dropdowns and bird tile chips**
+
+Date: 2026-12-22
+
+Decided by: Sameer ([#74](https://github.com/Sajmani/birdview/issues/74))
+
+Status: accepted
+
+Affects: [product.familyFilter](../local/product/filtering.md#familyfilter), [product.tileContents](../local/product/presentation.md#tilecontents), [product.tileOpensDetail](../local/product/presentation.md#tileopensdetail)
+
+Subject: `presentation.genus_filters`
+
+Kind: Direct — adds genus-level drill-down inside Family filter popover and interactive genus and family chips on bird tiles
+
+### Decided
+
+1. **Genus selection in Family filter control (`details[data-ctl="Family"]`).** In the Family filter popover, each multi-genus family badge carries a dropdown trigger arrow (`▾`) opening its member genera in alphabetical order, matching the subregion drill-down in the Place filter ([placeChipSubregionDrilldown](#placechipsubregiondrilldown)). Single-genus families omit `▾` because narrowing to their sole genus is identical to selecting the family. Each genus choice displays its italicized name paired with a readable description derived from AviList and reporting frequency: the most-reported species in the genus (plus `(+N)` when the genus has more than one species, e.g. `Larus · Herring Gull (+23)`), with the top species in its tooltip. Clicking a genus selects that genus and deselects its parent family if that family was selected. Selecting a family replaces any selected descendant genera with the whole family. Clicking an already-selected genus or family deselects it; deselecting the last selected family or genus returns to All.
+2. **Lazy loading via `/genera.json` and dropdown placement.** To avoid inflating every home page response with all ~2,300+ genera inline, genus lists are served from a cacheable `/genera.json` endpoint (keyed by family and respecting `names=world` vs. North American names) and populated into `.subpop` on `<details>` `toggle` in `next-place.js` (active parent dropdowns in the selected row remain populated server-side so active selections work without JavaScript). Opening a genus dropdown anchors `.subpop` directly below the clicked chip rather than at the bottom of a tall order group.
+3. **Selected row grouping and styling.** In the popover's selected row, each selected family keeps its common-name badge (e.g. `Struthionidae · Ostriches`, never `Remove ...`). When one or more genera of a multi-genus family are selected while the parent family itself is not, the parent family chip (`<Family> (<N>) ▾`, styled in the family's palette color) appears immediately before its own selected italicized genus chips so sibling genera stay grouped with their parent rather than interleaved with other families. Families with selected genera also carry a subtle selection cue in the main list below.
+4. **Genus and family chips on bird tiles.** In the lower band (`.lo .idline`) of each bird tile on the home page and species detail page, the family badge is rendered as a non-underlined interactive chip retaining its taxonomic palette color (clicking it toggles that family into the filter), followed by a divided binomial chip (`.binom`, matching the segmented control style) joining the italicized genus (`a.chip.genus`, toggling the genus filter) and the italicized species epithet (`a.epithet` on the home page navigating to the species page, or plain `span.epithet` on the species detail page). Tile chips do not carry the `.on` focus outline so filtered views stay visually calm. On the home page, the interactive chips are rendered as sibling elements over the tile at `grid-area: 3 / 1 / 4 / 2; z-index: 1;` so they do not nest inside `<a class="tile">` and preserve detail page navigation.
+5. **URL parameters and composing.** Genera appear in query parameters as `genus=<Genus>` (multi-value, e.g. `?genus=Turdus&genus=Sialia`). Active families and genera compose such that a species matches if its family is in `family=` or its genus is in `genus=`. The page heading reads `Genus: <names>` when only genera are selected, `Family: <names>` when only families are selected, and `Taxon: <names>` when both are active. Clicking "All" in the Family control clears both `family=` and `genus=`.
+
+### Why
+
+Birders comparing birds or looking for specific clades often want to narrow by genus without needing to inspect each species or filter by full family. Pairing each genus with its most-reported species makes Latin genus names immediately intelligible, lazy-loading via `/genera.json` keeps the home page fast, and anchoring each dropdown beneath its clicked chip keeps large orders like Passeriformes usable. Providing genus and family chips directly on tiles lets readers pivot directly from a bird of interest to its closest relatives with a single click.
