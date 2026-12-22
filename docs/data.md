@@ -81,12 +81,21 @@ For the 9,194 species Fox et al. predicted, it matches their published predictio
 1.32%**; a test checks that agreement, so a fault in the fitting code shows up against an external
 reference. Fox et al. give no prediction for species with an empirical value, so there is no
 held-out comparison: the 1.32% is agreement between two models, and the error figures are our own
-cross-validation. See [the decision record](../river/requirements/decisions/decisions.md#fittedwingspanmodel).
+cross-validation. See [the decision records](../river/requirements/decisions/decisions.md#fittedwingspanmodel)
+and [decisions.wingspanModelGlobalScope](../river/requirements/decisions/decisions.md#wingspanmodelglobalscope).
 
 Each modeled wingspan states its own error. A passerine reads:
 
 > log-log regression of wingspan on wing chord, fitted on 360 empirical species in Passeriformes
 > from the Fox et al. 2026 dataset; cross-validated (five-fold) median error 4.7%
+
+This claim holds globally as well as locally: Fox et al. is an explicitly worldwide compilation
+(drawing empirical measurements from HANZAB for Australasia and Oceania, BirdWingData for global
+literature, and Birds of the World), so the 360 empirical passerines in Fox et al. already span
+worldwide species rather than North America alone. Under worldwide scope (`-world`), the model and
+its cross-validated error remain unchanged, though the proportion of birds relying on modeled
+wingspans rises from ~60% in North America to ~86% worldwide (1,424 empirical species across 10,618
+flighted birds).
 
 An order group of 5 to 9 empirical species, too few for five folds, is cross-validated by leaving
 out one species at a time: the woodpeckers read 2.7% from 8 species, and the loons and grebes 3.7%
