@@ -6418,3 +6418,38 @@ Kind: Direct — adds a green **Random** action link after **Reset** on the home
 ### Why
 
 Readers exploring a region, season, family, or habitat often want to jump straight to a representative bird to inspect its measurements and sources without picking one from the list. Using `/?…&random=1` with `Cache-Control: no-store` works without JavaScript, keeps the home page's HTML deterministic so `ETag` revalidation (`app.honestRevalidation`) stays sound, ensures Back + Random picks a fresh bird instead of hitting a cached redirect, and stays covered by `/robots.txt`'s `Disallow: /*?*` and crawler enforcement.
+
+---
+
+## wingspanModelGlobalScope
+
+**The wingspan model's claims, Fox's geographic scope, and candidate datasets reviewed under worldwide expansion**
+
+Date: 2026-12-22
+
+Decided by: Sameer ([#73](https://github.com/Sajmani/birdview/issues/73))
+
+Status: accepted
+
+Affects: [fittedWingspanModel](#fittedwingspanmodel), [product.lengthAndWingspanSources](../local/product/measurements.md#lengthandwingspansources)
+
+Subject: `measurement.wingspan.review`
+
+Kind: Direct — reviews the fitted wingspan model, provenance claims, and source datasets under worldwide expansion (#73)
+
+### Decided
+
+1. **Modeled wingspan provenance claim stands unchanged.** The provenance string (*"log-log regression of wingspan on wing chord, fitted on 360 empirical species in Passeriformes from the Fox et al. 2026 dataset; cross-validated (five-fold) median error 4.7%"*) remains strictly true and unchanged under global scope (`-world`). The fit was trained from the start on all empirical rows in the Fox et al. 2026 dataset, which is a worldwide dataset containing 1,424 empirical species across 25 orders, of which exactly 360 are Passeriformes. Expanding BirdView to global species does not alter the training set or the fit.
+2. **Fox's empirical data is confirmed global.** Fox et al. 2026 is an explicitly global compilation by Australian researchers (Fox, Brunton & Shephard, bioRxiv / Figshare) compiled from HANZAB (Handbook of Australian, New Zealand and Antarctic Birds), BirdWingData (Shiomi et al. 2024, Ecological Research; 856 global species), and Birds of the World (Cornell Lab of Ornithology). In Passeriformes, empirical training species include Australasian endemics (Acanthisittidae, Acanthizidae, Falcunculidae), Palearctic species (Sylviidae, Emberizidae, Fringillidae), and Nearctic species.
+3. **No additional open wingspan dataset is adopted.** Candidate public datasets were re-assessed:
+   - **BirdWingData** (Shiomi et al. 2024, CC BY 4.0, 856 species): already ingested into Fox et al. 2026 (excluding B-measures that omit inter-wing body width).
+   - **AVONET** (Tobias et al. 2022): global morphometrics for 10,661 species, but contains no wingspan (only wing chord, hand-wing index, culmen, tarsus, tail, mass).
+   - **EltonTraits 1.0, Amniote DB, BIRDBASE (2025)**: do not record wingspan or body length.
+   - **Birds of the World**: subscription-gated with prohibited automated access, already searched by Fox et al.
+   - **Ricklefs 2017**: Wiley prohibited ([decisions.ricklefsProhibited](#ricklefsprohibited)), total length only.
+   Fox et al. 2026 remains the sole comprehensive, CC BY 4.0-licensed open empirical and order-level modeled avian wingspan database.
+4. **Coverage impact noted.** While the model and claims are unaffected, global scope shifts the proportion of modeled species: empirical wingspan coverage drops from 35.8% (301 of 841 species) in North America to 13.4% (1,424 of 10,618 flighted species) worldwide; in Passeriformes, ~94.5% of the ~6,500 global species rely on the 360-species regression.
+
+### Why
+
+Issue [#73](https://github.com/Sajmani/birdview/issues/73) asked whether expanding BirdView to cover global species affects the modeled wingspan claim, whether Fox covers wingspans beyond North America, and whether other public datasets should be considered. Documenting these findings in the decision record and source imports ensures that future reviews do not re-litigate the geographic origin of Fox or search for wingspan columns in datasets that lack them.

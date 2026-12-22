@@ -410,6 +410,8 @@ served about **2.7× better than the global average**. That is a fact about wher
 been done, and it is worth knowing before any change of scope: widening beyond North America
 would not break the pipeline, but it would thin the measured wingspans sharply.
 
+**Reviewed 2026-12-22 under global expansion.** [#73](https://github.com/Sajmani/birdview/issues/73) confirmed that Fox et al.'s 1,424 empirical rows (and 360 empirical Passeriformes rows) were compiled from global sources — HANZAB (Handbook of Australian, New Zealand and Antarctic Birds), BirdWingData (Shiomi et al. 2024; 856 global species), and Birds of the World. The model and provenance claims stand unchanged under global scope ([decisions.wingspanModelGlobalScope](../decisions/decisions.md#wingspanmodelglobalscope)).
+
 ---
 
 ## `bohmer-neck`
@@ -998,6 +1000,10 @@ what it was originally brought in for. Removed from the project.
 
 None carries body length or wingspan. BIRDBASE was checked column by column against a claim that it
 did.
+
+### BirdWingData (raw)
+
+Compiled by Shiomi, Tatani & Kikuchi (2024, *Ecological Research*, CC BY 4.0, 856 species). Not adopted separately because Fox et al. 2026 already collated and ingested BirdWingData, filtered out B-measures that omit the inter-wing body width, and harmonized the records with AVONET wing chord measurements ([decisions.wingspanModelGlobalScope](../decisions/decisions.md#wingspanmodelglobalscope)).
 
 ### Audubon field guide
 

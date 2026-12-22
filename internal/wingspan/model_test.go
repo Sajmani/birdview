@@ -139,3 +139,58 @@ func TestEveryFitStatesItsError(t *testing.T) {
 		}
 	}
 }
+
+// TestFoxEmpiricalPasserinesAreGlobal asserts decisions.wingspanModelGlobalScope:
+// the Fox et al. 2026 empirical dataset and the fitted Passeriformes regression model
+// are global compilations, spanning Old World and Australasian species as well as
+// North American species, with exactly 360 empirical passerines and 1,424 empirical
+// species across all orders.
+func TestFoxEmpiricalPasserinesAreGlobal(t *testing.T) {
+	if _, err := os.Stat(foxFile); err != nil {
+		t.Skip("skipping: Fox wingspan workbook not present")
+	}
+	table, model, err := Open(foxFile)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+
+	// 1,424 empirical species in total across all flighted orders worldwide.
+	if model.global.n != 1424 {
+		t.Errorf("model.global.n = %d, want 1424 empirical species across all orders", model.global.n)
+	}
+
+	passFit, ok := model.byGroup["Passeriformes"]
+	if !ok {
+		t.Fatalf("missing fit for Passeriformes")
+	}
+	// Exactly 360 empirical species in Passeriformes.
+	if passFit.n != 360 {
+		t.Errorf("Passeriformes fit n = %d, want 360 empirical species", passFit.n)
+	}
+	if math.Abs(passFit.medianErr-4.7) > 0.1 {
+		t.Errorf("Passeriformes medianErr = %.2f%%, want ~4.7%%", passFit.medianErr)
+	}
+
+	// Confirm that the empirical table includes global/non-North-American passerines
+	// from Australasia and Eurasia (HANZAB, BirdWingData).
+	globalSpecies := []string{
+		"Acanthisitta chloris",  // New Zealand (Acanthisittidae)
+		"Acanthiza pusilla",     // Australia (Acanthizidae)
+		"Falcunculus frontatus", // Australia (Falcunculidae)
+		"Sylvia atricapilla",    // Europe / Palearctic (Sylviidae)
+	}
+	for _, sci := range globalSpecies {
+		r, exists := table[sci]
+		if !exists || r.Mid <= 0 {
+			t.Errorf("empirical table missing global species %q; Fox empirical data is expected to be worldwide", sci)
+		}
+	}
+
+	// Predict on Passeriformes must state the 360 species and 4.7% error.
+	_, desc := model.Predict("Passeriformes", 80)
+	for _, want := range []string{"360 empirical species in Passeriformes", "4.7%"} {
+		if !contains(desc, want) {
+			t.Errorf("Predict(\"Passeriformes\") description %q lacks %q", desc, want)
+		}
+	}
+}
