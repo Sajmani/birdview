@@ -943,7 +943,10 @@ two species, drawn or not, would answer to the same code stops.
 
 **Words, never eBird's logo**, and BirdView **links and never copies**: no photograph, sound, or
 map is embedded, hotlinked, cached, or reproduced; the reader arrives on eBird, where each carries
-its own credit. [tech.selfContainedServer](../tech/delivery.md#selfcontainedserver) forbids the embedding independently.
+its own credit. Outbound linking without framing or mirroring complies with eBird's terms
+([ebirdterms](../../imported/birds.cornell.edu/ebirdterms/ebirdterms.md),
+[ebirdterms.RefrainFromFramingAndMirroring](../../imported/birds.cornell.edu/ebirdterms/ebirdterms.md#refrainfromframingandmirroring)).
+[tech.selfContainedServer](../tech/delivery.md#selfcontainedserver) forbids the embedding independently.
 
 Rationale: BirdView will never have photographs, and a reader surprised by a size wants to see the
 bird. eBird files the bird under the same code BirdView shows beside its name.

@@ -815,6 +815,39 @@ confirm*, as for every licensing judgment.
 
 ---
 
+## `ebird-terms`
+
+| Field | Value |
+| --- | --- |
+| **Origin** | <https://www.birds.cornell.edu/home/terms-of-use/> |
+| **Version** | Page marked "Last edited: Nov 18, 2021"; retrieved 2026-12-22 |
+| **Integrity** | [river/requirements/imported/birds.cornell.edu/ebirdterms/PROVENANCE.md](../imported/birds.cornell.edu/ebirdterms/PROVENANCE.md) |
+| **Tier** | mandatory (copyright and platform terms) |
+| **Import style** | By reference; vendored at `//third_party/ebirdterms/terms.html`, hash-verified, and transcribed ([ebirdterms.md](../imported/birds.cornell.edu/ebirdterms/ebirdterms.md)) |
+| **Scope** | Outbound hyperlinks to eBird species pages and map pages ([product.ebirdLink](../local/product/presentation.md#ebirdlink)) |
+| **Adopted parts** | Terms of Use Section I (Acceptance of Terms) and Section II (Intellectual Property Issues, especially item 4 on framing and linking); Section IV (Liability and Citizen Science); Section V (User Conduct); Section VI (Indemnification) |
+| **Exclusions** | Account registration, contributor submissions, educational bulk downloads, commercial advertising, and arbitration provisions |
+| **Owner** | Cornell Lab of Ornithology |
+| **Status** | **Adopted 2026-12-22.** Pinned, vendored, hashed, and transcribed. |
+
+**Why it matters.** BirdView links to eBird species pages on every tile and detail view
+([product.ebirdLink](../local/product/presentation.md#ebirdlink)), and #22 contemplates linking to eBird range and heat maps.
+Until now, BirdView linked without having vendored or transcribed the governing agreement.
+
+**Core finding.** Linking is explicitly contemplated and permitted: Section II item 4 instructs
+users *"To refrain from framing or mirroring any portion of the Site, and to link to the Services."*
+BirdView links via standard outbound URLs, never frames or mirrors pages, displays destination names
+in plain text ("eBird") without embedding trademarks or logos, and copies no content (photos,
+sounds, text, or maps).
+
+**Gate for future use.** Any use beyond plain outbound links (such as API integration, embedding
+media, or raw data redistribution) is gated by separate downstream agreements:
+- eBird API Terms of Use: <https://www.birds.cornell.edu/home/ebird-api-terms-of-use/>
+- Raw eBird Data Access Terms of Use: <https://www.birds.cornell.edu/home/ebird-data-access-terms-of-use/>
+- eBird Status and Trends Products Access Terms of Use: <https://ebird.org/science/status-and-trends/products-access-terms-of-use>
+
+---
+
 ## `gbif-terms`
 
 | Field | Value |
