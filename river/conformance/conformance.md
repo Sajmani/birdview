@@ -1727,3 +1727,18 @@ Gates: yes, in `go test ./...` (CI and image build; browser checks skip without 
 
 Watched failing: 2026-12-14, before adding the Random button and `random=1` handler (`TestNextRandomButton`: `Random link after Reset missing or misordered: resetIdx=29347 randIdx=-1`).
 
+## app.genusFilters
+
+Criterion: [app.genusFilters](../requirements/composed/internal/app/acceptance.md#genusfilters)
+
+Guardrails: `cmd/birdview/next_test.go:TestGenusFilters`;
+  `cmd/birdview/next_test.go:TestNextKeepsEveryParameter`;
+  `cmd/birdview/main_test.go:TestTileShowsHeaderAndMetrics`;
+  `cmd/birdview/guard_test.go:TestCrawlersEnforcedOnFilteredViews`;
+  `cmd/birdview/phone_test.go:TestPagesFitAPhone`
+
+Gates: yes, in `go test ./...` (CI and image build; browser checks skip without Chrome)
+
+Watched failing: 2026-12-22, before genus filter implementation and tile chip links (`TestNextKeepsEveryParameter` failed with changes `[family genus]`, `TestCrawlersEnforcedOnFilteredViews` failed on missing `rel="nofollow"`, and `TestPagesFitAPhone` caught unconstrained flex layout).
+
+

@@ -252,8 +252,10 @@ type server struct {
 	undrawnByID map[string]*dataset.Undrawn
 	// aliasOf maps a species' other codes, and the address it had before, to
 	// its id, drawn or not (product.ebirdLink, decisions.ebirdCodeAliases).
-	aliasOf map[string]string
-	fams    []familyOption
+	aliasOf      map[string]string
+	fams         []familyOption
+	genusFamily  map[string]string       // genus -> family name
+	familyGenera map[string][]genusEntry // family name -> sorted list of member genera
 	// devDir is empty for a real binary. When set, render re-parses the
 	// templates on every request so an edit shows on reload.
 	devDir string
@@ -802,6 +804,46 @@ func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) 
 		})
 	}
 
+	s.genusFamily = make(map[string]string)
+	famGenusSpp := make(map[string]map[string][]*dataset.Species)
+	for i := range s.ds.Species {
+		sp := &s.ds.Species[i]
+		g := genusOf(sp)
+		if g == "" {
+			continue
+		}
+		s.genusFamily[g] = sp.Family
+		if famGenusSpp[sp.Family] == nil {
+			famGenusSpp[sp.Family] = make(map[string][]*dataset.Species)
+		}
+		famGenusSpp[sp.Family][g] = append(famGenusSpp[sp.Family][g], sp)
+	}
+	totalRecs := func(sp *dataset.Species) int64 {
+		var n int64
+		for _, c := range sp.RegionCounts {
+			n += c
+		}
+		return n
+	}
+	s.familyGenera = make(map[string][]genusEntry, len(famGenusSpp))
+	for fam, gmap := range famGenusSpp {
+		entries := make([]genusEntry, 0, len(gmap))
+		for g, spp := range gmap {
+			sort.Slice(spp, func(i, j int) bool {
+				ci, cj := totalRecs(spp[i]), totalRecs(spp[j])
+				if ci != cj {
+					return ci > cj
+				}
+				return spp[i].ID < spp[j].ID
+			})
+			entries = append(entries, buildGenusEntry(g, spp))
+		}
+		sort.Slice(entries, func(i, j int) bool {
+			return entries[i].Name < entries[j].Name
+		})
+		s.familyGenera[fam] = entries
+	}
+
 	assets, err := fs.Sub(assetFS, "static")
 	if err != nil {
 		return nil, err
@@ -829,6 +871,7 @@ func newServerWith(ds *dataset.Dataset, counties *dataset.Counties, world bool) 
 		{"/docs/", http.HandlerFunc(s.document)},
 		{"/birds.json", http.HandlerFunc(s.nextBirds)},
 		{"/places.json", http.HandlerFunc(s.nextPlaces)},
+		{"/genera.json", http.HandlerFunc(s.nextGenera)},
 		{"/boundaries/", http.HandlerFunc(s.boundaries)},
 		{"/robots.txt", http.HandlerFunc(robots)},
 		{"/species/", http.HandlerFunc(s.detail)},
@@ -866,6 +909,10 @@ type options struct {
 	// selection as all (nextOptions).
 	Families     map[string]bool
 	HasSelection bool
+	// Genuses holds the explicitly named genuses (decisions.genusFilters).
+	// HasGenuses says whether any genus parameter was named.
+	Genuses    map[string]bool
+	HasGenuses bool
 	// Regions and HasRegions draw the same distinction for product.regionAndMonthFilter's filter.
 	Regions    map[string]bool
 	HasRegions bool
@@ -904,7 +951,7 @@ type options struct {
 func parseOptions(r *http.Request) options {
 	q := r.URL.Query()
 	o := options{Metric: view.ByLength, Step: view.DefaultStepPercent, Decades: 1,
-		Locale: dataset.LocaleNA, Families: map[string]bool{}, Regions: map[string]bool{},
+		Locale: dataset.LocaleNA, Families: map[string]bool{}, Genuses: map[string]bool{}, Regions: map[string]bool{},
 		Months:   map[int]bool{},
 		Habitats: map[string]bool{}, Niches: map[string]bool{}}
 	switch view.Metric(q.Get("by")) {
@@ -951,6 +998,12 @@ func parseOptions(r *http.Request) options {
 	for _, f := range q["family"] {
 		if f != "" {
 			o.Families[f] = true
+		}
+	}
+	_, o.HasGenuses = q["genus"]
+	for _, g := range q["genus"] {
+		if g != "" {
+			o.Genuses[g] = true
 		}
 	}
 	_, o.HasHabitats = q["habitat"]
@@ -1089,6 +1142,16 @@ type tile struct {
 	// measurement line also carries head, neck, and body (product.tileOpensDetail, product.labeledDetailDiagram).
 	Big                       bool
 	HeadStr, NeckStr, BodyStr string
+
+	// Genus is the first word of the scientific name, and Epithet is the remainder (decisions.genusFilters).
+	Genus       string
+	Epithet     string
+	FamilyURL   template.URL
+	GenusURL    template.URL
+	FamilyOn    bool
+	GenusOn     bool
+	FamilyTitle string
+	GenusTitle  string
 }
 
 // ebirdURL is the species' page on eBird, by the eBird code it carries from
@@ -1119,11 +1182,99 @@ type massLabel struct {
 	Left, Bottom float64
 }
 
+// genusEntry summarizes one genus for the Family popover and /genera.json
+// (decisions.genusFilters).
+type genusEntry struct {
+	Name          string
+	Count         int
+	DescNA, DescW string
+	TipNA, TipW   string
+}
+
+func (g genusEntry) desc(loc dataset.Locale) string {
+	if loc == dataset.LocaleWorld {
+		return g.DescW
+	}
+	return g.DescNA
+}
+
+func (g genusEntry) tip(loc dataset.Locale) string {
+	if loc == dataset.LocaleWorld {
+		return g.TipW
+	}
+	return g.TipNA
+}
+
+func buildGenusEntry(name string, spp []*dataset.Species) genusEntry {
+	formatDesc := func(loc dataset.Locale) string {
+		top := spp[0].Name(loc)
+		if len(spp) == 1 {
+			return top
+		}
+		return top + " (+" + strconv.Itoa(len(spp)-1) + ")"
+	}
+	formatTip := func(loc dataset.Locale) string {
+		n := len(spp)
+		show := n
+		if show > 5 {
+			show = 5
+		}
+		names := make([]string, show)
+		for i := 0; i < show; i++ {
+			names[i] = spp[i].Name(loc)
+		}
+		s := strings.Join(names, ", ")
+		if n > show {
+			s += ", ... (" + strconv.Itoa(n) + " species)"
+		}
+		return s
+	}
+	return genusEntry{
+		Name:   name,
+		Count:  len(spp),
+		DescNA: formatDesc(dataset.LocaleNA),
+		DescW:  formatDesc(dataset.LocaleWorld),
+		TipNA:  formatTip(dataset.LocaleNA),
+		TipW:   formatTip(dataset.LocaleWorld),
+	}
+}
+
+// nextGenera serves /genera.json for lazy-loading genus dropdowns inside the
+// Family popover (decisions.genusFilters). Only multi-genus families are
+// included because single-genus families omit the drill-down arrow.
+func (s *server) nextGenera(w http.ResponseWriter, r *http.Request) {
+	loc := dataset.LocaleNA
+	if dataset.Locale(r.URL.Query().Get("names")) == dataset.LocaleWorld {
+		loc = dataset.LocaleWorld
+	}
+	out := make(map[string][][3]string, len(s.familyGenera))
+	for fam, entries := range s.familyGenera {
+		if len(entries) <= 1 {
+			continue
+		}
+		rows := make([][3]string, len(entries))
+		for i, g := range entries {
+			rows[i] = [3]string{g.Name, g.desc(loc), g.tip(loc)}
+		}
+		out[fam] = rows
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	json.NewEncoder(w).Encode(out)
+}
+
+// genusOf returns the genus (first word) of a species' scientific name (decisions.genusFilters).
+func genusOf(sp *dataset.Species) string {
+	g, _, _ := strings.Cut(sp.ScientificName, " ")
+	return g
+}
+
 // newTile builds the tile both pages draw (product.tileContents, product.tileOpensDetail) for a bird
 // laid out as g in box: its measurements in the units u, the cube and its
 // label, and the eBird link. The home page adds its links and the share; the
 // species page makes it Big.
 func newTile(sp *dataset.Species, g view.Geometry, box view.Box, u units, loc dataset.Locale) tile {
+	genus, epithet, _ := strings.Cut(sp.ScientificName, " ")
 	t := tile{
 		S: sp, Name: sp.Name(loc), Geom: g, Box: box,
 		TopOffset:   (box.H - g.TotalHeight()) / 2,
@@ -1138,6 +1289,8 @@ func newTile(sp *dataset.Species, g view.Geometry, box view.Box, u units, loc da
 		NeckStr:     u.format(sp.Segments.Neck.Value, view.ByLength),
 		BodyStr:     u.format(sp.Segments.Body.Value, view.ByLength),
 		EBirdURL:    ebirdURL(sp),
+		Genus:       genus,
+		Epithet:     epithet,
 	}
 	// The chord is left out where it is unknown (product.tileContents).
 	if sp.WingChord.Value > 0 {
@@ -1246,14 +1399,28 @@ var tileBox = view.Box{W: 380, H: 148}
 // birds, and returns the ones every active filter admits, in dataset order,
 // with the families selected (product.filtersCompose, product.nextView).
 func (s *server) filterSpecies(opt options) ([]*dataset.Species, map[string]bool) {
-	// No family named selects every family. The home page reads an emptied
-	// selection as none named (nextOptions).
+	// No family named selects every family.
 	selected := opt.Families
 	if !opt.HasSelection {
 		selected = make(map[string]bool, len(s.fams))
 		for _, f := range s.fams {
 			selected[f.Name] = true
 		}
+	}
+	// Family and Genus: nothing selected means every family and genus.
+	// When either or both are selected, a species matches if its family
+	// is selected or its genus is selected (decisions.genusFilters).
+	inTaxon := func(sp *dataset.Species) bool {
+		if !opt.HasSelection && !opt.HasGenuses {
+			return true
+		}
+		if opt.HasSelection && opt.Families[sp.Family] {
+			return true
+		}
+		if opt.HasGenuses && opt.Genuses[genusOf(sp)] {
+			return true
+		}
+		return false
 	}
 	// Region works the same way, and composes with family (product.filtersCompose): a bird is
 	// shown when every active filter admits it.
@@ -1377,7 +1544,7 @@ func (s *server) filterSpecies(opt options) ([]*dataset.Species, map[string]bool
 	var filtered []*dataset.Species
 	for i := range s.ds.Species {
 		sp := &s.ds.Species[i]
-		if selected[sp.Family] && inRegion(sp) && inMonth(sp) &&
+		if inTaxon(sp) && inRegion(sp) && inMonth(sp) &&
 			inHabitat(sp) &&
 			anyAssigned(sp.Niches, opt.Niches, opt.HasNiches) && common(sp) && matchesQuery(sp) {
 			filtered = append(filtered, sp)
@@ -1493,6 +1660,10 @@ func (s *server) detail(w http.ResponseWriter, r *http.Request) {
 	t := newTile(sp, view.Layout(sp, sp.TotalLength.Value, sp.Wingspan.Value, tileBox), tileBox, one, opt.Locale)
 	t.Big = true
 	t.Commonest = s.shareWithSeams(sp, opt)
+	t.FamilyURL = s.familyToggle(r.URL.Query(), sp.Family)
+	t.GenusURL = s.genusToggle(r.URL.Query(), sp.Family, t.Genus)
+	t.FamilyTitle = "Filter by " + sp.Family
+	t.GenusTitle = "Filter by " + t.Genus
 
 	cats := s.categories(sp, opt)
 	var mlines, clines []string

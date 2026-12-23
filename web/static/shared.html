@@ -84,12 +84,17 @@
     style="left:{{f1 .Left}}%;bottom:{{f1 .Bottom}}%"><span class="k k-mass">Mass</span> {{.Value}}</span>{{end}}</div>
   <div class="lo">
     <div class="idline">
-      {{/* The short badge, the family's scientific name alone, so the
-           scientific name keeps its room; the species page's tile and the
-           Family setting carry the full badge (product.tileContents). */}}
-      <span class="badge" style="background:{{.S.FamilyColor}};color:{{.S.FamilyText}}" title="{{.S.FamilyCommon}}">{{.S.Family}}{{if .Big}}
-        <em>{{.S.FamilyCommon}}</em>{{end}}</span>
-      <span class="sn">{{.S.ScientificName}}</span>
+      {{if .DetailURL}}
+      {{/* On the index, anchors cannot nest inside a.tile (decisions.genusFilters).
+           Render invisible placeholder spans in idline so text flow and width match,
+           while interactive chips are rendered as siblings in .tilewrap. */}}
+      <span class="badge badge-ph" aria-hidden="true">{{.S.Family}}</span>
+      {{else}}
+      {{/* On the species detail page, the tile is a div, so interactive links can sit directly in .idline. */}}
+      <a class="badge" href="{{.FamilyURL}}" rel="nofollow" style="background:{{.S.FamilyColor}};color:{{.S.FamilyText}}" title="{{.FamilyTitle}}">{{.S.Family}}{{if .Big}}
+        <em>{{.S.FamilyCommon}}</em>{{end}}</a>
+      <span class="binom" title="{{.S.ScientificName}}"><a class="chip genus" href="{{.GenusURL}}" rel="nofollow" title="{{.GenusTitle}}"><i>{{.Genus}}</i></a><span class="epithet"><i>{{.Epithet}}</i></span></span>
+      {{end}}
     </div>
   </div>
   {{if or .ExtinctNote (and .Commonest .Commonest.Seams) .SameAs}}<div class="notes">{{with .ExtinctNote}}<span class="seam"
@@ -97,6 +102,12 @@
     title="{{.Title}}">{{.Text}}</span>{{end}}{{end}}{{range .SameAs}}<span class="seam"
     title="{{.Title}}">{{.Text}}</span>{{end}}</div>{{end}}
 {{if .DetailURL}}</a>{{else}}</div>{{end}}
+{{if .DetailURL}}
+<div class="tilechips">
+  <a class="badge" href="{{.FamilyURL}}" rel="nofollow" style="background:{{.S.FamilyColor}};color:{{.S.FamilyText}}" title="{{.FamilyTitle}}">{{.S.Family}}</a>
+  <span class="binom" title="{{.S.ScientificName}}"><a class="chip genus" href="{{.GenusURL}}" rel="nofollow" title="{{.GenusTitle}}"><i>{{.Genus}}</i></a><a class="epithet" href="{{.DetailURL}}" title="{{.S.ScientificName}}"><i>{{.Epithet}}</i></a></span>
+</div>
+{{end}}
 {{with .EBirdURL}}<a class="ebird" href="{{.}}" rel="noopener noreferrer" title="{{$.Name}} on eBird" aria-label="{{$.Name}} on eBird">eBird</a>{{end}}
 {{if .PinURL}}{{template "pin" .}}{{end}}
 </div>

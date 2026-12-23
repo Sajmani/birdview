@@ -387,11 +387,15 @@
     groups = groups.filter(function (g) { return !!g.querySelector(".lbl"); });
     var items = groups.map(function (g) {
       var ord = isJump && g.querySelector(".lbl") ? (g.querySelector(".lbl").textContent || "") : "";
-      var btns = Array.prototype.slice.call(g.querySelectorAll("a.btn, a.chip")).map(function (a) {
+      var btns = Array.prototype.slice.call(g.querySelectorAll(".chipwrap, a.btn, a.chip")).filter(function (el) {
+        if (el.classList.contains("chipwrap")) return true;
+        return !el.closest(".chipwrap");
+      }).map(function (el) {
+        var a = el.classList.contains("chipwrap") ? el.querySelector("a.chip, a.btn") : el;
         var parts = Array.prototype.map.call(a.childNodes, function (n) { return n.textContent || ""; });
         parts.push(a.getAttribute("title") || "");
         if (ord) parts.push(ord);
-        return { el: a, norm: normalize(parts.join(" ")) };
+        return { el: el, norm: normalize(parts.join(" ")) };
       });
       return { grp: g, btns: btns };
     });
@@ -457,4 +461,81 @@
   }
   bindFamilyFilter(".famfilter", ".famstatus", false);
   bindFamilyFilter(".jumpfilter", ".jumpstatus", true);
+
+  // Lazy-load genus choices from /genera.json and anchor every .subpop directly
+  // below its clicked chip inside tall .popgroup blocks (decisions.genusFilters).
+  var generaCache = null;
+  var generaReq = null;
+  function loadGenera(url, cb) {
+    if (generaCache) { cb(generaCache); return; }
+    if (!generaReq) {
+      generaReq = fetch(url).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }).then(function (d) { generaCache = d; return d; });
+    }
+    generaReq.then(cb, function () {});
+  }
+  function genusToggleURL(fam, g) {
+    var sp = new URLSearchParams(window.location.search);
+    sp.delete("page");
+    var curFams = sp.getAll("family").filter(function (f) { return f && f !== fam; });
+    var curGen = sp.getAll("genus").filter(Boolean);
+    var idx = curGen.indexOf(g);
+    if (idx >= 0) curGen.splice(idx, 1);
+    else curGen.push(g);
+    sp.delete("family");
+    curFams.forEach(function (f) { sp.append("family", f); });
+    sp.delete("genus");
+    curGen.forEach(function (x) { sp.append("genus", x); });
+    var qs = sp.toString();
+    return qs ? "/?" + qs : "/";
+  }
+  function populateGenera(det) {
+    if (det.getAttribute("data-loaded") === "1") return;
+    var fam = det.getAttribute("data-sub");
+    var ctl = det.closest('details[data-ctl="Family"]');
+    var url = ctl && ctl.getAttribute("data-genera");
+    var pop = det.querySelector(".subpop");
+    if (!fam || !url || !pop) return;
+    det.setAttribute("data-loaded", "1");
+    loadGenera(url, function (data) {
+      var list = data && data[fam];
+      if (!list || !list.length) return;
+      var active = new Set(new URLSearchParams(window.location.search).getAll("genus"));
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < list.length; i++) {
+        var row = list[i];
+        var a = document.createElement("a");
+        a.className = "btn genus-opt" + (active.has(row[0]) ? " on" : "");
+        a.href = genusToggleURL(fam, row[0]);
+        a.rel = "nofollow";
+        if (row[2]) a.title = row[2];
+        var it = document.createElement("i");
+        it.textContent = row[0];
+        a.appendChild(it);
+        if (row[1]) {
+          a.appendChild(document.createTextNode(" "));
+          var em = document.createElement("em");
+          em.textContent = row[1];
+          a.appendChild(em);
+        }
+        frag.appendChild(a);
+      }
+      pop.appendChild(frag);
+    });
+  }
+  function positionSubpop(det) {
+    var pop = det.querySelector(".subpop");
+    var grp = det.closest(".popgroup");
+    if (!pop || !grp) return;
+    var anchor = det.closest(".chipwrap") || det;
+    pop.style.top = (anchor.offsetTop + anchor.offsetHeight + 4) + "px";
+  }
+  document.addEventListener("toggle", function (e) {
+    var det = e.target;
+    if (!det || !det.classList || !det.classList.contains("subdrop") || !det.open) return;
+    positionSubpop(det);
+    if (det.getAttribute("data-lazy") === "genera") populateGenera(det);
+  }, true);
 })();

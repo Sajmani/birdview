@@ -2184,3 +2184,14 @@ Covers: [product.nextView](../../../local/product/presentation.md#nextview), [pa
 
 **Assertions:** the home page places **Random** (`class="random"`) directly after **Reset** in `.countrow` with `rel="nofollow"` and `/?…&random=1`, styled with the green action palette (`#12321f` background, `#2f8050` border, `--ink` text); requesting `/?…&random=1` returns `303 See Other` with `Cache-Control: no-store` and no `ETag` to `/species/<id>` (carrying active `units=` and `names=`) for a species that matches every active filter (`Family`, `Place`, `Month`, `Habitat`, `Diet`, `Reporting frequency`, `q=`) even when `show=pinned` or `pin=` is set; repeated requests can reach every matching species; and when zero birds match the filters, **Random** renders disabled (`aria-disabled="true"`) and `/?…&random=1` redirects `303` back to the home page without `random`.
 
+## genusFilters
+
+**The Family filter popover and bird tiles support filtering by genus, with dropdown menus for each family and interactive family and genus chips on tiles**
+
+Covers: [product.familyFilter](../../../local/product/filtering.md#familyfilter), [product.tileContents](../../../local/product/presentation.md#tilecontents), [product.tileOpensDetail](../../../local/product/presentation.md#tileopensdetail)
+
+**Method:** HTTP handler, filtering logic, and template rendering tests over `genus=` query parameters, family/genus replacement and toggling, Family control dropdown choices, and tile chip links
+
+**Assertions:** `genus=<Genus>` filters the bird list to species belonging to that genus; multiple `genus` and `family` parameters compose; selecting a genus deselects its parent family if selected; selecting a family deselects any of its selected descendant genuses; deselecting the last active genus/family returns to All; the Family control popover attaches a dropdown arrow (`▾`) to each family badge listing its member genuses in alphabetical order; selecting a genus keeps its parent family as a dropdown control chip (`<Family> (<N>) ▾`); and bird tiles on both the home page and species detail pages carry interactive family and genus chips that add/toggle them in the filter, with home page tile chips styled as grid siblings over the tile so tile clicks still open detail views.
+
+

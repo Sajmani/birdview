@@ -119,7 +119,7 @@ Every setting that can be all starts its choices with **All**, marked when it is
   **Length** or **Wingspan**, it lines up the familiar birds of a place and season by size, so a
   bird you know, a Herring Gull or a Red-tailed Hawk, shows how big the others are. Pinned birds
   stay on the page whatever it is set to.
-- **Family:** grouped by taxonomic order, in field-guide sequence.
+- **Family:** grouped by taxonomic order, in field-guide sequence. Each family badge offers a dropdown arrow (`▾`) to narrow to specific genuses, and each bird tile carries clickable family and genus chips to filter by them directly.
 - **Habitat:** AVONET's habitats, a group to a line: **Shore and sea**, **Fresh water**, **Woods**,
   **Open country**, and towns and farmland. The group's name chooses all its habitats, or clears
   them when all are chosen, and each habitat can be chosen alone. A bird is shown when any of its
