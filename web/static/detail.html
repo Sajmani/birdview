@@ -111,7 +111,7 @@
   {{range .Categories}}
     <tr class="k-{{.Origin}}{{if not .Label}} cont{{end}}">
       <th>{{.Label}}</th>
-      <td class="v">{{if .RegionGroups}}<details class="regdet"><summary>List all {{.RegionCount}} {{if eq .RegionCount 1}}region{{else}}regions{{end}}</summary><div class="reglist">{{$multi := gt (len .RegionGroups) 1}}{{range .RegionGroups}}<div class="reggrp">{{if $multi}}<span class="regzone">{{.Zone}}</span>{{end}}{{range .Chips}}<a class="regchip" href="{{.URL}}" rel="nofollow" title="{{.Title}}">{{.Name}}{{with .Frac}} <span class="regfrac">{{.}}</span>{{end}}</a>{{end}}</div>{{end}}</div></details>{{else}}{{.Value}}{{end}}</td>
+      <td class="v">{{if .RegionGroups}}<details class="regdet"><summary>List all {{.RegionCount}} {{if eq .RegionCount 1}}region{{else}}regions{{end}}</summary><div class="reglist">{{$multi := gt (len .RegionGroups) 1}}{{range .RegionGroups}}<div class="reggrp">{{if $multi}}<span class="regzone">{{.Zone}}</span>{{end}}{{range .Chips}}{{if .Sub}}<span class="chipwrap regchip-wrap"><a class="regchip" href="{{.URL}}" rel="nofollow" title="{{.Title}}">{{.Name}}{{with .Frac}} <span class="regfrac">{{.}}</span>{{end}}</a><details class="subdrop" name="subdrop" data-sub="{{.Sub.ID}}"><summary class="subtrig regsubtrig" title="{{.Sub.Title}}" aria-label="{{.Sub.Title}}">&#9662;</summary><div class="subpop">{{if .Sub.AllURL}}<a class="btn suball" href="{{.Sub.AllURL}}" rel="nofollow">{{.Sub.AllName}}</a>{{end}}{{range .Sub.Choices}}<a class="btn{{if .On}} on{{end}}" href="{{.URL}}" rel="nofollow"{{with .Title}} title="{{.}}"{{end}}>{{.Label}}</a>{{end}}</div></details></span>{{else}}<a class="regchip" href="{{.URL}}" rel="nofollow" title="{{.Title}}">{{.Name}}{{with .Frac}} <span class="regfrac">{{.}}</span>{{end}}</a>{{end}}{{end}}</div>{{end}}</div></details>{{else}}{{.Value}}{{end}}</td>
       <td class="k"><span class="tag t-{{.Origin}}">{{.Origin}}</span></td>
       <td class="d">{{.Detail}}{{if .Doc}} &mdash;
         <a href="{{.Doc}}">{{.DocLabel}}</a>{{end}}{{if .MapURL}} &middot;
@@ -149,70 +149,104 @@ is credited to its maker.</p>
 <script>
 (function () {
   var box = document.querySelector(".rm-box[data-subs]");
-  if (!box) return;
-  var subs;
-  try { subs = JSON.parse(box.getAttribute("data-subs")); } catch (e) { return; }
-  var drawer = box.querySelector(".rm-drawer");
-  var activeId = "";
-  function render(id) {
-    box.querySelectorAll(".rm-link.active").forEach(function (a) { a.classList.remove("active"); });
-    if (!id || id === activeId || !subs[id]) {
-      activeId = "";
-      drawer.hidden = true;
-      drawer.textContent = "";
-      return;
-    }
-    activeId = id;
-    var link = box.querySelector('.rm-link[data-rid="' + id + '"]');
-    if (link) link.classList.add("active");
-    var d = subs[id];
-    drawer.textContent = "";
-    var head = document.createElement("div");
-    head.className = "rm-dhead";
-    var title = document.createElement("strong");
-    title.textContent = d.n;
-    head.appendChild(title);
-    if (d.note) {
-      var note = document.createElement("span");
-      note.className = "rm-dnote";
-      note.textContent = d.note;
-      head.appendChild(note);
-    }
-    var all = document.createElement("a");
-    all.className = "rm-dall";
-    all.href = d.u;
-    all.rel = "nofollow";
-    all.textContent = "All birds in " + d.n;
-    head.appendChild(all);
-    var close = document.createElement("button");
-    close.type = "button";
-    close.className = "rm-dclose";
-    close.setAttribute("aria-label", "Close");
-    close.textContent = "\u00d7";
-    close.addEventListener("click", function () { render(""); });
-    head.appendChild(close);
-    drawer.appendChild(head);
-    var list = document.createElement("div");
-    list.className = "rm-dlist";
-    d.s.forEach(function (sub) {
-      var a = document.createElement("a");
-      a.className = "rm-sub " + (sub.on ? "on" : "off");
-      a.href = sub.u;
-      a.rel = "nofollow";
-      a.title = sub.on ? "Present in " + sub.n + " — view birds" : "Not listed in " + sub.n + " — view birds";
-      a.textContent = sub.n;
-      list.appendChild(a);
-    });
-    drawer.appendChild(list);
-    drawer.hidden = false;
+  var subs = null;
+  if (box) {
+    try { subs = JSON.parse(box.getAttribute("data-subs")); } catch (e) { subs = null; }
   }
-  box.addEventListener("click", function (e) {
-    var link = e.target.closest && e.target.closest(".rm-link[data-rid]");
-    if (!link) return;
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    render(link.getAttribute("data-rid"));
-  });
+  if (box && subs) {
+    var drawer = box.querySelector(".rm-drawer");
+    var activeId = "";
+    function render(id) {
+      box.querySelectorAll(".rm-link.active").forEach(function (a) { a.classList.remove("active"); });
+      if (!id || id === activeId || !subs[id]) {
+        activeId = "";
+        drawer.hidden = true;
+        drawer.textContent = "";
+        return;
+      }
+      activeId = id;
+      var link = box.querySelector('.rm-link[data-rid="' + id + '"]');
+      if (link) link.classList.add("active");
+      var d = subs[id];
+      drawer.textContent = "";
+      var head = document.createElement("div");
+      head.className = "rm-dhead";
+      var title = document.createElement("strong");
+      title.textContent = d.n;
+      head.appendChild(title);
+      if (d.note) {
+        var note = document.createElement("span");
+        note.className = "rm-dnote";
+        note.textContent = d.note;
+        head.appendChild(note);
+      }
+      var all = document.createElement("a");
+      all.className = "rm-dall";
+      all.href = d.u;
+      all.rel = "nofollow";
+      all.textContent = "All birds in " + d.n;
+      head.appendChild(all);
+      var close = document.createElement("button");
+      close.type = "button";
+      close.className = "rm-dclose";
+      close.setAttribute("aria-label", "Close");
+      close.textContent = "\u00d7";
+      close.addEventListener("click", function () { render(""); });
+      head.appendChild(close);
+      drawer.appendChild(head);
+      var list = document.createElement("div");
+      list.className = "rm-dlist";
+      d.s.forEach(function (sub) {
+        var a = document.createElement("a");
+        a.className = "rm-sub " + (sub.on ? "on" : "off");
+        a.href = sub.u;
+        a.rel = "nofollow";
+        a.title = sub.on ? "Present in " + sub.n + " — view birds" : "Not listed in " + sub.n + " — view birds";
+        a.textContent = sub.n;
+        list.appendChild(a);
+      });
+      drawer.appendChild(list);
+      drawer.hidden = false;
+    }
+    box.addEventListener("click", function (e) {
+      var link = e.target.closest && e.target.closest(".rm-link[data-rid]");
+      if (!link) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      render(link.getAttribute("data-rid"));
+    });
+  }
+
+  // Anchor each region chip's .subpop directly below the clicked chip and
+  // lazily populate its subregions from data-subs when omitted from HTML
+  // (decisions.speciesPageRegionSubregions).
+  document.addEventListener("toggle", function (e) {
+    var det = e.target;
+    if (!det || !det.classList || !det.classList.contains("subdrop") || !det.open) return;
+    var pop = det.querySelector(".subpop");
+    var wrap = det.closest(".regchip-wrap");
+    if (pop && wrap) {
+      pop.style.top = (wrap.offsetTop + wrap.offsetHeight + 4) + "px";
+    }
+    if (pop && subs && det.getAttribute("data-loaded") !== "1" && pop.children.length <= 1) {
+      var id = det.getAttribute("data-sub");
+      var d = id && subs[id];
+      if (d && d.s) {
+        det.setAttribute("data-loaded", "1");
+        var frag = document.createDocumentFragment();
+        d.s.forEach(function (sub) {
+          var a = document.createElement("a");
+          a.className = "btn" + (sub.on ? " on" : "");
+          a.href = sub.u;
+          a.rel = "nofollow";
+          a.title = sub.on ? "Present in " + sub.n + " — view birds" : "Not listed in " + sub.n + " — view birds";
+          a.textContent = sub.n;
+          frag.appendChild(a);
+        });
+        pop.appendChild(frag);
+      }
+    }
+  }, true);
 })();
 </script>
 </body>

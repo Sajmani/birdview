@@ -1014,9 +1014,12 @@ Guardrails: `cmd/birdview/main_test.go:TestDetailListsEveryCategoryWithItsOrigin
   `cmd/birdview/main_test.go:TestVendoredTermsAreNotServed`;
   `cmd/birdview/main_test.go:TestDocumentTitlesAreHeadings`;
   `cmd/birdview/main_test.go:TestAddedListsEveryUnpublishedAssignment`;
-  `cmd/birdview/main_test.go:TestCitedAnchorsResolve`
+  `cmd/birdview/main_test.go:TestCitedAnchorsResolve`;
+  `cmd/birdview/world_regions_test.go:TestSpeciesPageRegionSubregions`
 
 Gates: yes, in `go test ./...` (CI and image build)
+
+Watched failing: 2026-12-21, before species page region chips rendered subregion dropdowns (`TestSpeciesPageRegionSubregions` failed: missing `class="chipwrap regchip-wrap"` and `subdrop` for Brazil).
 
 Watched failing: 2026-10-16, by planting a misspelled repository link in a guide — `river/decisons.md does not exist in the repository` — and, for the coverage [app.noContactAddressPublished](../requirements/composed/internal/app/acceptance.md#nocontactaddresspublished) would otherwise have lost, by planting an address in `river/goals/goals.md`.
 

@@ -539,3 +539,78 @@ func TestPlaceMapEndpointAndPopover(t *testing.T) {
 		}
 	}
 }
+
+// TestSpeciesPageRegionSubregions asserts decisions.speciesPageRegionSubregions:
+// on species pages, any region chip with registered subdivisions renders with a
+// dropdown arrow (▾) opening its subregions, with subregions where the bird occurs
+// highlighted with class "on" and linking to /?region=<subregion>.
+//
+// Verifies: app.categoryOriginShown
+func TestSpeciesPageRegionSubregions(t *testing.T) {
+	ds := testDataset()
+	ds.RegionTotals = map[string]int64{
+		"USA": 1_000_000,
+		"BRA": 500_000,
+	}
+	ds.RegionMonthlyTotals = map[string][12]int64{
+		"USA": {4: 1_000_000},
+		"BRA": {4: 500_000},
+	}
+	ds.Species[0].Regions = []string{"USA", "BRA"}
+	ds.Species[0].RegionCounts = []int64{1000, 500}
+	ds.Species[0].RegionMonths = [][12]int64{{4: 1000}, {4: 500}}
+
+	subs := &dataset.Counties{
+		Counties: []dataset.County{
+			{ID: "USA.33_1", Name: "New York", State: "USA", Total: 200000, Monthly: [12]int64{4: 200000}},
+			{ID: "USA.5_1", Name: "California", State: "USA", Total: 300000, Monthly: [12]int64{4: 300000}},
+			{ID: "BRA.25_1", Name: "São Paulo", State: "BRA", Total: 250000, Monthly: [12]int64{4: 250000}},
+			{ID: "BRA.14_1", Name: "Pará", State: "BRA", Total: 250000, Monthly: [12]int64{4: 250000}},
+		},
+		Species: []string{ds.Species[0].ScientificName},
+	}
+	eNY, _ := dataset.NewCountyEntry(0, [12]int64{4: 600}, false, [12]bool{})
+	eSP, _ := dataset.NewCountyEntry(0, [12]int64{4: 750}, false, [12]bool{})
+	// Pará is below the presence bar (e.g. <5 records): must NOT be marked on in data-subs.
+	ePA, _ := dataset.NewCountyEntry(0, [12]int64{4: 2}, true, [12]bool{})
+	subs.Entries = [][]dataset.CountyEntry{{eNY}, nil, {eSP}, {ePA}}
+	if err := subs.Index(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := newWorldServer(ds, subs)
+	if err != nil {
+		t.Fatalf("newWorldServer: %v", err)
+	}
+
+	_, body := get(t, s, "/species/"+ds.Species[0].ID)
+
+	// 1. Brazil chip has .chipwrap.regchip-wrap, .regchip for Brazil, and .subdrop with .regsubtrig.
+	// Subregion choices are omitted from static HTML when BRA is already in data-subs, and
+	// populated lazily on toggle by detail.html's script.
+	for _, want := range []string{
+		`class="chipwrap regchip-wrap"`,
+		`class="regchip" href="/?region=BRA" rel="nofollow" title="Brazil: 1 of 2 subdivisions`,
+		`Brazil <span class="regfrac">1/2</span>`,
+		`<details class="subdrop" name="subdrop" data-sub="BRA">`,
+		`<summary class="subtrig regsubtrig" title="Choose subregions of Brazil" aria-label="Choose subregions of Brazil">&#9662;</summary>`,
+		`<div class="subpop"><a class="btn suball" href="/?region=BRA" rel="nofollow">All birds in Brazil</a></div>`,
+		`data-subs="`,
+		`São Paulo`,
+		`Pará`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("species page missing %q", want)
+		}
+	}
+	if strings.Contains(body, `title="Present in São Paulo`) {
+		t.Error("BRA subregions should not be duplicated as static HTML when data-subs already carries them")
+	}
+	// Above-bar São Paulo must have on:true in data-subs; below-bar Pará must NOT.
+	if !strings.Contains(body, `&#34;n&#34;:&#34;São Paulo&#34;,&#34;u&#34;:&#34;/?region=BRA.25_1&#34;,&#34;on&#34;:true`) {
+		t.Error("data-subs missing on:true for above-bar São Paulo")
+	}
+	if strings.Contains(body, `&#34;n&#34;:&#34;Pará&#34;,&#34;u&#34;:&#34;/?region=BRA.14_1&#34;,&#34;on&#34;:true`) {
+		t.Error("below-bar Pará must not be marked on:true in data-subs")
+	}
+}
