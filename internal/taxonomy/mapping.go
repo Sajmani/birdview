@@ -71,20 +71,10 @@ var NearMatches = map[string]string{
 	"Vireo swainsoni":     "Vireo gilvus",
 	"Sula brewsteri":      "Sula leucogaster",
 	"Anthus japonicus":    "Anthus rubescens",
-
-	// Splits that look like renames, and are not. Each of these resolves to an
-	// AVONET row representing the COMBINED pre-split taxon, so the measurement
-	// is not of this species. They appear as near-matches because that is the
-	// conservative and accurate label.
-	//
-	// decisions.abaSpeciesWithoutAvonet left their classification open pending a human taxonomic check and
-	// said explicitly that each "needs a human taxonomic check before entering
-	// the mapping table". Labeling them near-match takes the safe side without
-	// closing that question; it does not resolve it.
-	"Astur atricapillus": "Accipiter gentilis", // American from Eurasian Goshawk
-	"Ardea ibis":         "Bubulcus ibis",      // Western from Eastern Cattle-Egret
-	"Gygis candida":      "Gygis alba",         // split from White Tern
-	"Tyto furcata":       "Tyto alba",          // American from Western Barn Owl
+	"Astur atricapillus":  "Accipiter gentilis", // American from Eurasian Goshawk (decisions.nearMatchSplits)
+	"Ardea ibis":          "Bubulcus ibis",      // Western from Eastern Cattle-Egret (decisions.nearMatchSplits)
+	"Gygis candida":       "Gygis alba",         // split from White Tern (decisions.nearMatchSplits)
+	"Tyto furcata":        "Tyto alba",          // American from Western Barn Owl (decisions.nearMatchSplits)
 }
 
 // NearMatchSheets names the AVONET sheet a near-match must borrow from, where
@@ -112,14 +102,6 @@ var NearMatchSheets = map[string]string{
 // Verifies: product.lengthAndWingspanSources, product.provenancePerMetric.
 var OwnRowSheets = map[string]string{
 	"Larus argentatus": "AVONET1_BirdLife",
-}
-
-// AwaitingTaxonomicCheck lists the entries whose rename-versus-split status is
-// still open, so the ingest can report them rather than let the question fade.
-//
-// Verifies: product.unmatchedSpeciesReported.
-var AwaitingTaxonomicCheck = []string{
-	"Astur atricapillus", "Ardea ibis", "Gygis candida", "Tyto furcata",
 }
 
 // AviListRenames maps the name BirdView carries onto the name AviList files

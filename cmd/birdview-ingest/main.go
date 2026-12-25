@@ -746,8 +746,6 @@ func build(statusPath, avoPath, foxPath, avlPath string, world bool) (*dataset.D
 			fmt.Fprintf(&b, "  unmatched (%d, below threshold):\n    %s\n",
 				len(unmatched), strings.Join(unmatched, "\n    "))
 		}
-		fmt.Fprintf(&b, "  awaiting taxonomic check (decisions.abaSpeciesWithoutAvonet): %s\n",
-			strings.Join(taxonomy.AwaitingTaxonomicCheck, ", "))
 		byVerdict := map[string]int{}
 		for _, u := range undrawn {
 			byVerdict[u.Status]++

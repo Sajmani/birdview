@@ -333,7 +333,7 @@ Date: 2026-09-21
 
 Decided by: Sameer
 
-Status: amended by whiteTernBorrows, vegaGullBorrows
+Status: amended by whiteTernBorrows, vegaGullBorrows, nearMatchSplits
 
 Affects: [product.joinOnBinomial](../local/product/dataset.md#joinonbinomial), [product.provenancePerMetric](../local/product/measurements.md#provenancepermetric)
 
@@ -6513,3 +6513,33 @@ Kind: Direct — turns species page region chips with subdivisions into expandab
 ### Why
 
 On species pages at worldwide or county scale, the `Regions (N)` row lists regions with their subdivision fraction (e.g. `Brazil 2/27`), but clicking the chip navigated away to the entire country, leaving readers with no way in the list to discover which specific subregions the bird appears in ([#72](https://github.com/Sajmani/birdview/issues/72)). Reusing the range map's `data-subs` JSON avoids doubling page HTML on widespread species, and anchoring `.subpop` directly below the clicked chip keeps long lists (like Seas or Africa) usable.
+
+---
+
+## nearMatchSplits
+
+**Four pre-split AVONET borrowings are confirmed as `near-match` and no longer await taxonomic review**
+
+Date: 2026-12-25
+
+Decided by: Sameer ([#96](https://github.com/Sajmani/birdview/issues/96))
+
+Status: accepted
+
+Amends: abaSpeciesWithoutAvonet
+
+Affects: [product.joinOnBinomial](../local/product/dataset.md#joinonbinomial), [product.provenancePerMetric](../local/product/measurements.md#provenancepermetric)
+
+Subject: `dataset.join.near_match`
+
+Kind: Resolves the open taxonomic check recorded under *Still unresolved* in [abaSpeciesWithoutAvonet](#abaspecieswithoutavonet)
+
+### Decided
+
+1. **All four species remain `near-match`.** *Astur atricapillus* (borrowing from *Accipiter gentilis*), *Ardea ibis* (borrowing from *Bubulcus ibis*), *Gygis candida* (borrowing from *Gygis alba* via `AVONET1_BirdLife` per [whiteTernBorrows](#whiteternborrows)), and *Tyto furcata* (borrowing from *Tyto alba*) are confirmed splits whose AVONET rows represent combined pre-split taxa.
+2. **Taxonomic check closed.** Checked 2026-10-13 against AviList v2025b and all three AVONET sheets: AviList v2025b separates each parent and daughter species, and no AVONET sheet carries an own-taxon row for any of the four daughters. Because the borrowed rows measure combined pre-split concepts rather than the daughter taxa alone, `near-match` is the accurate provenance label under [product.provenancePerMetric](../local/product/measurements.md#provenancepermetric).
+3. **Provisional tracking removed.** The four entries are folded into the main `taxonomy.NearMatches` block, and `taxonomy.AwaitingTaxonomicCheck` together with the ingest report line printing it are removed.
+
+### Why
+
+[abaSpeciesWithoutAvonet](#abaspecieswithoutavonet) left the rename-versus-split status of these four species provisional pending a human taxonomic check, tracked in `taxonomy.AwaitingTaxonomicCheck` and printed on every ingest build. With the AviList v2025b and AVONET check confirming that all four are genuine splits without own-taxon AVONET rows, keeping them in a provisional awaiting-check list is no longer needed ([#96](https://github.com/Sajmani/birdview/issues/96)).
