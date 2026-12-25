@@ -20,7 +20,6 @@ helpfully checking the CSV in.
 | --- | --- |
 | **Landing page** | https://www.aba.org/aba-checklist/ |
 | **Download** | `https://www.aba.org/wp-content/uploads/2026/03/ABA_Checklist-8.19.csv.zip` |
-| **Version** | 8.19, January 2026 — 1,161 species on the main list |
 | **Archive** | 30,951 bytes · SHA-256 `f036c47429585a00ff16417fc4d6d152fd3b600044e7b283c6371718d7c91e07` |
 | **Extracted file** | `ABA_Checklist-8.19.csv`, 81,041 bytes, 1,301 CSV rows |
 | **SHA-256** | `9c9539b70e3d2ce2d2d46eb9354528e649e999990ec2ab416c1db222b86331d3` |

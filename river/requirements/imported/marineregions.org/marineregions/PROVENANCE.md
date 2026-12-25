@@ -13,7 +13,6 @@ adoption record.
 | --- | --- |
 | **Landing page** | https://www.marineregions.org/downloads.php (*Marineregions: intersect of EEZs and IHO areas*) |
 | **DOI** | https://doi.org/10.14284/699 |
-| **Version** | Version 5 (2024-10-10), created from World EEZ v12 and IHO Sea Areas v3 |
 | **Archive** | `Intersect_EEZ_IHO_v5_20241010.zip` · 124,170,555 bytes · SHA-256 `ba6fe7fc41e76bfe444a34c73aa7b0db613072bcf4fbe8825857f8e18c778fbe` |
 | **License** | CC BY 4.0 (confirmed in `LICENSE_EEZ_IHO_v5.txt` inside the archive) |
 | **Read** | `Intersect_EEZ_IHO_v5_20241010.shp` and `.dbf`: 572 polygons (546 EEZ-by-IHO intersections + 26 High Seas of IHO parts), partitioning all 101 IHO Sea Areas (`IHO_MRGID` / `IHO_Sea`) |
