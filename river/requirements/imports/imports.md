@@ -42,7 +42,7 @@ data for all birds. *Ecology Letters* 25: 581–597.
 | Field | Value |
 | --- | --- |
 | **Origin** | https://www.aba.org/aba-checklist/ — CSV at `https://www.aba.org/wp-content/uploads/2026/03/ABA_Checklist-8.19.csv.zip` |
-| **Version** | 8.19, January 2026 |
+| **Version** | 8.19, January 2026 — 1,161 species on the main list |
 | **Integrity** | [river/requirements/imported/aba.org/aba/PROVENANCE.md](../imported/aba.org/aba/PROVENANCE.md) |
 | **Tier** | mandatory (copyright) |
 | **Import style** | **Retired 2026-10-05.** Not read at build, not vendored, not referenced by any code. |
@@ -556,7 +556,7 @@ it are in [bindings.md](../../bindings/bindings.md).
 | Field | Value |
 | --- | --- |
 | **Origin** | https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/ — archive at `https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_1_states_provinces.zip` |
-| **Version** | 5.1.1 |
+| **Version** | 5.1.1, per each archive's `.VERSION.txt` (`ne_10m_admin_1_states_provinces.VERSION.txt`, `ne_10m_admin_0_countries.VERSION.txt`, and the land and minor-islands `.VERSION.txt` files) |
 | **Integrity** | [river/requirements/imported/naturalearthdata.com/naturalearth/PROVENANCE.md](../imported/naturalearthdata.com/naturalearth/PROVENANCE.md) |
 | **Tier** | mandatory (copyright), though a public-domain source imposes nothing |
 | **Import style** | By reference, **pinned by hash, not vendored**: `cmd/birdview-boundaries` fetches the archive, checks its hash, and writes `data/region-boundaries.json` ([tech.regionBoundaries](../local/tech/delivery.md#regionboundaries)) |
@@ -589,7 +589,7 @@ license forbids redistribution, and the boundaries are sent to every reader's br
 | Field | Value |
 | --- | --- |
 | **Origin** | https://www.census.gov/programs-surveys/geography/technical-documentation/naming-convention/cartographic-boundary-file.html — archive at `https://www2.census.gov/geo/tiger/GENZ2021/shp/cb_2021_us_county_5m.zip` |
-| **Version** | 2021 Cartographic Boundary Files, 1:5,000,000 scale |
+| **Version** | 2021 Cartographic Boundary Files, 1:5,000,000 scale (chosen because Connecticut switched from its 8 counties to 9 planning regions in 2022, while GADM 4.1 uses the 8 counties) |
 | **Integrity** | [river/requirements/imported/census.gov/cartographic-boundaries/PROVENANCE.md](../imported/census.gov/cartographic-boundaries/PROVENANCE.md) |
 | **Tier** | mandatory (copyright), though a public-domain source imposes nothing |
 | **Import style** | By reference, **pinned by hash, not vendored**: `cmd/birdview-boundaries -counties` reads the archive, checks its SHA-256, and writes `data/county-boundaries/USA.*.json.gz` ([tech.regionBoundaries](../local/tech/delivery.md#regionboundaries)) |

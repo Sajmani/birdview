@@ -11,7 +11,6 @@ boundary files, so it is pinned by hash and fetched when county boundaries are r
 | --- | --- |
 | **Documentation** | https://www.census.gov/programs-surveys/geography/technical-documentation/naming-convention/cartographic-boundary-file.html |
 | **Download** | `https://www2.census.gov/geo/tiger/GENZ2021/shp/cb_2021_us_county_5m.zip` |
-| **Version** | 2021 Cartographic Boundary Files, 1:5,000,000 scale (chosen because Connecticut switched from its 8 counties to 9 planning regions in 2022, while GADM 4.1 uses the 8 counties) |
 | **Archive** | 2,707,232 bytes · SHA-256 `27444a787c0fb9c38f665293e99f7d527b7a5b4cef7a87aa3360d467be54ce38` |
 | **Read** | `cb_2021_us_county_5m.shp` and `.dbf` (WGS84 / NAD83 geographic coordinates) |
 | **Consumer** | `cmd/birdview-boundaries -counties`, which refuses an archive with any other hash |

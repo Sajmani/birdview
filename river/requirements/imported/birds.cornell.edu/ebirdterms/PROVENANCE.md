@@ -11,7 +11,6 @@ adoption record and [ebirdterms.md](ebirdterms.md) for the transcription.
 | `//third_party/ebirdterms/terms.html` | <https://www.birds.cornell.edu/home/terms-of-use/> | `ca27985221f0df5354ad061afd29b3d4be1cb8c6fa7725c1071fb552a5f07d9c` |
 
 - **Retrieved:** 2026-12-22.
-- **Page version:** "Last edited: Nov 18, 2021"
 
 ## Why BirdView vendors terms it is barely subject to
 

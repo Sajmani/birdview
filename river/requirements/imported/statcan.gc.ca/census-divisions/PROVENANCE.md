@@ -12,7 +12,6 @@ for the adoption record and attribution requirement.
 | **Landing page** | https://www.statcan.gc.ca/en/subjects/standard/geography/boundary-files |
 | **Download** | `https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lcd_000b21a_e.zip` |
 | **Licence** | https://www.statcan.gc.ca/en/terms-conditions/open-licence (Statistics Canada Open Licence, modified 2025-07-10) |
-| **Version** | 2021 Census – Cartographic Boundary File, Census divisions (`lcd_000b21a_e`) |
 | **Archive** | 139,814,225 bytes · SHA-256 `1b638cea73fbf8349ba908d86be678272b2abcc74240fb0dfd9daf7a28457ad0` |
 | **Read** | `lcd_000b21a_e.shp` and `.dbf` (293 census divisions, projected in `NAD83_Statistics_Canada_Lambert` / EPSG:3347, inverse-projected to WGS84/NAD83 lat/lon) |
 | **Consumer** | `cmd/birdview-boundaries -counties`, which refuses an archive with any other hash |
