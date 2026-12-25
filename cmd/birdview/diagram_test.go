@@ -208,8 +208,7 @@ func TestPipelineDiagramNamesEveryTaxonomyTable(t *testing.T) {
 	}
 	// Not data, so not drawn. Each says why.
 	notData := map[string]string{
-		"AviListRenamedFrom":     "the inverse of AviListRenames, which the diagram names",
-		"AwaitingTaxonomicCheck": "a list printed in the build report",
+		"AviListRenamedFrom": "the inverse of AviListRenames, which the diagram names",
 	}
 	seen := map[string]bool{}
 	for _, m := range regexp.MustCompile(`taxonomy\.([A-Z]\w*)`).FindAllStringSubmatch(string(code), -1) {
