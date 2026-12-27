@@ -388,7 +388,9 @@ func TestNearMatchesAreExactlyTheMappedOnes(t *testing.T) {
 	got := map[string]bool{}
 	for i := range ds.Species {
 		s := &ds.Species[i]
-		if s.Segments.Bill.Prov.Kind == dataset.NearMatch {
+		// AVONET rows with Inference=YES are legitimately labeled near-match
+		// with "(inferred)" in Source (decisions.avonetProvenanceAndErrata).
+		if s.Segments.Bill.Prov.Kind == dataset.NearMatch && !strings.Contains(s.Segments.Bill.Prov.Source, "(inferred)") {
 			got[s.ScientificName] = true
 		}
 	}
@@ -430,6 +432,9 @@ func TestNearMatchBorrowsFromTheDeclaredSheet(t *testing.T) {
 	seen := 0
 	for i := range ds.Species {
 		s := &ds.Species[i]
+		if _, mapped := taxonomy.NearMatches[s.ScientificName]; !mapped {
+			continue
+		}
 		if s.Segments.Bill.Prov.Kind != dataset.NearMatch {
 			continue
 		}
@@ -687,6 +692,15 @@ func TestEuropeanHerringGullReadsItsOwnRow(t *testing.T) {
 			got  dataset.Metric
 		}{{"bill", s.Segments.Bill}, {"tail", s.Segments.Tail}, {"mass", s.Mass}} {
 			p := m.got.Prov
+			// Larus smithsonianus has Mass.Source=DataFromSplit in AVONET1_BirdLife,
+			// so decisions.avonetProvenanceAndErrata marks its mass modeled rather
+			// than measured.
+			if c.sci == "Larus smithsonianus" && m.name == "mass" {
+				if p.Kind != dataset.Modeled || !strings.HasSuffix(p.Source, "sheet "+c.sheet) {
+					t.Errorf("%s mass is %s from %q, want modeled from %s", c.sci, p.Kind, p.Source, c.sheet)
+				}
+				continue
+			}
 			if p.Kind != dataset.Measured || !strings.HasSuffix(p.Source, "sheet "+c.sheet) || p.SourceTaxon != c.sci {
 				t.Errorf("%s %s is %s from %q %q, want measured from %s %s",
 					c.sci, m.name, p.Kind, p.Source, p.SourceTaxon, c.sheet, c.sci)
@@ -1364,5 +1378,82 @@ func TestWorldBuildCoversAviList(t *testing.T) {
 	if extantDenominator == 0 || float64(nonExtinctUndrawn)/float64(extantDenominator) > maxUnmatchedFraction {
 		t.Errorf("non-extinct unmatched = %d/%d, exceeds maxUnmatchedFraction %.2f",
 			nonExtinctUndrawn, extantDenominator, maxUnmatchedFraction)
+	}
+}
+
+// TestAvonetProvenanceAndErrata verifies decisions.avonetProvenanceAndErrata:
+// AVONET provenance columns, cross-sheet non-split mass fallback, audited
+// AVONET_Raw_Data specimen exclusions, and cube-law modeled lumped-mass errata.
+//
+// Verifies: dataset.avonetProvenanceAndErrata
+func TestAvonetProvenanceAndErrata(t *testing.T) {
+	ds := load(t)
+	bySci := make(map[string]*dataset.Species, len(ds.Species))
+	for i := range ds.Species {
+		bySci[ds.Species[i].ScientificName] = &ds.Species[i]
+	}
+
+	// 1. AVONET Inference=YES marks inferred traits near-match naming Reference.species.
+	mew := bySci["Larus brachyrhynchus"]
+	if mew == nil {
+		t.Fatal("Larus brachyrhynchus missing from dataset")
+	}
+	if mew.Segments.Bill.Prov.Kind != dataset.NearMatch || mew.Segments.Bill.Prov.SourceTaxon != "Larus canus" {
+		t.Errorf("Larus brachyrhynchus bill prov = %+v, want near-match from Larus canus", mew.Segments.Bill.Prov)
+	}
+
+	// 2. Cross-sheet non-split Mass fallback: Aphelocoma insularis has DataFromSplit
+	// (85.7 g) in AVONET2_eBird and direct Dunning mass (115.8 g) in AVONET3_BirdTree.
+	isj := bySci["Aphelocoma insularis"]
+	if isj == nil {
+		t.Fatal("Aphelocoma insularis missing from dataset")
+	}
+	if isj.Mass.Prov.Kind != dataset.Measured || !strings.Contains(isj.Mass.Prov.Source, avonet.SheetBirdTree) {
+		t.Errorf("Aphelocoma insularis mass prov = %+v, want measured from %s", isj.Mass.Prov, avonet.SheetBirdTree)
+	}
+	if isj.Mass.Value < 110 || isj.Mass.Value > 120 {
+		t.Errorf("Aphelocoma insularis mass = %.1f g, want ~115.8 g", isj.Mass.Value)
+	}
+
+	// 3. Audited AVONET_Raw_Data exclusion + cube-law modeled mass: Branta canadensis
+	// must be strictly larger than Branta hutchinsii in every dimension.
+	can := bySci["Branta canadensis"]
+	cac := bySci["Branta hutchinsii"]
+	if can == nil || cac == nil {
+		t.Fatalf("missing geese: can=%v cac=%v", can != nil, cac != nil)
+	}
+	if !strings.Contains(can.Segments.Bill.Prov.Source, avonet.SheetRaw) {
+		t.Errorf("Branta canadensis bill source = %q, want %s", can.Segments.Bill.Prov.Source, avonet.SheetRaw)
+	}
+	if can.Segments.Bill.Value <= 55 || can.WingChord.Value <= 450 || can.Segments.Tail.Value <= 135 {
+		t.Errorf("Branta canadensis cleaned linear traits too small: bill=%.1f wing=%.1f tail=%.1f",
+			can.Segments.Bill.Value, can.WingChord.Value, can.Segments.Tail.Value)
+	}
+	if can.Mass.Prov.Kind != dataset.Modeled || cac.Mass.Prov.Kind != dataset.Modeled {
+		t.Errorf("geese mass kinds = %s / %s, want modeled / modeled", can.Mass.Prov.Kind, cac.Mass.Prov.Kind)
+	}
+	if !can.Segments.Bill.Prov.Errata || !can.Segments.Tail.Prov.Errata || !can.WingChord.Prov.Errata || !can.Mass.Prov.Errata || !cac.Mass.Prov.Errata {
+		t.Errorf("expected Errata=true on Branta canadensis linear/mass and Branta hutchinsii mass")
+	}
+	if cac.Segments.Bill.Prov.Errata || isj.Mass.Prov.Errata {
+		t.Errorf("unexpected Errata=true on non-errata metrics (cac bill=%v, isj mass=%v)", cac.Segments.Bill.Prov.Errata, isj.Mass.Prov.Errata)
+	}
+	if !(cac.Segments.Bill.Value < can.Segments.Bill.Value &&
+		cac.Segments.Tail.Value < can.Segments.Tail.Value &&
+		cac.WingChord.Value < can.WingChord.Value &&
+		cac.Wingspan.Value < can.Wingspan.Value &&
+		cac.Mass.Value < can.Mass.Value &&
+		cac.TotalLength.Value < can.TotalLength.Value) {
+		t.Errorf("Cackling Goose not strictly smaller than Canada Goose in every dimension: cac=(bill=%.1f tail=%.1f wing=%.1f span=%.1f mass=%.1f len=%.1f) can=(bill=%.1f tail=%.1f wing=%.1f span=%.1f mass=%.1f len=%.1f)",
+			cac.Segments.Bill.Value, cac.Segments.Tail.Value, cac.WingChord.Value, cac.Wingspan.Value, cac.Mass.Value, cac.TotalLength.Value,
+			can.Segments.Bill.Value, can.Segments.Tail.Value, can.WingChord.Value, can.Wingspan.Value, can.Mass.Value, can.TotalLength.Value)
+	}
+
+	// 4. Declaring a non-existent Specimen.number in RawExclusion fails loudly.
+	_, err := avonet.Open(avoFile, map[string]avonet.RawExclusion{
+		"Branta canadensis": {Specimens: []string{"NO_SUCH_SPECIMEN_999"}, Reason: "test"},
+	})
+	if err == nil {
+		t.Error("avonet.Open accepted a non-existent Specimen.number in RawExclusion")
 	}
 }

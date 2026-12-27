@@ -6513,3 +6513,33 @@ Kind: Direct — turns species page region chips with subdivisions into expandab
 ### Why
 
 On species pages at worldwide or county scale, the `Regions (N)` row lists regions with their subdivision fraction (e.g. `Brazil 2/27`), but clicking the chip navigated away to the entire country, leaving readers with no way in the list to discover which specific subregions the bird appears in ([#72](https://github.com/Sajmani/birdview/issues/72)). Reusing the range map's `data-subs` JSON avoids doubling page HTML on widespread species, and anchoring `.subpop` directly below the clicked chip keeps long lists (like Seas or Africa) usable.
+
+---
+
+## avonetProvenanceAndErrata
+
+**Read AVONET's own provenance columns, fall back across sheets for non-split mass, filter audited raw-specimen errata, and model declared lumped-mass errata**
+
+Date: 2026-12-27
+
+Decided by: Sameer ([#114](https://github.com/Sajmani/birdview/issues/114))
+
+Status: accepted
+
+Affects: [product.provenancePerMetric](../local/product/measurements.md#provenancepermetric), [product.tileMarksModeled](../local/product/measurements.md#tilemarksmodeled), [product.traitsFromAvonet](../local/product/dataset.md#traitsfromavonet), [product.lengthAndWingspanSources](../local/product/measurements.md#lengthandwingspansources)
+
+Subject: `measurement.avonet.provenance_and_errata`
+
+Kind: Direct — closes AVONET provenance honesty gaps and fixes upstream pre-split mass and specimen-attribution errata (#114)
+
+### Decided
+
+1. **Ingest AVONET's provenance columns (`Inference`, `Traits.inferred`, `Reference.species`, `Mass.Source`).** `internal/avonet` reads all four provenance columns on `AVONET1_BirdLife`, `AVONET2_eBird`, and `AVONET3_BirdTree`. When `Inference == "YES"`, any trait listed in `Traits.inferred` (`Beak Culmen`, `Tail Length`, `Wing Length`, `Secondary1`, `Body Mass`) is marked `near-match` naming `Reference.species` when AVONET names a distinct donor species (or `modeled` when no distinct donor is named). Independently, `Mass.Source` of `DataFromSplit` or `Inferred` marks `Mass` as `near-match` when a distinct `Reference.species` is named and `modeled` otherwise, and `EltonTraits_GenAvg` or `EltonTraits_Model` (case-insensitive) marks `Mass` as `modeled` (`~`).
+2. **Cross-sheet `Mass` fallback when eBird's `Mass` is `DataFromSplit` or `Inferred`.** When a species' resolved AVONET row carries `Mass.Source ∈ {DataFromSplit, Inferred}`, `birdview-ingest` checks `AVONET1_BirdLife` and `AVONET3_BirdTree` (under the same resolved taxon name) for a non-inferred, non-split `Mass` (`Dunning`, `Updated_literature`, `Updated_live.sample`) that differs from the split mass, and adopts that sheet's `Mass` as `measured` with its sheet named in provenance (fixing *Aphelocoma insularis*, *Picoides dorsalis*, *Cuculus optatus*, and ~34 worldwide species).
+3. **Audited raw-specimen exclusions from `AVONET_Raw_Data`.** `taxonomy.RawSpecimenExclusions` declares museum specimens confirmed to be misidentified pre-split taxa in `AVONET_Raw_Data` (initially the four small pre-2004 NHMUK Canada specimens `1935.9.9.19`, `1947.6.436`, `1947.6.437`, and `1947.6.439` mixed into *Branta canadensis*). For any species in `RawSpecimenExclusions`, `internal/avonet` recomputes `Beak.Length_Culmen`, `Wing.Length`, `Secondary1`, and `Tail.Length` as the arithmetic mean of the remaining `AVONET_Raw_Data` specimens (failing loudly if an excluded specimen number is not found) and names `AVONET_Raw_Data` with the exclusion note in provenance.
+4. **Isometric cube-law modeled mass for declared lumped-mass errata.** `taxonomy.LumpedMassErrata` declares species whose AVONET `Mass` is an unflagged pre-split `Dunning` lump across all three sheets (initially *Branta canadensis* and *Branta hutchinsii* anchored at pre-split *Branta canadensis* wing chord `422.9 mm` / `2811.7 g`, and *Anas fulvigula*, *Anas diazi*, *Anas wyvilliana*, and *Anas laysanensis* anchored at *Anas platyrhynchos* wing chord `263.4 mm` / `843.4 g`). For each declared species, `birdview-ingest` computes `mass = lump_mass × (wing_chord / ref_wing_chord)^3` using the species' (cleaned) wing chord, marks `Mass` as `modeled` (`~`), and discloses the exact formula, lump mass, and reference wing chord in `Mass.Provenance.Model`.
+5. **Companion `errata` badge.** Metrics adjusted or recomputed under `RawSpecimenExclusions` or `LumpedMassErrata` set `Provenance.Errata = true` and display a companion coral-rose `<span class="tag t-errata">errata</span>` badge beside their epistemic kind tag (`measured` or `modeled`) in the species page's *Measurements and sources* table.
+
+### Why
+
+Comparing Canada Goose (`cangoo`) and Cackling Goose (`cacgoo1`) exposed two compounding errors in AVONET v7 ([#114](https://github.com/Sajmani/birdview/issues/114)): both carry the identical pre-split `Dunning` mass (`2,811.7 g`, making 556 mm of their modeled body length identical), and four pre-2004 small NHMUK specimens pull *Branta canadensis*'s culmen, wing, and tail down toward *B. hutchinsii*. Auditing AVONET v7 also revealed 752 worldwide species with `Inference = YES` and 1,411 with non-direct `Mass.Source` that BirdView was labeling `measured`, plus the same unflagged `Dunning` lump across the *Anas* Mallard complex. Reading AVONET's provenance columns, preferring non-split masses across sheets, filtering audited raw specimens from vendored `AVONET_Raw_Data`, and applying transparent cube-law `modeled` scaling for declared lumped-mass errata fixes the misleading comparisons immediately while preserving strict provenance honesty until AVONET updates upstream.

@@ -45,7 +45,7 @@ window.addEventListener("load", function () {
       if (eb) {
         out.ebirds++;
         var n = eb.getBoundingClientRect(), line = tile.querySelector(".idline").getBoundingClientRect();
-        var rule = tile.querySelector(".lo").getBoundingClientRect(), sn = tile.querySelector(".sn").getBoundingClientRect();
+        var rule = tile.querySelector(".lo").getBoundingClientRect(), sn = (t.querySelector(".binom") || tile.querySelector(".sn")).getBoundingClientRect();
         var ir = Math.round(r.right - n.right);
         if (ir < 0 || ir > 12) out.corner.push(t.id + " eBird " + ir + "px from the right");
         if (Math.abs(n.bottom - line.bottom) > 1) out.corner.push(t.id + " eBird's foot " + Math.round(n.bottom - line.bottom) + "px off the bottom line's");

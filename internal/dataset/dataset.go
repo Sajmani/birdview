@@ -95,6 +95,11 @@ type Provenance struct {
 	// Factor is the proportions review's factor applied to a modeled wingspan, 0 for none, so the
 	// fitted value can be recovered (decisions.allModeledProportionsReviewed).
 	Factor float64 `json:"factor,omitempty"`
+
+	// Errata marks a metric whose value was adjusted or recomputed by BirdView
+	// to correct a documented upstream dataset erratum (decisions.avonetProvenanceAndErrata),
+	// rendered as a companion "errata" tag beside Kind on the species page.
+	Errata bool `json:"errata,omitempty"`
 }
 
 // Metric is a value in millimeters (or grams, for mass) plus its provenance.

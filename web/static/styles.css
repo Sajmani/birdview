@@ -248,10 +248,12 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
 .prov td { padding: 7px 14px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
 .prov .v { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
 .prov .d { color: var(--dim); font-size: 13px; }
+.prov .k { white-space: nowrap; }
 .tag { font-size: 13px; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .t-measured { background: #86efac; color: #000; }
 .t-near-match { background: #fde047; color: #000; }
 .t-modeled { background: #cbd5e1; color: #000; }
+.t-errata { background: #fca5a5; color: #000; }
 /* Origins (product.categoryProvenance). Published is the same green as a measured number -- both
    mean "a source says so" -- while birdview is amber: not wrong, but this
    project's own call and worth the reader's eye. */
@@ -603,7 +605,7 @@ h2 { font-size: 16px; font-weight: 600; display: flex; align-items: baseline; ga
   margin: 0 11px 0 0; z-index: 1; }
 .tilewrap > .tilechips { grid-area: 3 / 1 / 4 / 2; justify-self: start; align-self: end;
   margin: 0 0 0 11px; z-index: 1; display: inline-flex; align-items: baseline; gap: 6px;
-  max-width: calc(100% - 64px); }
+  max-width: calc(100% - 76px); }
 .tilechips a.badge, .idline a.badge { text-decoration: none; }
 .tilechips a.badge:hover, .idline a.badge:hover { outline: 1px solid var(--accent); outline-offset: 0; }
 .tilechips a.badge { margin: 0; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -37,6 +37,7 @@ const (
 	SheetBirdLife = "AVONET1_BirdLife"
 	SheetBirdTree = "AVONET3_BirdTree"
 	SheetCross    = "BirdLife-eBird crosswalk"
+	SheetRaw      = "AVONET_Raw_Data"
 )
 
 // Traits are the five AVONET measurements BirdView consumes. Other columns --
@@ -66,6 +67,55 @@ type Traits struct {
 	// beside a specific niche is AVONET saying the diet is mixed and the
 	// niche only names the larger half (product.habitatAndDietFilters).
 	Level string
+
+	// Provenance columns from AVONET's taxonomy sheets (decisions.avonetProvenanceAndErrata).
+	MassSource string // Mass.Source: Dunning, DataFromSplit, Inferred, EltonTraits_GenAvg, EltonTraits_Model, ...
+	Inferred   bool   // Inference == "YES"
+	TraitsInf  string // Traits.inferred: semicolon-separated list of inferred traits
+	RefSpecies string // Reference.species: donor species when inferred
+	RawNote    string // non-empty when linear traits were recomputed from AVONET_Raw_Data with exclusions
+}
+
+// TraitInferred reports whether AVONET marks the named trait (e.g. "Beak Culmen",
+// "Tail Length", "Wing Length", "Secondary1", "Body Mass") as inferred on this row.
+func (t Traits) TraitInferred(name string) bool {
+	if !t.Inferred || t.TraitsInf == "" {
+		return false
+	}
+	for _, part := range strings.Split(t.TraitsInf, ";") {
+		if strings.EqualFold(strings.TrimSpace(part), name) {
+			return true
+		}
+	}
+	return false
+}
+
+// MassIsSplitOrInferred reports whether AVONET's Mass on this row was borrowed
+// from a taxonomic split or inferred from another species.
+func (t Traits) MassIsSplitOrInferred() bool {
+	return strings.EqualFold(t.MassSource, "DataFromSplit") ||
+		strings.EqualFold(t.MassSource, "Inferred") ||
+		t.TraitInferred("Body Mass")
+}
+
+// MassIsModeled reports whether AVONET's Mass on this row came from an
+// EltonTraits genus average or allometric model.
+func (t Traits) MassIsModeled() bool {
+	return strings.EqualFold(t.MassSource, "EltonTraits_GenAvg") ||
+		strings.EqualFold(t.MassSource, "EltonTraits_Model")
+}
+
+// MassIsDirect reports whether this row carries a positive, directly measured
+// (non-split, non-inferred, non-modeled) body mass.
+func (t Traits) MassIsDirect() bool {
+	return t.Mass > 0 && !t.MassIsSplitOrInferred() && !t.MassIsModeled()
+}
+
+// RawExclusion lists specimen numbers in AVONET_Raw_Data to exclude when
+// recomputing a species' linear trait means (decisions.avonetProvenanceAndErrata).
+type RawExclusion struct {
+	Specimens []string
+	Reason    string
 }
 
 // Workbook holds the trait rows of each taxonomy, keyed by that taxonomy's
@@ -95,8 +145,10 @@ type Workbook struct {
 }
 
 // Open reads the sheets BirdView needs. The workbook is 21 MB, so each sheet is
-// streamed rather than materialized.
-func Open(path string) (*Workbook, error) {
+// streamed rather than materialized. When an optional rawExcl map is supplied,
+// AVONET_Raw_Data is also streamed to recompute linear trait means for any
+// species with audited specimen exclusions (decisions.avonetProvenanceAndErrata).
+func Open(path string, rawExcl ...map[string]RawExclusion) (*Workbook, error) {
 	f, err := xlsx.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("avonet.Open %s: %w", path, err)
@@ -125,6 +177,11 @@ func Open(path string) (*Workbook, error) {
 	}
 	if err := wb.readCrosswalk(f); err != nil {
 		return nil, err
+	}
+	if len(rawExcl) > 0 && len(rawExcl[0]) > 0 {
+		if err := wb.applyRawExclusions(f, rawExcl[0]); err != nil {
+			return nil, err
+		}
 	}
 	return wb, nil
 }
@@ -170,14 +227,18 @@ func (wb *Workbook) readTraits(f *xlsx.File, sheet, spCol, famCol, ordCol, avCol
 			return v
 		}
 		t := Traits{
-			Culmen:    num(at(cells, idx["Beak.Length_Culmen"])),
-			Tail:      num(at(cells, idx["Tail.Length"])),
-			WingChord: num(at(cells, idx["Wing.Length"])),
-			Secondary: num(at(cells, idx["Secondary1"])),
-			Mass:      num(at(cells, idx["Mass"])),
-			Habitat:   cat("Habitat"),
-			Niche:     cat("Trophic.Niche"),
-			Level:     cat("Trophic.Level"),
+			Culmen:     num(at(cells, idx["Beak.Length_Culmen"])),
+			Tail:       num(at(cells, idx["Tail.Length"])),
+			WingChord:  num(at(cells, idx["Wing.Length"])),
+			Secondary:  num(at(cells, idx["Secondary1"])),
+			Mass:       num(at(cells, idx["Mass"])),
+			Habitat:    cat("Habitat"),
+			Niche:      cat("Trophic.Niche"),
+			Level:      cat("Trophic.Level"),
+			MassSource: cat("Mass.Source"),
+			Inferred:   strings.EqualFold(cat("Inference"), "YES"),
+			TraitsInf:  cat("Traits.inferred"),
+			RefSpecies: cat("Reference.species"),
 		}
 		into[name] = t
 		if byAvibase != nil && avCol != "" && t.Culmen > 0 {
@@ -224,6 +285,100 @@ func (wb *Workbook) readCrosswalk(f *xlsx.File) error {
 		if s1 != "" && s2 != "" {
 			wb.EBirdToBirdLife[s2] = append(wb.EBirdToBirdLife[s2], s1)
 		}
+	}
+	return nil
+}
+
+func (wb *Workbook) applyRawExclusions(f *xlsx.File, rawExcl map[string]RawExclusion) error {
+	rows, err := f.Rows(SheetRaw)
+	if err != nil {
+		return fmt.Errorf("avonet: sheet %s: %w", SheetRaw, err)
+	}
+	defer rows.Close()
+
+	exclSet := make(map[string]map[string]bool, len(rawExcl))
+	matched := make(map[string]map[string]bool, len(rawExcl))
+	type accum struct {
+		culmenSum, wingSum, secSum, tailSum float64
+		culmenN, wingN, secN, tailN         int
+	}
+	stats := make(map[string]*accum, len(rawExcl))
+	for sp, ex := range rawExcl {
+		m := make(map[string]bool, len(ex.Specimens))
+		for _, id := range ex.Specimens {
+			m[strings.TrimSpace(id)] = true
+		}
+		exclSet[sp] = m
+		matched[sp] = map[string]bool{}
+		stats[sp] = &accum{}
+	}
+
+	var idx map[string]int
+	for rows.Next() {
+		cells, err := rows.Columns()
+		if err != nil {
+			return fmt.Errorf("avonet: sheet %s: %w", SheetRaw, err)
+		}
+		if idx == nil {
+			idx = headerIndex(cells)
+			for _, want := range []string{"Species2_eBird", "Specimen.number", "Beak.Length_Culmen", "Wing.Length", "Secondary1", "Tail.Length"} {
+				if _, ok := idx[want]; !ok {
+					return fmt.Errorf("avonet: sheet %s is missing required column %q", SheetRaw, want)
+				}
+			}
+			continue
+		}
+		sp := strings.TrimSpace(at(cells, idx["Species2_eBird"]))
+		ex, ok := exclSet[sp]
+		if !ok {
+			continue
+		}
+		specNo := strings.TrimSpace(at(cells, idx["Specimen.number"]))
+		if ex[specNo] {
+			matched[sp][specNo] = true
+			continue
+		}
+		a := stats[sp]
+		if v := num(at(cells, idx["Beak.Length_Culmen"])); v > 0 {
+			a.culmenSum += v
+			a.culmenN++
+		}
+		if v := num(at(cells, idx["Wing.Length"])); v > 0 {
+			a.wingSum += v
+			a.wingN++
+		}
+		if v := num(at(cells, idx["Secondary1"])); v > 0 {
+			a.secSum += v
+			a.secN++
+		}
+		if v := num(at(cells, idx["Tail.Length"])); v > 0 {
+			a.tailSum += v
+			a.tailN++
+		}
+	}
+
+	for sp, ex := range rawExcl {
+		for _, id := range ex.Specimens {
+			if !matched[sp][strings.TrimSpace(id)] {
+				return fmt.Errorf("avonet: raw exclusion %s specimen %q not found in %s", sp, id, SheetRaw)
+			}
+		}
+		a := stats[sp]
+		if a.culmenN == 0 || a.wingN == 0 || a.tailN == 0 {
+			return fmt.Errorf("avonet: raw exclusion for %s left no usable specimens (culmen=%d wing=%d tail=%d)", sp, a.culmenN, a.wingN, a.tailN)
+		}
+		t, ok := wb.EBird[sp]
+		if !ok {
+			return fmt.Errorf("avonet: raw exclusion species %q not found in %s", sp, SheetEBird)
+		}
+		t.Culmen = a.culmenSum / float64(a.culmenN)
+		t.WingChord = a.wingSum / float64(a.wingN)
+		if a.secN > 0 {
+			t.Secondary = a.secSum / float64(a.secN)
+		}
+		t.Tail = a.tailSum / float64(a.tailN)
+		t.RawNote = ex.Reason
+		wb.EBird[sp] = t
 	}
 	return nil
 }

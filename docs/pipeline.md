@@ -60,11 +60,13 @@ flowchart LR
     Extinct_or_possibly_extinct ★ *extinction status under -world*`"]
     AVO["`AVONET v7
     *third_party/avonet, CC BY 4.0*
-    *sheets AVONET1_BirdLife, AVONET2_eBird, AVONET3_BirdTree*
+    *sheets AVONET1_BirdLife, AVONET2_eBird, AVONET3_BirdTree, AVONET_Raw_Data*
     ─────────────
     Species1 · *join key, BirdLife names*
     Species2 · *join key, eBird names*
     Species3 · *join key, BirdTree names*
+    Species2_eBird · *raw specimen join key*
+    Specimen.number · *audited raw-specimen exclusions*
     Avibase.ID1 · *concept join under -world*
     Avibase.ID2 · *concept join under -world*
     Order1-3 · *wingspan model groups*
@@ -72,6 +74,10 @@ flowchart LR
     Tail.Length ★ *tail*
     Wing.Length ★ *wing chord*
     Mass ★ *also the head and body models*
+    Mass.Source · *provenance kind and cross-sheet fallback*
+    Inference · *marks inferred traits as near-match*
+    Traits.inferred · *which traits were borrowed*
+    Reference.species · *donor species for inferred traits*
     Habitat ★
     Trophic.Niche ★ *diet*
     Trophic.Level ★ *a second diet, where it says Omnivore*
@@ -157,6 +163,8 @@ flowchart LR
     NearMatches ★ *near-match provenance*
     NearMatchSheets · *the sheet a near-match borrows from*
     OwnRowSheets · *the sheet a species' own row comes from*
+    RawSpecimenExclusions · *audited AVONET_Raw_Data specimen errata*
+    LumpedMassErrata · *cube-law modeled mass for pre-split lumps*
     NotInAviList · *dropped at step 2*
     EBirdCodes ★ *Cornell's eBird codes where they differ from AviList's*
     SpeciesCodes ★ *the simplest code is the id; the rest find it*

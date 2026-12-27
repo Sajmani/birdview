@@ -2114,6 +2114,12 @@ func TestAddedListsEveryUnpublishedAssignment(t *testing.T) {
 			t.Errorf("a %s row gives no reason", m[1])
 		}
 	}
+	// Separate sections and top ToC links for birdview, derived, and errata.
+	for _, want := range []string{`href="#birdview"`, `href="#derived"`, `href="#errata"`, `id="birdview"`, `id="derived"`, `id="errata"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/added missing %s", want)
+		}
+	}
 }
 
 // realDataset loads the compiled dataset, or skips. Tests make no network

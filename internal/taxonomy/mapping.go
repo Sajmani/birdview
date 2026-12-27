@@ -568,3 +568,41 @@ func SimplerEBirdCode(a, b string) string {
 	}
 	return a
 }
+
+// RawSpecimenExclusion names confirmed misidentified museum specimens in
+// AVONET_Raw_Data that should be excluded when recomputing a species' linear
+// trait means (decisions.avonetProvenanceAndErrata).
+type RawSpecimenExclusion struct {
+	Specimens []string
+	Reason    string
+}
+
+// RawSpecimenExclusions holds audited AVONET_Raw_Data specimen exclusions.
+// Every declared Specimen.number must exist in AVONET_Raw_Data or ingest fails
+// loudly (decisions.avonetProvenanceAndErrata).
+var RawSpecimenExclusions = map[string]RawSpecimenExclusion{
+	"Branta canadensis": {
+		Specimens: []string{"1935.9.9.19", "1947.6.436", "1947.6.437", "1947.6.439"},
+		Reason:    "excluding 4 pre-2004 small-form NHMUK Canada specimens (likely Branta hutchinsii)",
+	},
+}
+
+// LumpedMassErratum declares an unflagged pre-split AVONET Dunning mass lump
+// whose per-species mass is modeled by isometric cube-law scaling on wing chord
+// relative to a reference wing chord (decisions.avonetProvenanceAndErrata).
+type LumpedMassErratum struct {
+	LumpMass  float64 // pre-split AVONET Dunning mass in grams
+	RefWingMM float64 // reference wing chord in mm corresponding to LumpMass
+	RefLabel  string  // human-readable reference label for provenance
+}
+
+// LumpedMassErrata lists species whose AVONET Mass is an unflagged pre-split
+// Dunning lump across all three taxonomy sheets (decisions.avonetProvenanceAndErrata).
+var LumpedMassErrata = map[string]LumpedMassErratum{
+	"Branta canadensis": {LumpMass: 2811.7, RefWingMM: 422.9, RefLabel: "pre-split Branta canadensis (sensu lato)"},
+	"Branta hutchinsii": {LumpMass: 2811.7, RefWingMM: 422.9, RefLabel: "pre-split Branta canadensis (sensu lato)"},
+	"Anas fulvigula":    {LumpMass: 843.4, RefWingMM: 263.4, RefLabel: "Anas platyrhynchos"},
+	"Anas diazi":        {LumpMass: 843.4, RefWingMM: 263.4, RefLabel: "Anas platyrhynchos"},
+	"Anas wyvilliana":   {LumpMass: 843.4, RefWingMM: 263.4, RefLabel: "Anas platyrhynchos"},
+	"Anas laysanensis":  {LumpMass: 843.4, RefWingMM: 263.4, RefLabel: "Anas platyrhynchos"},
+}

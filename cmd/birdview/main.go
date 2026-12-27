@@ -1589,6 +1589,7 @@ type detailData struct {
 
 type metricRow struct {
 	Label, Value, Kind, Detail string
+	Errata                     bool
 }
 
 func (s *server) detail(w http.ResponseWriter, r *http.Request) {
@@ -1990,7 +1991,7 @@ func newMassCube(sp *dataset.Species, drawH, pxPerMm float64) massCube {
 // row turns a metric into a display line, stating its provenance in plain
 // language (product.metricProvenanceExplained).
 func row(label string, m dataset.Metric, as view.Metric, u units) metricRow {
-	r := metricRow{Label: label, Value: u.format(m.Value, as), Kind: string(m.Prov.Kind)}
+	r := metricRow{Label: label, Value: u.format(m.Value, as), Kind: string(m.Prov.Kind), Errata: m.Prov.Errata}
 	switch m.Prov.Kind {
 	case dataset.Measured:
 		r.Detail = "measured, from " + m.Prov.Source
@@ -3538,42 +3539,113 @@ func newMarkdown(base string) goldmark.Markdown {
 // somebody auditing the project would ask. Published assignments are
 // excluded: there are 1,678 of them and they are AVONET's, not news.
 func (s *server) added(w http.ResponseWriter, r *http.Request) {
-	type row struct{ kind, species, value, origin, why string }
-	var rows []row
+	type catRow struct{ kind, species, id, value, origin, why string }
+	type errRow struct{ species, id, metric, kind, why string }
+	var bvRows, derRows []catRow
+	var errRows []errRow
+
 	for i := range s.all.Species {
 		sp := &s.all.Species[i]
+		name := sp.Name(dataset.LocaleNA)
 		for _, a := range sp.Habitats {
-			if a.Origin != dataset.Published {
-				rows = append(rows, row{"Habitat", sp.Name(dataset.LocaleNA),
-					trait.LabelOf(trait.HabitatTerms, a.Value), string(a.Origin), a.Why})
+			if a.Origin == dataset.Published {
+				continue
+			}
+			r := catRow{"Habitat", name, sp.ID, trait.LabelOf(trait.HabitatTerms, a.Value), string(a.Origin), a.Why}
+			if a.Origin == dataset.BirdView {
+				bvRows = append(bvRows, r)
+			} else {
+				derRows = append(derRows, r)
 			}
 		}
 		for _, a := range sp.Niches {
-			if a.Origin != dataset.Published {
-				rows = append(rows, row{"Diet", sp.Name(dataset.LocaleNA),
-					trait.LabelOf(trait.Niches, a.Value), string(a.Origin), a.Why})
+			if a.Origin == dataset.Published {
+				continue
+			}
+			r := catRow{"Diet", name, sp.ID, trait.LabelOf(trait.Niches, a.Value), string(a.Origin), a.Why}
+			if a.Origin == dataset.BirdView {
+				bvRows = append(bvRows, r)
+			} else {
+				derRows = append(derRows, r)
 			}
 		}
+		for _, m := range []struct {
+			label string
+			m     dataset.Metric
+		}{
+			{"Bill", sp.Segments.Bill},
+			{"Tail", sp.Segments.Tail},
+			{"Wing chord", sp.WingChord},
+			{"Mass", sp.Mass},
+			{"Wingspan", sp.Wingspan},
+		} {
+			if !m.m.Prov.Errata {
+				continue
+			}
+			why := m.m.Prov.Model
+			if why == "" {
+				why = m.m.Prov.Source
+			}
+			errRows = append(errRows, errRow{name, sp.ID, m.label, string(m.m.Prov.Kind), why})
+		}
 	}
-	sort.Slice(rows, func(i, j int) bool {
-		if rows[i].kind != rows[j].kind {
-			return rows[i].kind > rows[j].kind // Habitat before Diet
+	sortCats := func(rows []catRow) {
+		sort.Slice(rows, func(i, j int) bool {
+			if rows[i].kind != rows[j].kind {
+				return rows[i].kind > rows[j].kind // Habitat before Diet
+			}
+			if rows[i].species != rows[j].species {
+				return rows[i].species < rows[j].species
+			}
+			return rows[i].value < rows[j].value
+		})
+	}
+	sortCats(bvRows)
+	sortCats(derRows)
+	sort.Slice(errRows, func(i, j int) bool {
+		if errRows[i].species != errRows[j].species {
+			return errRows[i].species < errRows[j].species
 		}
-		if rows[i].origin != rows[j].origin {
-			return rows[i].origin < rows[j].origin
-		}
-		return rows[i].species < rows[j].species
+		return errRows[i].metric < errRows[j].metric
 	})
 
 	var b bytes.Buffer
 	b.WriteString("# What BirdView adds to its sources\n\n")
-	fmt.Fprintf(&b, "Every category on this site comes from a published source except these %d, "+
-		"which are BirdView's own. `derived` means computed from published data by a stated rule; "+
-		"`birdview` means BirdView decided it.\n\n", len(rows))
-	b.WriteString("| | Species | Category | Origin | Why |\n|---|---|---|---|---|\n")
-	for _, r := range rows {
-		fmt.Fprintf(&b, "| %s | %s | %s | `%s` | %s |\n",
-			r.kind, r.species, r.value, r.origin, r.why)
+	fmt.Fprintf(&b, "Every category and measurement on this site comes from a published source except these %d category assignments and %d upstream measurement errata overrides. "+
+		"`birdview` means BirdView decided a category addition; `derived` means computed from published data by a stated rule; "+
+		"`errata` means BirdView corrected or modeled around a documented error in an upstream dataset.\n\n",
+		len(bvRows)+len(derRows), len(errRows))
+
+	fmt.Fprintf(&b, "- [`birdview` — Editorial category additions (%d)](#birdview)\n", len(bvRows))
+	fmt.Fprintf(&b, "- [`derived` — Rule-derived categories (%d)](#derived)\n", len(derRows))
+	fmt.Fprintf(&b, "- [`errata` — Upstream measurement errata (%d)](#errata)\n\n", len(errRows))
+
+	writeCatTable := func(heading, intro string, rows []catRow) {
+		fmt.Fprintf(&b, "## %s\n\n%s\n\n", heading, intro)
+		if len(rows) == 0 {
+			b.WriteString("None in this dataset.\n\n")
+			return
+		}
+		b.WriteString("| | Species | Category | Origin | Why |\n|---|---|---|---|---|\n")
+		for _, r := range rows {
+			fmt.Fprintf(&b, "| %s | [%s](/species/%s) | %s | `%s` | %s |\n",
+				r.kind, r.species, r.id, r.value, r.origin, r.why)
+		}
+		b.WriteString("\n")
+	}
+
+	writeCatTable("birdview", "Categories added by BirdView beyond AVONET's single primary value.", bvRows)
+	writeCatTable("derived", "Categories computed from published occurrence or geographic data by a stated rule.", derRows)
+
+	b.WriteString("## errata\n\nMeasurements adjusted or recomputed by BirdView to correct documented upstream dataset errata.\n\n")
+	if len(errRows) == 0 {
+		b.WriteString("None in this dataset.\n")
+	} else {
+		b.WriteString("| Species | Metric | Kind | Why |\n|---|---|---|---|\n")
+		for _, r := range errRows {
+			fmt.Fprintf(&b, "| [%s](/species/%s) | %s | %s | %s |\n",
+				r.species, r.id, r.metric, r.kind, r.why)
+		}
 	}
 	s.renderMarkdown(w, "docs", "What BirdView adds to its sources", b.Bytes())
 }

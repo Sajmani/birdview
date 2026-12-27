@@ -1744,4 +1744,15 @@ Gates: yes, in `go test ./...` (CI and image build; browser checks skip without 
 
 Watched failing: 2026-12-22, before genus filter implementation and tile chip links (`TestNextKeepsEveryParameter` failed with changes `[family genus]`, `TestCrawlersEnforcedOnFilteredViews` failed on missing `rel="nofollow"`, and `TestPagesFitAPhone` caught unconstrained flex layout).
 
+## dataset.avonetProvenanceAndErrata
+
+Criterion: [dataset.avonetProvenanceAndErrata](../requirements/composed/internal/dataset/acceptance.md#avonetprovenanceanderrata)
+
+Guardrails: `cmd/birdview-ingest/main_test.go:TestAvonetProvenanceAndErrata`;
+  `cmd/birdview-ingest/main_test.go:TestEveryMetricHasWellFormedProvenance`
+
+Gates: yes, in `go test ./...` (CI and image build)
+
+Watched failing: 2026-12-27, verified against the pre-change dataset where `Larus brachyrhynchus` bill was `measured`, `Aphelocoma insularis` mass was `85.7 g` from `AVONET2_eBird`, and `Branta canadensis` and `Branta hutchinsii` shared `2811.7 g` with `Branta canadensis` bill `50.0 mm` / wing `422.9 mm` / tail `121.6 mm`.
+
 

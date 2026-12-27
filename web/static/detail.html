@@ -89,7 +89,7 @@
     <tr class="k-{{.Kind}}">
       <th>{{.Label}}</th>
       <td class="v">{{.Value}}</td>
-      <td class="k"><span class="tag t-{{.Kind}}">{{.Kind}}</span></td>
+      <td class="k"><span class="tag t-{{.Kind}}">{{.Kind}}</span>{{if .Errata}} <span class="tag t-errata">errata</span>{{end}}</td>
       <td class="d">{{.Detail}}</td>
     </tr>
   {{end}}

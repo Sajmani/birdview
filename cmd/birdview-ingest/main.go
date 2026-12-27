@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -385,7 +386,11 @@ func checkOwnRowSheets(wb *avonet.Workbook, sheets map[string]string) error {
 }
 
 func build(statusPath, avoPath, foxPath, avlPath string, world bool) (*dataset.Dataset, string, error) {
-	wb, err := avonet.Open(avoPath)
+	rawExcl := make(map[string]avonet.RawExclusion, len(taxonomy.RawSpecimenExclusions))
+	for sp, ex := range taxonomy.RawSpecimenExclusions {
+		rawExcl[sp] = avonet.RawExclusion{Specimens: ex.Specimens, Reason: ex.Reason}
+	}
+	wb, err := avonet.Open(avoPath, rawExcl)
 	if err != nil {
 		return nil, "", err
 	}
@@ -568,10 +573,108 @@ func build(statusPath, avoPath, foxPath, avlPath string, world bool) (*dataset.D
 			}
 		}
 
-		// Segments: bill and tail measured, head/neck/body modeled.
+		// Per-trait provenance for linear traits (decisions.avonetProvenanceAndErrata):
+		// audited raw-specimen recomputations name AVONET_Raw_Data; AVONET rows with
+		// Inference=YES mark their listed Traits.inferred as near-match.
+		linearProv := func(avonetTrait string) dataset.Provenance {
+			if res.traits.RawNote != "" {
+				return dataset.Provenance{
+					Kind:        res.kind,
+					Source:      "AVONET v7, sheet " + avonet.SheetRaw + " (" + res.traits.RawNote + ")",
+					SourceTaxon: res.taxon,
+					Errata:      true,
+				}
+			}
+			if res.kind == dataset.Measured && res.traits.TraitInferred(avonetTrait) {
+				if res.traits.RefSpecies != "" && res.traits.RefSpecies != sci {
+					return dataset.Provenance{
+						Kind:        dataset.NearMatch,
+						Source:      "AVONET v7, sheet " + res.source + " (inferred)",
+						SourceTaxon: res.traits.RefSpecies,
+					}
+				}
+				return dataset.Provenance{
+					Kind:        dataset.Modeled,
+					Source:      "AVONET v7, sheet " + res.source,
+					SourceTaxon: res.taxon,
+					Model:       "AVONET inferred trait (" + avonetTrait + ")",
+				}
+			}
+			return traitProv()
+		}
+
+		// Mass resolution and provenance (decisions.avonetProvenanceAndErrata):
+		// 1. Declared lumped-mass errata use isometric cube-law scaling on wing chord.
+		// 2. When eBird's Mass is DataFromSplit/Inferred, prefer a distinct direct Mass
+		//    from BirdLife or BirdTree; otherwise mark near-match.
+		// 3. EltonTraits_GenAvg/EltonTraits_Model masses emit as modeled.
+		massVal := res.traits.Mass
+		massProv := traitProv()
+		if erratum, ok := taxonomy.LumpedMassErrata[sci]; ok {
+			massVal = erratum.LumpMass * math.Pow(res.traits.WingChord/erratum.RefWingMM, 3)
+			massProv = dataset.Provenance{
+				Kind: dataset.Modeled,
+				Model: fmt.Sprintf(
+					"isometric cube-law scaling of pre-split AVONET Dunning mass (%.1f g) by wing chord³ relative to %s (%.1f mm)",
+					erratum.LumpMass, erratum.RefLabel, erratum.RefWingMM),
+				Errata: true,
+			}
+		} else if res.kind == dataset.Measured && res.traits.MassIsSplitOrInferred() {
+			adopted := false
+			for _, alt := range []struct {
+				sheet string
+				tbl   map[string]avonet.Traits
+			}{
+				{avonet.SheetBirdLife, wb.BirdLife},
+				{avonet.SheetBirdTree, wb.BirdTree},
+			} {
+				if alt.sheet == res.source {
+					continue
+				}
+				if at, ok := alt.tbl[res.taxon]; ok && at.MassIsDirect() && math.Abs(at.Mass-res.traits.Mass) > 0.05 {
+					massVal = at.Mass
+					massProv = dataset.Provenance{
+						Kind:        dataset.Measured,
+						Source:      "AVONET v7, sheet " + alt.sheet,
+						SourceTaxon: res.taxon,
+					}
+					adopted = true
+					break
+				}
+			}
+			if !adopted {
+				srcLabel := res.traits.MassSource
+				if srcLabel == "" {
+					srcLabel = "inferred"
+				}
+				if res.traits.RefSpecies != "" && res.traits.RefSpecies != sci {
+					massProv = dataset.Provenance{
+						Kind:        dataset.NearMatch,
+						Source:      "AVONET v7, sheet " + res.source + " (" + srcLabel + ")",
+						SourceTaxon: res.traits.RefSpecies,
+					}
+				} else {
+					massProv = dataset.Provenance{
+						Kind:        dataset.Modeled,
+						Source:      "AVONET v7, sheet " + res.source,
+						SourceTaxon: res.taxon,
+						Model:       "AVONET " + srcLabel + " (borrowed from pre-split taxon; donor not named in AVONET)",
+					}
+				}
+			}
+		} else if res.kind == dataset.Measured && res.traits.MassIsModeled() {
+			massProv = dataset.Provenance{
+				Kind:        dataset.Modeled,
+				Source:      "AVONET v7, sheet " + res.source,
+				SourceTaxon: res.taxon,
+				Model:       "AVONET " + res.traits.MassSource,
+			}
+		}
+
+		// Segments: bill and tail measured, head/neck/body modeled from resolved massVal.
 		genus := strings.Fields(sci)[0]
-		headV, headModel := morphology.HeadLength(res.traits.Mass, avr.Family, genus, proportionsReview)
-		bodyV, bodyModel := morphology.BodyLengthFor(res.traits.Mass, avr.Family, genus, proportionsReview)
+		headV, headModel := morphology.HeadLength(massVal, avr.Family, genus, proportionsReview)
+		bodyV, bodyModel := morphology.BodyLengthFor(massVal, avr.Family, genus, proportionsReview)
 		neckV, neckModel := morphology.NeckLength(bodyV, avr.Family, genus, proportionsReview)
 		bill, head, neck, body, tail, total := morphology.BalanceToSum(
 			res.traits.Culmen, headV, neckV, bodyV, res.traits.Tail)
@@ -606,14 +709,14 @@ func build(statusPath, avoPath, foxPath, avlPath string, world bool) (*dataset.D
 			Habitats: trait.HabitatsFor(sci, res.traits.Habitat, habitatReview),
 			Niches:   trait.NichesFor(sci, avr.Family, res.traits.Niche, res.traits.Level),
 			Segments: dataset.Segments{
-				Bill: dataset.Metric{Value: bill, Prov: traitProv()},
+				Bill: dataset.Metric{Value: bill, Prov: linearProv("Beak Culmen")},
 				Head: dataset.Metric{Value: head, Prov: modeled(headModel)},
 				Neck: dataset.Metric{Value: neck, Prov: modeled(neckModel)},
 				Body: dataset.Metric{Value: body, Prov: modeled(bodyModel)},
-				Tail: dataset.Metric{Value: tail, Prov: traitProv()},
+				Tail: dataset.Metric{Value: tail, Prov: linearProv("Tail Length")},
 			},
-			Mass:      dataset.Metric{Value: morphology.Round1(res.traits.Mass), Prov: traitProv()},
-			WingChord: dataset.Metric{Value: morphology.Round1(res.traits.WingChord), Prov: traitProv()},
+			Mass:      dataset.Metric{Value: morphology.Round1(massVal), Prov: massProv},
+			WingChord: dataset.Metric{Value: morphology.Round1(res.traits.WingChord), Prov: linearProv("Wing Length")},
 			TotalLength: dataset.Metric{
 				Value: total,
 				Prov: modeled("sum of the five drawn segments; bill and tail measured, " +

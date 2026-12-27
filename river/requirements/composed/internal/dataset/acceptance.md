@@ -582,3 +582,17 @@ Covers: [product.regionAndMonthFilter](../../../local/product/filtering.md#regio
 **Method:** unit tests over `data/world-regions.tsv`, `data/world-region-boundaries.json`, `data/world-admin1-boundaries/*.json.gz`, and synthetic `world-regions.sql` download archives in `cmd/birdview-regions`
 
 **Assertions:** `data/world-regions.tsv` holds `>= 250` GADM `level0` countries/territories (excluding `XCA`, with full fixed display names for `HMD`, `SGS`, `SHN`, and `UMI`), `>= 3,000` `level1` subdivisions, a clean geographic-zone partition over all countries, unique slugs with preserved NA codes/postal abbreviations and retired NA redirects (`NY` -> `USA.33_1`, `MidwayAtoll` -> `UMI.6_1`); Stage-1 `data/world-region-boundaries.json` and every Stage-2 `data/world-admin1-boundaries/<country>.json.gz` is `<= 200 * 1024` bytes gzipped, every Stage-1 `Land` with `Sub: true` has its matching `<country>.json.gz`, and Stage-1 -> Stage-2 point lookups resolve major countries, admin-1 units, overseas territories (`GUF`, `REU`, `SJM`, `BES`, `UMI`), and country-only microstates (`SGP`) cleanly; and `birdview-regions` processes a `world-regions.sql` zip deterministically into country and parent-gated per-country admin-1 tables preserving withheld iNaturalist and below-bar counts.
+
+## avonetProvenanceAndErrata
+
+**AVONET provenance columns, cross-sheet non-split mass fallback, audited raw-specimen exclusions, and cube-law modeled lumped-mass errata are reflected in dataset metrics and provenance**
+
+Covers: [product.provenancePerMetric](../../../local/product/measurements.md#provenancepermetric), [product.tileMarksModeled](../../../local/product/measurements.md#tilemarksmodeled), [product.traitsFromAvonet](../../../local/product/dataset.md#traitsfromavonet), [product.lengthAndWingspanSources](../../../local/product/measurements.md#lengthandwingspansources)
+
+**Method:** unit tests in `internal/avonet` and ingest tests in `cmd/birdview-ingest` against vendored AVONET v7
+
+**Assertions:**
+1. `avonet.Open` reads `Mass.Source`, `Inference`, `Traits.inferred`, and `Reference.species` on all three taxonomy sheets; `Traits.inferred` traits (when `Inference == "YES"`) and `DataFromSplit`/`Inferred` masses emit as `near-match` when AVONET names a distinct `Reference.species` (and `modeled` otherwise), while `EltonTraits_GenAvg`/`EltonTraits_Model` masses emit as `modeled`.
+2. When `AVONET2_eBird` has `Mass.Source` of `DataFromSplit` or `Inferred` and `AVONET1_BirdLife` or `AVONET3_BirdTree` holds a non-inferred distinct mass (such as *Aphelocoma insularis*, `115.8 g` vs. `85.7 g`), ingest adopts the non-split mass as `measured` and names that sheet.
+3. For *Branta canadensis* (declared in `taxonomy.RawSpecimenExclusions`), `AVONET_Raw_Data` recomputation excludes the four misidentified NHMUK Canada specimens (`1935.9.9.19`, `1947.6.436`, `1947.6.437`, `1947.6.439`), raising culmen to ~58.9 mm, wing chord to ~461.4 mm, and tail to ~140.3 mm; declaring a non-existent specimen ID fails loudly.
+4. For declared lumped-mass errata in `taxonomy.LumpedMassErrata` (*Branta canadensis*, *Branta hutchinsii*, and *Anas* Mallard-complex daughters), `Mass` is scaled by `(wing_chord / ref_wing_chord)^3` and marked `modeled` with the formula disclosed, so Cackling Goose is strictly smaller than Canada Goose in bill, tail, wing chord, wingspan, mass, and total length.
